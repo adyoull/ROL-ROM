@@ -177,7 +177,11 @@ ARM_Analyse
         MOV     a1, #0x1000
         STR     a1, [a2, #Page_Size]
 
-        MOV     a1, #0x40000
+        ; RAM size in pages: 3GB (was 1GB, 0x40000). Memory comes from Linux
+        ; as it's used, so this is what RISC OS reports (*Fx 0, Task
+        ; Manager) and the most one dynamic area may be; it must stay below
+        ; 4GB (the kernel's sums are 32-bit).
+        MOV     a1, #0xC0000
         STR     a1, [a2, #RAMLIMIT]
 
         MOV     a1, #0x1000000
