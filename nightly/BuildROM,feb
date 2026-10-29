@@ -1,0 +1,51 @@
+| BuildROM: build the ROM image for RISC OS on Linux (RISCOS.IMG) on a
+| Raspberry Pi running RISC OS, with RISC OS Open's DDE.
+|
+| Before running it:
+|  - the DDE installed as its ReadMe says (AcornC/C++ beside !Boot, and
+|    Developer.!SysMerge run), and AcornC/C++.!SetPaths seen by the Filer
+|    (or run), so that cc, objasm, link and amu are on Run$Path;
+|  - this folder (ROLSrc) on a hard disc or SD card (not RAM:), with about
+|    1GB free for the build.
+|
+| Run it from a task window (Ctrl-F12) or the command line (F12):
+|    *Obey <path>.ROLSrc.BuildROM
+| That does all the phases. To redo only some of them, list them, e.g.
+|    *Obey <path>.ROLSrc.BuildROM rom install_rom join
+|
+| The result is ROLSrc.RiscOS.Images.rom: copy it to the Linux card as
+| /opt/riscos/RISCOS.IMG (keep the old one). The log is ROLSrc.BuildLog.
+|
+| Adapted from Unix.LinuxSupport.Build (Timothy Baldwin, Apache 2.0),
+| which does the same inside RISC OS for Linux.
+
+Set ROLSrc$Dir <Obey$Dir>
+If "<SetPaths$Dir>" = "" Then Error Let the Filer see AcornC/C++.!SetPaths (or run it) first: the DDE's tools must be on Run$Path
+RMEnsure UtilityModule 5.00 Error RISC OS 5 is needed
+IfThere <ROLSrc$Dir>.RiscOS.BuildSys.Components.ROOL.Linux Then Set ROLSrc$OK 1 Else Set ROLSrc$OK 0
+If ROLSrc$OK = 0 Then Error BuildROM must be in ROLSrc, beside the RiscOS and mixed folders
+
+If "%*0" = "" Then Set ROLSrc$Phases export_hdrs export_libs resources rom install_rom join Else Set ROLSrc$Phases %*0
+
+WimpSlot 32M
+Set Wimp$ScrapDir <ROLSrc$Dir>.Scrap
+CDir <Wimp$ScrapDir>
+
+Dir <ROLSrc$Dir>.RiscOS
+
+Set Alias$IconSprites ||
+Set Alias$egrep grep -E %%*0
+Set Alias$Unix.egrep grep -E %%*0
+Set Build$Image rom
+Set Build$Imagename rom
+SetEval SOURCE_DATE_EPOCH 0
+X Do SetEval ROOL$MaxJobs 1
+
+Obey <ROLSrc$Dir>.RiscOS.Env.ROOL.Linux
+Echo Building phases: <ROLSrc$Phases>
+Spool <ROLSrc$Dir>.BuildLog
+srcbuild -s <ROLSrc$Phases>
+Spool
+Echo
+Echo Finished. If there were no errors (see <ROLSrc$Dir>.BuildLog)
+Echo the ROM is <ROLSrc$Dir>.RiscOS.Images.rom

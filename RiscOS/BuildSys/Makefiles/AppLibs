@@ -20,14 +20,8 @@ INCLUDED_APPLIBS = YES
 STDMAKEFILE=$Id$
 #
 
-ifeq ("${INCLUDED_HOSTTOOLS}","")
 ANSILIB   = CLIB:o.ansilib
 CLIB      = CLIB:o.stubs
-else
-# (Linux port) host tools link with the DDE's C library
-ANSILIB   = <CLib$BootDir>.o.ansilib
-CLIB      = <CLib$BootDir>.o.stubs
-endif
 RLIB      = RISCOSLIB:o.risc_oslib
 RSTUBS    = RISCOSLIB:o.rstubs
 ROMSTUBS  = RISCOSLIB:o.romstubs
@@ -37,7 +31,7 @@ C_ABSSYM  = RISC_OSLib:o.c_abssym
 A_ABSSYM  = RISC_OSLib:o.a_abssym
 
 ASMUTILS  = C:AsmUtils.o.AsmUtils
-C++LIB    = CPP:o.c++lib
+C++LIB    = C:C++Lib.o.c++lib
 CLXLIB    = C:CLX.o.clxlib
 FORTLIB   = C:F77Lib.o.fortlib
 FORTEXTLIB = C:F77Lib.o.fortextra
