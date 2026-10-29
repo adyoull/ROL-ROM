@@ -205,8 +205,6 @@ export_libs_custom:
 ${EXP_HDR}.AMBControl: hdr.AMBControl
 	${CP} hdr.AMBControl $@ ${CPFLAGS}
 
-${EXP_HDR}.AMBControl: hdr.AMBControl
-	${CP} hdr.AMBControl $@ ${CPFLAGS}
 
 ${EXP_HDR}.EnvNumbers: hdr.EnvNumbers
 	${CP} hdr.EnvNumbers $@ ${CPFLAGS}
