@@ -351,6 +351,8 @@ Code_Flags DCD ModuleFlag_32bit
 
 ; ***********************************************************************
 
+        PVJumpTable
+
 Code_SWIHandler ROUT
         CMP     r11, #1                 ; Just the 1 SWI
         BCS     %FT10

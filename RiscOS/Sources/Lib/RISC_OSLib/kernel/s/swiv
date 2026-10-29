@@ -42,6 +42,7 @@ $name   MRS     lr, CPSR
         EXPORT  |_swi|
         EXPORT  |_vswix|
         EXPORT  |_vswi|
+        PVOpsImports
 
     ; tedious static _swi(x) entry handling, to avoid generating dynamic code, and
     ; requiring an expensive XOS_SynchroniseCodeAreas

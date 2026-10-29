@@ -20,6 +20,7 @@ TARGET      = Buffers
 HEADER1     = Buffer
 ASMCHEADER1 = Buffer
 EXPORTS     = ${C_EXP_HDR}${SEP}${ASMCHEADER1}${SUFFIX_HEADER}
+ROM_LIBS    = ${PVLIBS}
 
 include AAsmModule
 

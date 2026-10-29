@@ -21,6 +21,7 @@ HEADER1   = DeviceFS
 # C headers to generate from the assembler sources
 ASMCHEADER1  = DeviceFS
 EXPORTS      = ${C_EXP_HDR}${SEP}${ASMCHEADER1}${SUFFIX_HEADER}
+ROM_LIBS     = ${PVLIBS}
 
 include AAsmModule
 

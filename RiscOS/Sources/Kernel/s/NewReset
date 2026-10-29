@@ -94,7 +94,7 @@ CONT_Break
         LDREQ   a2, =L1PT
       ELIF LongDesc
         LDR     a2, =LL1PT ; Probably not very useful (L2PT would be better)
-      |
+      ELIF ShortDesc
         LDR     a2, =L1PT
       ]
         CallHAL HAL_Reset
