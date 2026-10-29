@@ -53,7 +53,7 @@ Obey <ROLSrc$Dir>.RiscOS.Env.ROOL.Linux
 | Build$HostLibs; RISC OS Open's build fills Library.Acorn.HostLibs from a
 | separate BuildHost build, so without that use the DDE's own libraries
 IfThere <Build$HostLibs>.CLib.o.stubs Then Set ROLSrc$OK 1 Else Set ROLSrc$OK 0
-If ROLSrc$OK = 0 Then Set Build$HostLibs <SetPaths$Dir>.^.Libraries
+If ROLSrc$OK = 0 Then Set Build$HostLibs <SetPaths$Dir>.^.Export.APCS-32.Lib
 IfThere <Build$HostLibs>.CLib.o.stubs Then Set ROLSrc$OK 1 Else Set ROLSrc$OK 0
 If ROLSrc$OK = 0 Then Error Can't find the DDE's C library (<Build$HostLibs>.CLib.o.stubs)
 | RISC OS Open's srcbuild itself (not any srcbuild wrapper earlier on the path).
