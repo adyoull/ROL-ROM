@@ -38,19 +38,10 @@ standalone_custom install_custom:
 	@${ECHO} ${COMPONENT}: skipped as this component is only in ROM
 
 clean::
-<<<<<<< port
-	${XWIPE} od ${WFLAGS}
-	${RM} scrambler
-	${STRIPDEPEND} scrambler/mk
-
-scrambler: scrambler.c
-	${MAKE} -f scrambler/mk THROWBACK=${THROWBACK}
-=======
 	${MAKE} -f scrambler${EXT}mk TARGET=scrambler clean
 	${STRIPDEPEND} scrambler${EXT}mk
 
 scrambler: scrambler.c
 	${MAKE} -f scrambler${EXT}mk TARGET=scrambler THROWBACK=${THROWBACK}
->>>>>>> rool
 
 # Dynamic dependencies:

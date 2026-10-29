@@ -14,8 +14,8 @@
 #
 # Makefile for maketables
 
-include HostTools
-include AppLibs
-include CApp
+VPATH = MkTables
+
+include HostApp
 
 # Dynamic dependencies:

@@ -40,6 +40,10 @@ Echo Installing the C Compiler...
 Copy <SetPaths$Dir>.Lib32.cc <Build$LibDir>.Acorn.cc A~C~D~FLN~P~Q~R~S~T~V
 
 Echo
+Echo Installing the Fortran Compiler...
+X Copy <SetPaths$Dir>.Lib32.f77 <Build$LibDir>.Acorn.f77 A~C~D~FLN~P~Q~R~S~T~V
+
+Echo
 Echo Installing C Front...
 Copy <SetPaths$Dir>.Lib32.cfront <Build$LibDir>.Acorn.cfront A~C~D~FLN~P~Q~R~S~T~V
 
@@ -72,14 +76,24 @@ Echo Installing the Resource Area Generator...
 Copy <SetPaths$Dir>.Lib32.ResGen <Build$LibDir>.Acorn.ResGen A~C~D~FLN~P~Q~R~S~T~V
 
 Echo
-Echo Installing the pre-built C++ libraries...
+Echo Installing the pre-built libraries...
+Set Build$HostLibs <SetPaths$Dir>.^.Libraries
+IfThere <Build$HostLibs> Then Else Set Build$HostLibs <SetPaths$Dir>.^.Export.APCS-32.Lib
+| Host CLib
+CDir <Build$LibDir>.Acorn
+CDir <Build$LibDir>.Acorn.HostLibs
+Copy <Build$HostLibs>.CLib <Build$LibDir>.Acorn.HostLibs.CLib A~C~D~FLN~P~QR~S~T~V
+| Host C++Lib
+Copy <Build$HostLibs>.c++lib <Build$LibDir>.Acorn.HostLibs.c++lib A~C~D~FLN~P~QR~S~T~V
+| Host F77Lib
+X Copy <Build$HostLibs>.F77Lib <Build$LibDir>.Acorn.HostLibs.F77Lib A~C~D~FLN~P~QR~S~T~V
+| Target versions (same as host versions, for closed-source libraries)
 CDir <Build$LibDir>.^.Export
 CDir <Build$LibDir>.^.Export.APCS-32
 CDir <Build$LibDir>.^.Export.APCS-32.Lib
-Set C++Lib$Dir <SetPaths$Dir>.^.Libraries.c++lib
-IfThere <C++Lib$Dir> Then Else Set C++Lib$Dir <SetPaths$Dir>.^.Export.APCS-32.Lib.c++lib
-Copy <C++Lib$Dir> <Build$LibDir>.^.Export.APCS-32.Lib.c++lib A~C~D~FLN~P~QR~S~T~V
-Unset C++Lib$Dir
+Copy <Build$HostLibs>.c++lib <Build$LibDir>.^.Export.APCS-32.Lib.c++lib A~C~D~FLN~P~QR~S~T~V
+X Copy <Build$HostLibs>.F77Lib <Build$LibDir>.^.Export.APCS-32.Lib.F77Lib A~C~D~FLN~P~QR~S~T~V
+Unset Build$HostLibs
 
 Echo
 Echo All tools installed.

@@ -43,9 +43,17 @@ RISCOS_MapInIO
 RISCOS_MapInIO64
 RISCOS_InitARM
 RISCOS_AddRAM
-RISCOS_LogToPhys
 LookForHALCacheController
 NullOp
+        MOV     pc, lr
+
+; log2phys_result RISCOS_LogToPhys(const void *log) - no physical memory under Linux,
+;                                                  so report an identity mapping
+        EXPORT  RISCOS_LogToPhys
+RISCOS_LogToPhys
+        MOV     a2, #0                  ; phys (high word)
+        MOV     a3, #0                  ; page flags
+        MOV     a4, #4096               ; mapping size
         MOV     pc, lr
 
 DAbPreVeneer

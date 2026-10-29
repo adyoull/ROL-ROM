@@ -38,10 +38,6 @@ unictype.c: mkunictype data${SEP}UnicodeData
 	${RUN}mkunictype < data${SEP}UnicodeData > $@
 
 mkunictype: mkunictype.c
-<<<<<<< port
-	${MAKE} -f mkunictype/mk THROWBACK=${THROWBACK}
-=======
 	${MAKE} -f mkunictype${EXT}mk THROWBACK=${THROWBACK}
->>>>>>> rool
 
 # Dynamic dependencies:

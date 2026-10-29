@@ -31,11 +31,7 @@ USE_SYNCLIB    ?= FALSE
 
 TOKHELPSRC      = ${TOKENSOURCE}
 HELPSRC         = HelpStrs
-<<<<<<< port
-ROM_OBJECTS     = GetAll.o
-=======
 OBJS            = GetAll
->>>>>>> rool
 KERNEL_MODULE   = bin${SEP}${COMPONENT}
 ASFLAGS        += -PD "FreezeDevRel SETL {${FREEZE_DEV_REL}}" -PD "USE_SYNCLIB SETL {${USE_SYNCLIB}}" -PD "RISCOS_KERNEL SETL {TRUE}"
 CFLAGS         += -ff -APCS 3/32bit/nofp/noswst -DRISCOS_KERNEL
@@ -94,13 +90,8 @@ ABORTTRAP_ENCODINGS_ARM = Build:decgen.encodings.ARMv7 \
                           Build:decgen.encodings.ARMv8_AArch32 \
                           Build:decgen.encodings.FPA
 
-<<<<<<< port
-ifeq (${Machine},Linux)
-ROM_OBJECTS += LinuxC.o ${PVLIBS}
-=======
 ifneq (,$(findstring $(MACHINE),IOMD Lazarus))
 ABORTTRAP_ACTIONS_ARM = ARMv3 ARMv4 FPA
->>>>>>> rool
 endif
 ifneq (,$(findstring $(MACHINE),Tungsten))
 ABORTTRAP_ACTIONS_ARM = ARMv3 ARMv4 ARMv5TE
@@ -119,6 +110,11 @@ ABORTTRAP_ACTIONS = ${ABORTTRAP_ACTIONS_ARM}
 ABORTTRAP_CACHE = $(subst $(subst x,,x x),_,$(strip ${ABORTTRAP_ACTIONS_ARM}))
 
 CFLAGS += $(addprefix -DABORTTRAP_,${ABORTTRAP_ACTIONS})
+
+ifeq (${Machine},Linux)
+OBJS += LinuxC
+LIBS += ${PVLIBS}
+endif
 
 include StdTools
 include AAsmModule
@@ -170,16 +166,18 @@ inst_dirs:
 install_custom: ${EXPORTS} inst_dirs
 	@${ECHO} ${COMPONENT}: header files installed
 
+# Linux: -RW-base must equal RWBase in hdr.KernelWS (RMAAddress - 4MB = &20800000 + 60MB)
 ${KERNEL_MODULE}: ${ROM_OBJECTS} ${DIRS} ${LIBS} kstrip
 	${MKDIR} bin
-<<<<<<< port
 ifeq (${Machine},Linux)
 	SetEval KernelBase &20800000 + ( HALSize LEFT ( LEN HALSize - 1 ) ) * 1024
+	Do ${LD} -aif -base <KernelBase> -RW-base 0x24400000 -bin -d -o ${KERNEL_MODULE}_aif ${ROM_OBJECTS} ${LIBS}
+	Do kstrip ${KERNEL_MODULE}_aif ${KERNEL_MODULE}
 else
 	SetEval KernelBase "4" + STR ( 227858432 + ( HALSize LEFT ( LEN HALSize - 1 ) ) * 1024 )
+	Do ${LD} -aif -base <KernelBase> -RW-base 0xff000000 -bin -d -o ${KERNEL_MODULE}_aif ${ROM_OBJECTS} ${LIBS}
+	Do kstrip ${KERNEL_MODULE}_aif ${KERNEL_MODULE}
 endif
-	Do ${LD} -bin -base <KernelBase> -o $@ ${ROM_OBJECTS}
-	Do ${LD} -aif -base <KernelBase> -bin -d -o ${KERNEL_MODULE}_aif ${ROM_OBJECTS}
 	${TOGPA} -s ${KERNEL_MODULE}_aif ${KERNEL_MODULE}_gpa
 
 GetAll.o: ${TOKHELPSRC} hdr.AutoVersion
@@ -194,14 +192,6 @@ o.LinuxC: h.Kernel
 h.Kernel: o.GenHeader
 	${LD} -bin -o $@ o.GenHeader
 	SetType $@ FFF
-=======
-	SetEval KernelBase "4" + STR ( 227858432 + ( HALSize LEFT ( LEN HALSize - 1 ) ) * 1024 )
-	Do ${LD} -aif -base <KernelBase> -RW-base 0xff000000 -bin -d -o ${KERNEL_MODULE}_aif ${ROM_OBJECTS} ${LIBS}
-	Do kstrip ${KERNEL_MODULE}_aif ${KERNEL_MODULE}
-	${TOGPA} -s ${KERNEL_MODULE}_aif ${KERNEL_MODULE}_gpa
-
-GetAll.o: ${TOKHELPSRC}
->>>>>>> rool
 
 #
 # Custom exports:
@@ -211,6 +201,9 @@ export_hdrs_custom: ${EXPORTS}
 
 export_libs_custom:
         @${ECHO} ${COMPONENT}: no exported libraries
+
+${EXP_HDR}.AMBControl: hdr.AMBControl
+	${CP} hdr.AMBControl $@ ${CPFLAGS}
 
 ${EXP_HDR}.AMBControl: hdr.AMBControl
 	${CP} hdr.AMBControl $@ ${CPFLAGS}
@@ -323,8 +316,5 @@ clean::
 
 kstrip: kstrip.c
 	${MAKE} -f kstrip/mk COMPONENT=kstrip THROWBACK=${THROWBACK}
-
-clean_all::
-	${RM} hdr.AutoVersion
 
 # Dynamic dependencies:

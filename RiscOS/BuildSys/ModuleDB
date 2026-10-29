@@ -881,3 +881,13 @@ BuildInstall                BBE   Install
 BuildModules                BBE   Modules
 BuildSystem                 BBE   BuildSys
 BuildTools                  BBE   Library
+
+# Linux port (riscos-linux: Timothy Baldwin)
+LinuxSyscalls               EXP   ^.mixed.Linux.Syscalls
+SocketKVMFrontends          EXP   ^.Unix.SocketKVMFrontends
+HAL_Linux                   HAL   ^.mixed.Linux.HAL                                                     RISC_OS         HAL_Linux
+IXSupport                   C     ^.mixed.Linux.IXSupport                                                 RISC_OS         IXSupport
+LinuxCryptRandom            C     ^.mixed.Linux.CryptRandom                                             RISC_OS         CryptRandomL
+LinuxInternet               C     ^.mixed.Linux.Internet                                                RISC_OS         InternetL
+SharedRISC_OSLib_Headers    EXP   Sources.Lib.RISC_OSLib                                                Lib             RISC_OSLib
+SocketKVM                   C     ^.mixed.Linux.SocketKVM                                                 Video           SocketKVM

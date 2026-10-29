@@ -30,7 +30,7 @@ HDRS_COMPUTER = \
         OSSerialOp  \
         Parallel    \
         PipeFS      \
-        RAMFS       \
+        RamFS       \
         ResourceFS  \
         SCSI        \
         SCSIFS      \
@@ -45,7 +45,7 @@ HDRS_CORE = \
         DMA                  \
         FPEmulator           \
         IIC                  \
-        macros               \
+        Macros               \
         MessageTrans         \
         OS                   \
         OSByte               \
@@ -110,20 +110,20 @@ HDRS_TOOLBOX = \
         WritableField         \
 
 HDRS_TYPES = \
-        types                \
-        coltrans32           \
-        devicefs32           \
-        dosfs32              \
-        filecore32           \
-        fileswch32           \
-        osargs32             \
-        oscore32             \
-        osf32                \
-        osfind32             \
-        osfsctrl32           \
-        osgbpb32             \
-        pdriver32            \
-        wimp32               \
+        Types                \
+        ColTrans32           \
+        DeviceFS32           \
+        DOSFS32              \
+        FileCore32           \
+        FileSwch32           \
+        OSArgs32             \
+        OSCore32             \
+        OSF32                \
+        OSFind32             \
+        OSFSCtrl32           \
+        OSGBPB32             \
+        PDriver32            \
+        Wimp32               \
 
 HDRS_USER = \
         Alarm                \
@@ -147,6 +147,7 @@ HDRS_USER = \
         PDumper              \
         PlugIn               \
         RemotePrinterSupport \
+        Report               \
         StrongHelp           \
         Super                \
         TaskManager          \
@@ -235,7 +236,7 @@ VPATH       = Dist.OSLib Dist.OSLib.Computer.oslib Dist.OSLib.Core.oslib Dist.OS
 exphdrcor.macros: h.macros
 	${CP} Dist.OSLib.Macros.oslib.h.macros   ${EXPDIR}.Core.oslib.h.macros   ${CPFLAGS}
 expasmcor.Macros: Hdr.Macros
-	${CP} Dist.OSLib.Macros.oslib.Hdr.macros ${EXPDIR}.Core.oslib.Hdr.Macros ${CPFLAGS}
+	${CP} Dist.OSLib.Macros.oslib.Hdr.Macros ${EXPDIR}.Core.oslib.Hdr.Macros ${CPFLAGS}
 
 export_hdrs: ${EXPORTING_HDRS} create_exp_hdr_dirs
 	${CP} VersionNum        ${EXPDIR}.LibVersion        ${CPFLAGS}

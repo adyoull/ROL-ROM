@@ -810,6 +810,8 @@ RISCOS_Start_$pt
         LDR     ip, [a3, #HALDesc_NumEntries]           ; plus 1 word per entry
         CMP     ip, #KnownHALEntries
         MOVLO   ip, #KnownHALEntries
+        ADD     ip, ip, #1                              ; round up so that HAL workspace is doubleword aligned
+        BIC     ip, ip, #1
         ADD     lr, lr, ip, LSL #2
         MOV     a3, lr, LSR #12                         ; round workspace up to whole
         MOV     a3, a3, LSL #12                         ; number of pages
@@ -1382,7 +1384,12 @@ MMUon_nol1ptoverlap_$pt
    [ DebugHALTX
         BNE     %FT25
         DebugTX "Decompressing ROM, no workspace required"
-        myBLX   a4
+      [ NoARMv5
+        MOV     lr, pc
+        MOV     pc, a4
+      |
+        BLX     a4
+      ]
         DebugTX "Decompression complete"
         B       %FT27
 25
@@ -1436,7 +1443,12 @@ ROMDecompAlign_$pt * 20
         Pull    "a1-a2,v1-v2" ; Pull OS header, IMB func ptr, workspace size, decompression code
         MOV     a3, #ROMDecompWSAddr_$pt
         DebugTX "Decompressing ROM"
-        myBLX   v2
+      [ NoARMv5
+        MOV     lr, pc
+        MOV     pc, v2
+      |
+        BLX     v2
+      ]
         DebugTX "Decompression complete"
 ; Before we free the workspace, make sure we zero it
         MOV     a1, #ROMDecompWSAddr_$pt
@@ -1536,6 +1548,17 @@ ROMDecompAlign_$pt * 20
         LDR     a1, =SysHeapAddress
         LDR     a2, =AreaFlags_SysHeap
         LDR     a3, =32*1024
+        BL      Init_MapInRAM_Clear_$pt
+
+; Allocate the RW/ZI data segment
+        IMPORT  |Image$$RW$$Base|
+        LDR     a1, =|Image$$RW$$Base|
+        LDR     a2, =AreaFlags_RWArea
+        IMPORT  |Image$$ZI$$Limit|
+        LDR     a3, =|Image$$ZI$$Limit|+&FFF
+        SUB     a3, a3, a1
+        BIC     a3, a3, #&FF
+        BIC     a3, a3, #&F00
         BL      Init_MapInRAM_Clear_$pt
 
 ; Allocate the cursor/system/sound block - first the cached bit
@@ -2153,6 +2176,8 @@ Init_PCBTrans_$pt   ROUT
       ]
 
  ] ; PagedMemory
+        LTORG
+
 
 ptcounter SETA ptcounter + 1
         WEND
@@ -2725,7 +2750,9 @@ RISCOS_AddDevice
  [ PagedMemory
 ; uint64_t RISCOS_LogToPhys(const void *log)
 ; Returns -1 for invalid addresses
-; Also returns mapping size/alignment in r3 (for OS_Memory 65)
+; Also returns page flags in r2 (for AbortTrap) and mapping size/alignment
+; in r3 (for OS_Memory 65)
+        EXPORT  RISCOS_LogToPhys
 RISCOS_LogToPhys ROUT
         Push    "lr"
         MOV     r12, a1
@@ -2749,8 +2776,8 @@ RISCOS_LogToPhys ROUT
         MOVHI   r1, #-1
         Pull    "pc",HI
         ; Valid mapping, add in the low address bits
-        SUB     r2, r3, #1
-        AND     r12, r12, r2
+        SUB     lr, r3, #1
+        AND     r12, r12, lr
         ORR     r0, r0, r12
         Pull    "pc"
  ] ; PagedMemory
@@ -2838,7 +2865,12 @@ HardwareCallHAL
         ADR     v7, NullHALEntry
         TEQ     ip, v7
         BEQ     HardwareBadEntry2
-        myBLX   ip
+      [ NoARMv5
+        MOV     lr, pc
+        MOV     pc, ip
+      |
+        BLX     ip
+      ]
         ADD     sp, sp, #4*4
         Pull    "sb,lr"
         ExitSWIHandler

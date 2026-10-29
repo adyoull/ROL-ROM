@@ -14,8 +14,6 @@
 #
 # Makefile for Matrix1 and Matrix2
 
-include CApp
-include HostTools
-include AppLibs
+include HostApp
 
 # Dynamic dependencies:

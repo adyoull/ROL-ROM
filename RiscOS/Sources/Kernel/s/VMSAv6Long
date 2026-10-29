@@ -292,23 +292,6 @@ TTBRCacheMunge
 ; AP2 = read-only
 ; AP1 = enable unprivileged access
 PPLTrans_LongDesc
-<<<<<<< port
-        ;       XN  PXN AP2 AP1   EL1 EL0
-        LongPPL 0,  0,  0,  1   ; RWX RWX
-        ! 0, "LongDescTODO Implement solution for PPL 1"
-        LongPPL 0,  0,  0,  1   ; RWX RWX *** downgraded from RWX R X
-        LongPPL 0,  0,  0,  0   ; RWX
-        LongPPL 0,  0,  1,  1   ; R X R X
-        LongPPL 0,  0,  1,  0   ; R X
-
-        LongPPL 1,  0,  0,  0   ; RW 
-        LongPPL 1,  0,  0,  1   ; RW  RW 
-        LongPPL 1,  0,  1,  0   ; R  
-        LongPPL 1,  0,  1,  1   ; R   R  
-
-        LongPPL 0,  1,  0,  1   ; RW  RWX 
-        LongPPL 0,  1,  1,  1   ; R   R X 
-=======
         ;       XN  PXN AP2 AP1 SW0   EL1 EL0
         LongPPL 0,  0,  0,  1,  0   ; RWX RWX
       [ EmulateAP1
@@ -327,7 +310,6 @@ PPLTrans_LongDesc
                                     
         LongPPL 0,  1,  0,  1,  0   ; RW  RWX 
         LongPPL 0,  1,  1,  1,  0   ; R   R X 
->>>>>>> rool
 
 PPLAccess_LongDesc   ; EL1EL0
                      ; RWXRWX

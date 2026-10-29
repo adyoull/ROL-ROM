@@ -136,7 +136,6 @@ DBG_TARGET   ?= ${TARGET}D
 AIF_TARGET   ?= ${TARGET}
 GPA_TARGET   ?= ${TARGET}
 INSTDIR      ?= ${INSTALLDIR}
-LINKDIR      ?= ${INSTDIR}
 C_EXP_HDR    ?= ${CEXPORTDIR}/Interface
 EXP_HDR      ?= ${EXPORTDIR}
 DIRS         ?= _dirs
@@ -416,22 +415,6 @@ endif
 #
 # ROM build rules
 #
-<<<<<<< port
-include $(wildcard ${LNK_TARGET}.address)
-
-ifneq (${ADDRESS},${OLD_ADDRESS})
-FORCEROMLINK = FORCE
-endif
-
-FORCE: ; ${NOP}
-
-rom${CUSTOMROM}: ${ROM_TARGET}.aof
-	@${ECHO} ${COMPONENT}: rom module built
-
-install_rom${CUSTOMROM}: ADDRESS=0 rom_link
-
-rom_link${CUSTOMROM}: ${LNK_TARGET}.linked
-=======
 rom: rom_${CUSTOMROM}
 	@${NOP}
 
@@ -442,7 +425,6 @@ rom_link: rom_link_${CUSTOMROM}
 	@${NOP}
 
 rom_link_: ${LNK_TARGET}.linked
->>>>>>> rool
 	${CP} ${LNK_TARGET}.linked ${LINKDIR}/${TARGET}
 	${CP} ${LNK_TARGET}_sym.linked ${LINKDIR}/${TARGET}_sym
 	@${ECHO} ${COMPONENT}: rom_link complete
@@ -451,8 +433,6 @@ ${ROM_TARGET}.aof: ${ROM_DEPEND} ${DIRS} ${ROM_OBJS_} ${ROM_LIBS}
 	${LD} -o $@ -aof ${ROM_OBJS_} ${ROM_LIBS}
 
 ${LNK_TARGET}.linked: ${FORCEROMLINK} ${ROM_SYMS} ${ROM_TARGET}.aof
-	${RM} $@
-	echo OLD_ADDRESS=${ADDRESS} > ${LNK_TARGET}.address
 	${LD} ${LDFLAGS} ${LDLINKFLAGS} -o $@ -rmf -base ${ADDRESS} ${ROM_TARGET}.aof ${ROM_SYMS} -Symbols ${LNK_TARGET}_sym.linked
 
 #

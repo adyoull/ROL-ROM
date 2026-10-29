@@ -81,6 +81,10 @@
         GET     Hdr:OSRSI6
         GET     Hdr:PL310
         GET     Hdr:AMBControl
+      [ Linux
+        GET     Hdr:LinuxSyscalls
+        GET     Hdr:LinuxDefs
+      ]
 
 ; now the main parts of the MOS
 
@@ -90,7 +94,9 @@
         GET     hdr.ARMops
 
         GET     s.Kernel
+        [ PagedMemory
         GET     s.ARMops
+        ]
         GET     s.NewIRQs
         GET     s.Oscli
         GET     s.HeapMan
@@ -119,7 +125,9 @@
         GET     s.Super1
         GET     s.MemInfo
         GET     s.CPUFeatures
+        [ PagedMemory
         GET     s.MemMap2
+        ]
         GET     s.TaskControl
         ! 0, "Main kernel size = &" :CC: :STR: (.-KernelBase)
 StartOfVduDriver
@@ -171,21 +179,19 @@ EndOfPMF
 
         ! 0, "PMF section size = &" :CC: :STR: (EndOfPMF - StartOfPMF)
 
+        [ PagedMemory
 StartOfAMB
         GET     s.AMBControl.AMB
 EndOfAMB
 
         ! 0, "AMB section size = &" :CC: :STR: (EndOfAMB - StartOfAMB)
+        ]
 
         AREA    zzzzzz, DATA, READONLY
-<<<<<<< port
-EndOfKernel
-=======
 EndOfKernelRO
 
         AREA    zzzzzzz, DATA
 EndOfKernelRW
->>>>>>> rool
         DCD     0
 
         END

@@ -23,17 +23,23 @@ CUSTOMDBG = custom
 include StdRules
 include AAsmModule
 
+# Definitions of rules for top-level phony targets are required until
+# AAsmModule is updated. After this point, the definitions in AAsmModule
+# will take precedence because they are encountered first: amu will emit a
+# warning about the definitions below, but that can safely be ignored.
+standalone: standalone_${CUSTOMSA}
+	@${NOP}
+
 clean::
 	${RM} CheckMem
 	${RM} ReadCMOSIP
-	${RM} RMFind
 	${RM} TriggerCBs
 
 #
 # Static dependencies:
 #
 
-standalone: CheckMem ReadCMOSIP RMFind TriggerCBs ${DIRS}
+standalone_custom: CheckMem ReadCMOSIP TriggerCBs ${DIRS}
 	@${ECHO} ${COMPONENT}: utilities built
 
 CheckMem: CheckMem.o
@@ -45,10 +51,6 @@ TriggerCBs: TriggerCBs.o
 	${SETTYPE} $@ &FFC
 
 ReadCMOSIP: ReadCMOSIP.o
-	${LDBIN} $@ $?
-	${SETTYPE} $@ &FFC
-
-RMFind: RMFind.o
 	${LDBIN} $@ $?
 	${SETTYPE} $@ &FFC
 

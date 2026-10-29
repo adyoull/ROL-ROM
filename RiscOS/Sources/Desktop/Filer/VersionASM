@@ -9,12 +9,12 @@
                         GBLS    Module_ApplicationDate
                         GBLS    Module_HelpVersion
                         GBLS    Module_ComponentName
-Module_MajorVersion     SETS    "2.48"
-Module_Version          SETA    248
+Module_MajorVersion     SETS    "2.51"
+Module_Version          SETA    251
 Module_MinorVersion     SETS    ""
-Module_Date             SETS    "27 May 2020"
-Module_ApplicationDate  SETS    "27-May-20"
+Module_Date             SETS    "23 Sep 2026"
+Module_ApplicationDate  SETS    "23-Sep-26"
 Module_ComponentName    SETS    "Filer"
-Module_FullVersion      SETS    "2.48"
-Module_HelpVersion      SETS    "2.48 (27 May 2020)"
+Module_FullVersion      SETS    "2.51"
+Module_HelpVersion      SETS    "2.51 (23 Sep 2026)"
                         END

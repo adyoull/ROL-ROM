@@ -196,20 +196,20 @@ DeallocateStream Entry "r0-r4, bcb"
         MOV     r0, #198                ; Read EXEC and SPOOL file handles
         MOV     r1, #0
         MOV     r2, #255
-        SWI     XOS_Byte
+        fvSWI   XOS_Byte
         MOV     r3, r1                  ; Hide this away in case we close SPOOL
 
         CMP     r2, r4                  ; Same as SPOOL handle ?
         MOVEQ   r0, #199                ; Zero SPOOL handle if so
         MOVEQ   r1, #0
         MOVEQ   r2, #0
-        SWIEQ   XOS_Byte
+        fvSWIEQ XOS_Byte
 
         CMP     r3, r4                  ; Same as EXEC handle ?
         MOVEQ   r0, #198                ; Zero EXEC handle if so
         MOVEQ   r1, #0
         MOVEQ   r2, #0
-        SWIEQ   XOS_Byte
+        fvSWIEQ XOS_Byte
 
         ; Free any strings allocated
         LDR     r2, scb_special
@@ -350,7 +350,13 @@ AllocateBuffer Entry "r0, r2-r3"
         BL      ClaimBuffer             ; Go and get a buffer
         EXIT    VS
 
-        MOV     r14, #0                 ; Buffer contents not valid
+        MOV     r14, #0                 ; Erase buffer so that previous
+        ADD     r2, bufmask, #1         ; memory contents does not leak.
+        ADD     r3, bcb, #:INDEX:bcb_bufferdata
+01      STR     r14, [r3], #4
+        SUBS    r2, r2, #4
+        BNE     %BT01
+                                        ; Buffer contents not valid
         STRB    r14, bcb_status         ; or modified (by definition)
 
         MOV     r14, #-1                ; Buffer is not in the file
@@ -1050,11 +1056,13 @@ FlushBuffer_Keep ALTENTRY
 ; Flush a stream to media
 
 ; In    scb^ and streaminfo valid
+;       r2 = 1 for flush, 0 for close
 
 ; Out   VC: ok
 ;       VS: fail
+;       r2 corrupt (FSArgs corrupts just r2)
 
-FlushStream Entry "r0, r2, bcb" ; FSArgs corrupts just r2
+FlushStream Entry "r0, bcb"
 
  [ debugstream
  DREG scb,"Flushing scb ",cc
@@ -1173,6 +1181,7 @@ FlushAndCloseStream Entry "r0-r2,$streaminfo" ; r3 and r6 in streaminfo
 
         ReadStreamInfo
 
+        MOV     r2, #0
         BL      FlushStream             ; Dump all modified buffers
                                         ; May set error 'Data lost' etc.
                                         ; Pick these up later

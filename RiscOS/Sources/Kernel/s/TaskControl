@@ -54,22 +54,22 @@ TaskControl_ResetStacks
         STR     r1, [r0, #IRQsema]
         STR     r1, [r0, #CDASemaphore]
         ; Reset the stacks
-        MRS     r0, CPSR
+        pvMRS   r0, CPSR
         BIC     r1, r0, #M32_bits
         ORR     r2, r1, #ABT32_mode
-        MSR     CPSR_c, r2
+        pvMSR   CPSR_c, r2
         LDR     r13, =ABTSTK
         ORR     r2, r1, #IRQ32_mode
-        MSR     CPSR_c, r2
+        pvMSR   CPSR_c, r2
         LDR     r13, =IRQSTK
         ORR     r2, r1, #SVC32_mode
-        MSR     CPSR_c, r2
+        pvMSR   CPSR_c, r2
         LDR     r13, =SVCSTK
         ORR     r2, r1, #UND32_mode
-        MSR     CPSR_c, r2
+        pvMSR   CPSR_c, r2
         LDR     r13, =UNDSTK
         ; Return
-        MSR     CPSR_c, r0
+        pvMSR   CPSR_c, r0
         MOV     pc, lr
 
         LTORG

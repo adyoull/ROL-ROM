@@ -21,6 +21,7 @@ ASMHDRS       = FilerAct
 INSTRES_FILES = Templates
 CMHGFILE      =
 OBJS          = actionwind Initialise Buttons allerrs memmanage listfiles Chains dboxlong debug
+CINCLUDES     = ${RINC}
 RES_OBJ       =
 SA_LIBS       = ${RSTUBS}
 ROM_LIBS      = ${ROMSTUBS}

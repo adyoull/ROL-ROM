@@ -118,6 +118,22 @@ MemReturn
         B       %BT20                           ; Otherwise, unknown reason code.
 
 80
+        B       MemoryConvert64                 ; 64
+        B       MemoryLogToPhys                 ; 65
+90      ; End of list
+
+50
+        SUB     lr, lr, #OSMemReason_Convert64
+        CMP     lr, #(%90-%80):SHR:2            ; If valid reason code then
+        ADDCC   lr, lr, #(%80-%60):SHR:2        ;   determine where to jump to in branch table,
+        ADDCC   lr, pc, lr, LSL #2
+        Push    lr, CC                          ;   save address so we can
+60
+        ADRCC   lr, MemReturn                   ;   set up default return address for handler routines
+        Pull    pc, CC                          ;   and jump into branch table.
+        B       %BT20                           ; Otherwise, unknown reason code.
+
+80
  [ PagedMemory
         B       MemoryConvert64                 ; 64
         B       MemoryLogToPhys                 ; 65
@@ -1247,6 +1263,7 @@ ReleasePhysAddr
 ;                               14=DebuggerSpace
 ;                               15=Scratch space
 ;                               16=Compatibility page
+;                               17=RW data section
 ;                       16-31   reserved (set to 0)
 ;
 ;       Out:    r1 = base of area
@@ -1283,6 +1300,7 @@ MAI_TableStart
         B       MAI_DebuggerSpace
         B       MAI_ScratchSpace
         B       MAI_CompatibilityPage
+        B       MAI_RWData
 MAI_TableEnd
 
 70
@@ -1440,6 +1458,15 @@ MAI_CompatibilityPage
       ]
         EXIT
 
+MAI_RWData
+        LDR     r1, =|Image$$RW$$Base|
+        LDR     r2, =|Image$$ZI$$Limit|+&FFF
+        SUB     r2, r2, r1
+        BIC     r2, r2, #&FF
+        BIC     r2, r2, #&F00
+        MOV     r3, r2
+        EXIT
+
 ;----------------------------------------------------------------------------------------
 ;
 ;        In:    r0 = flags
@@ -1460,6 +1487,7 @@ MAI_CompatibilityPage
 ;               bits 6+: reserved
 ;
 ;       Returns permission information for a given AP / enumerates all AP
+        EXPORT  MemoryAccessPrivileges
 MemoryAccessPrivileges ROUT
         CMP     r0, #17
         BNE     MemoryBadParameters
@@ -2141,6 +2169,94 @@ ChangeCompatibility ROUT
         DCD     0 ; Fill the rest with zero (typically, most of ZeroPage is zero)
 30
  ]
+        LTORG
+
+;----------------------------------------------------------------------------------------
+;
+;       In:     r0 = flags
+;                       bit     meaning
+;                       0-7     23 (reason code)
+;                       8       0 = reserve, 1 = release reservation
+;                       9-31    reserved (set to 0)
+;               r1 = base page number
+;               r2 = page count
+;
+;       Attempts to reserve (or remove the reservation) on a range of pages.
+;       Dynamic areas can still use the memory, but only the code that reserved
+;       it will be allowed to claim exclusive use over it (i.e. perform an
+;       action that will cause PageFlags_Unavailable to be set)
+;
+;       This is useful for systems such as the PCI heap, where physically
+;       contiguous memory is required, but the memory isn't needed all of the
+;       time. By reserving the pages, it allows other regular DAs to make use
+;       of the memory when the PCI heap is small. But when the PCI heap needs
+;       to grow, it guarantees that (if there's enough free memory in the
+;       system) the previously reserved pages can be allocated to the PCI heap.
+;
+;       Notes:
+;
+;       * Reservations are handled on an honour system; there's no checking
+;         that the program that reserved the memory is the one attempting to
+;         mark it Unavailable.
+;       * For regular NeedsSpecificPages DAs, reserved pages can only be used
+;         if the special "RESV" R0 return value is used (DAHandler_RESV)
+;       * For PMP DAs, reserved pages can only be made Unavailable if the entry
+;         in the page block also specifies the Reserved page flag. The actual
+;         state of the Reserved flag can't be modified via PMP DA ops; the flag
+;         is only used to indicate the caller's permission/intent to make an
+;         already Reserved page Unavailable.
+;       * If a PMP DA tries to make a Reserved page Unavailable without
+;         specifying the Reserved flag, the kernel will try to swap it out for
+;         a replacement page taken from the free pool (preserving the contents
+;         and generating Service_PagesUnsafe / Service_PagesSafe, as if another
+;         DA had claimed the page)
+;
+ReservePages ROUT
+        Entry   "r1-r5"
+        LDR     r3, =ZeroPage+CamEntriesPointer
+        LDR     r4, [r3, #MaxCamEntry-CamEntriesPointer]
+        LDR     r3, [r3]
+        SUBS    r4, r4, r1
+        SUBHSS  r4, r4, r2
+        BLO     %FT90
+        ADD     r3, r3, #CAM_PageFlags
+        ADD     r3, r3, r1, LSL #CAM_EntrySizeLog2
+        MOV     r5, r3
+        TST     r0, #1:SHL:8
+        BEQ     %FT20
+10
+        SUBS    r2, r2, #1
+        EXIT    LO
+        LDR     r4, [r5]
+        BIC     r4, r4, #PageFlags_Reserved
+        STR     r4, [r5], #CAM_EntrySize
+        B       %BT10
+
+20
+        SUBS    r2, r2, #1
+        EXIT    LO
+        LDR     r4, [r5]
+        TST     r4, #PageFlags_Unavailable  ; If already claimed
+        TSTEQ   r4, #PageFlags_Reserved     ; Or already reserved
+        BNE     %FT30                       ; Then complain
+        ORR     r4, r4, #PageFlags_Reserved
+        STR     r4, [r5], #CAM_EntrySize
+        B       %BT20
+        
+30
+        CMP     r3, r5
+        LDRNE   r4, [r3]
+        BICNE   r4, r4, #PageFlags_Reserved ; Remove reservations we just added
+        STRNE   r4, [r3], #CAM_EntrySize
+        BNE     %BT30
+        ADRL    r0, ErrorBlock_CantGetPhysMem
+        SETV
+        EXIT
+
+90
+        ADRL    r0, ErrorBlock_BadParameters
+        SETV
+        EXIT
 
  [ PagedMemory
 ;----------------------------------------------------------------------------------------
@@ -2266,8 +2382,6 @@ CMA_Completely_Inverted * CMA_Completely_UserXN + CMA_Completely_PrivXN
 
 CMA_CheckL2PT          * 1<<31 ; Pseudo flag used internally for checking sparse areas
 CMA_DecodeAP           * 1<<30 ; Used with CheckL2PT to indicate AP flags should be decoded from L2PT
-
-; AP_ equivalents
 
 CheckMemoryAccess ROUT
         Entry   "r0,r2-r10"
@@ -2396,6 +2510,8 @@ CheckMemoryAccess ROUT
         LDR     r5, [r10, #MMU_PPLAccess]
         AND     lr, r6, #DynAreaFlags_APBits
         LDR     r5, [r5, lr, LSL #2]
+        TST     r6, #DynAreaFlags_Abortable
+        ORRNE   r5, r5, #CMA_Partially_Abort
         TST     r6, #DynAreaFlags_PMP
         ORRNE   r5, r5, #CMA_DecodeAP
         TSTEQ   r6, #DynAreaFlags_SparseMap
@@ -2405,7 +2521,34 @@ CheckMemoryAccess ROUT
         ADDEQ   r4, r3, lr
         TST     r6, #DynAreaFlags_DoublyMapped ; Currently impossible for Sparse/PMP areas - so use of lr safe
         SUBNE   r3, r3, lr
+        TSTNE   r6, #DynAreaFlags_Abortable
+        BEQ     %FT23
+        ; Doubly-mapped abortable DA; make sure the unallocated area between
+        ; MaxSize and Size is marked as abortable
+        MOV     r12, r5
+        MOV     r5, #CMA_Partially_Abort
+        MOV     r10, r4
+        LDR     r4, [r9, #DANode_MaxSize]
+        SUB     r4, r4, lr ; MaxSize-Size
+        SUB     r3, r3, r4
+        BL      CMA_AddRange
+        MOV     r3, r4
+        MOV     r4, r10
+        MOV     r5, r12
+23
+        ; Map the allocated part of the DA
         BL      CMA_AddRange2
+        TST     r6, #DynAreaFlags_Abortable
+        BEQ     %FT24
+        ; Abortable DA; make sure the unallocated area between R4 and
+        ; Base+MaxSize is marked as abortable
+        MOV     r5, #CMA_Partially_Abort
+        MOV     r3, r4
+        LDR     r4, [r9, #DANode_Base]
+        LDR     lr, [r9, #DANode_MaxSize]
+        ADD     r4, r4, lr
+        BL      CMA_AddRange2
+24
         LDR     r9, [r9, #DANode_Link]
         TEQ     r9, #0
         BNE     %BT22
@@ -2576,7 +2719,13 @@ CheckMemoryAccess ROUT
         LDR     r4, =OSROM_ImageSize*1024
         LDR     r5, =CMA_ROM
         BL      CMA_AddRange
-        ASSERT  ZeroPage > ROM :LOR: ZeroPage = 0
+        ASSERT  RWBase > ROM
+        LDR     r3, =RWBase
+        LDR     r4, =|Image$$ZI$$Limit|+&FFF-RWBase
+        BIC     r4, r4, #&FF
+        BIC     r4, r4, #&F00
+        LDR     r5, =CMA_RWArea
+        BL      CMA_AddRange
   ]
         ; Finally, high processor vectors/relocated zero page
         ASSERT  ProcVecs = ZeroPage
@@ -2607,7 +2756,7 @@ CheckMemoryAccess ROUT
         B       MemoryBadParameters
 
         ; Add range r3..r4 to attributes in r0
-        ; Corrupts r8
+        ; Corrupts r8, exits with r4 = end addr
 CMA_AddRange ROUT ; r3 = start, r4 = length
         ADD     r4, r3, r4
 CMA_AddRange2 ; r3 = start, r4 = end (excl.)
@@ -2623,13 +2772,27 @@ CMA_AddRange2 ; r3 = start, r4 = end (excl.)
         ; Exit if the range starts after our end point
         CMP     r3, r2
         BHI     %FT10
+    [ EmulateAP1
+        Push    "r8-r9"
+      [ ShortDesc
+        PTWhich r8
+        BEQ     %FT03
+      ]
+        ; Detect AP1 areas and flag them as UserXN + Abort
+        LDR     r9, =CMA_Read :AND: :NOT: CMA_Partially_UserXN ; Might already be flagged as UserXN, depending on how the flags were fetched
+        BIC     r8, r5, #CMA_Partially_UserXN+CMA_Partially_Phys
+        TEQ     r8, r9
+        BICEQ   r5, r5, #CMA_Partially_UserXN
+        ORREQ   r5, r5, #CMA_Partially_Abort
+03
+        Pull    "r8-r9"
+    ]
       [ PagedMemory
         ; Process the range
         TST     r5, #CMA_CheckL2PT
         BNE     %FT20
       ]
         CMP     r3, r4 ; Don't apply any flags for zero-length ranges
-04      ; Note L2PT check code relies on NE condition here
         ORR     r8, r5, r8
         ORRNE   r0, r0, r5 ; Set new partial flags
         ANDNE   r0, r0, r8, ROR #4 ; Discard completion flags which aren't for this range
@@ -2680,21 +2843,28 @@ CMA_Done
         ORRCS   r10, r10, #2
         CMP     r4, r2
         BNE     %BT30
+        Pull    "r2,r4,r5,r8"
         CMP     r10, #2
         ; 01 -> entirely mapped
         ; 10 -> entirely unmapped
         ; 11 -> partially mapped
-        Pull    "r2,r4,r5,r8,r9,r10,lr"
-        BICHS   r0, r0, r8 ; Not fully mapped, clear completion flags
-        BNE     %BT04 ; Partially/entirely mapped
-        B       %BT05 ; Completely unmapped
+        MOVNE   r9, r5
+        ANDEQ   r9, r5, #CMA_Partially_Abort ; Completely unmapped, only flag as abortable
+        ANDHI   r10, r5, #CMA_Partially_Abort ; Partially mapped, retain the
+        ORRHI   r8, r8, r10                   ; abortable completion flag
+        ORR     r8, r9, r8
+        ORR     r0, r0, r9 ; Set new partial flags
+        AND     r0, r0, r8, ROR #4 ; Discard completion flags which aren't for this range
+        Pull    "r9,r10,lr"
+        B       %BT05
 
 35
         ; Check L2PT, with AP decoding on a per-page basis
+        AND     r10, r5, #CMA_Partially_Abort
 40
-        LDR     r10, =&0F0F0F0F
         PTOp    logical_to_physical
-        BICCS   r0, r0, r10 ; Not fully mapped, clear completion flags
+        LDR     r8, =&0F0F0F0F
+        MOVCS   r5, r10 ; Unmapped page, only take the abortable flag
         BCS     %FT45
         ; Get the L2PT entry and decode the flags
         Push    "r0-r3"
@@ -2706,11 +2876,23 @@ CMA_Done
         LDR     r5, [r0, #MMU_PPLAccess]
         AND     lr, r2, #DynAreaFlags_APBits
         LDR     r5, [r5, lr, LSL #2]
+        ORR     r5, r5, r10 ; Merge in any abortability flag from the caller
+    [ EmulateAP1
+      [ ShortDesc
+        PTWhich r0
+        BEQ     %FT42
+      ]
+        ; Detect AP1 areas and them as UserXN + Abort
+        TEQ     lr, #OSAP_Read
+        BICEQ   r5, r5, #CMA_Partially_UserXN
+        ORREQ   r5, r5, #CMA_Partially_Abort
+42
+    ]
         Pull    "r0-r3"
-        ORR     r10, r5, r10
-        ORR     r0, r0, r5 ; Set new partial flags
-        AND     r0, r0, r10, ROR #4 ; Discard completion flags which aren't for this range
 45
+        ORR     r8, r5, r8
+        ORR     r0, r0, r5 ; Set new partial flags
+        AND     r0, r0, r8, ROR #4 ; Discard completion flags which aren't for this range
         ADD     r4, r4, #4096
         CMP     r4, r2
         BNE     %BT40

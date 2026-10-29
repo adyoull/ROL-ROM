@@ -1201,15 +1201,10 @@ special_path1a
 special_path1b
         DCB     "Path1b", 0
         ALIGN
-Rnd1
-        DCD     0
-Rnd1End
+
 special_path2
         DCB     "Path2", 0
         ALIGN
-Rnd2
-        DCD     0
-Rnd2End
 
 read_passwd_in ROUT
 ; In:
@@ -1521,12 +1516,10 @@ CRC_ValueEnd
         DCD     (($label.End - $label):SHL:24) :OR: ($label - Module_BaseAddr)
         MEND
 
-        DCI       &E7FF1234
+        DCI       &E7FF1235
         PatchInfo CRC_Value
         PatchInfo Default_Password
         PatchInfo Crypt_Passwd
-        PatchInfo Rnd1
-        PatchInfo Rnd2
-        DCI       &E7FF5678
+        DCI       &E7FF5679
 
         END

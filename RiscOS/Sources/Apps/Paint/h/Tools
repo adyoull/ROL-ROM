@@ -58,10 +58,12 @@ extern char
     tools_brush_nyscalem[],
     tools_brush_nxscaled[],
     tools_brush_nyscaled[],
+    tools_brush_nopacity[],
     tools_brush_cxscalem[],
     tools_brush_cyscalem[],
     tools_brush_cxscaled[],
-    tools_brush_cyscaled[];
+    tools_brush_cyscaled[],
+    tools_brush_copacity[];
 
 extern wimp_i tools_icons [];
 extern main_sprite *tools_textstencil_ptr;

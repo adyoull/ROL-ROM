@@ -31,33 +31,12 @@ include AAsmModule
 clean::
 	${XWIPE} Tables ${WFLAGS}
 	${XWIPE} Palettes ${WFLAGS}
-<<<<<<< port
-	${XWIPE} MkTables.o ${WFLAGS}
-	${RM} MkTables.maketables
-	${STRIPDEPEND} maketables/mk
-=======
 	${MAKE} -f MkTables${SEP}maketables${EXT}mk clean COMPONENT=maketables TARGET=maketables
 	${STRIPDEPEND} MkTables${SEP}maketables${EXT}mk
->>>>>>> rool
 
 #
 # Static dependencies:
 #
-<<<<<<< port
-MakeTables: MkTables.maketables
-	${MKDIR} Palettes
-	${MKDIR} Tables
-	${XWIPE} Tables.* ${WFLAGS}
-	${RUN}MkTables.maketables @
-	${SQUASH} Tables.4greys
-	${SQUASH} Tables.8greys  
-	${SQUASH} Tables.4desktop
-
-MkTables.maketables: MkTables.c.maketables
-	${CD} MkTables
-	${MAKE} -f maketables/mk COMPONENT=maketables THROWBACK=${THROWBACK}
-	${CD} ^
-=======
 maketables: ${DIRS}
 	${MAKE} -f MkTables${SEP}maketables${EXT}mk COMPONENT=maketables TARGET=maketables THROWBACK=${THROWBACK}
 	${XWIPE} Palettes ${WFLAGS}
@@ -68,6 +47,5 @@ maketables: ${DIRS}
 	${SQUASH} Tables${SEP}4greys${SUFFIX_DATA}
 	${SQUASH} Tables${SEP}8greys${SUFFIX_DATA}
 	${SQUASH} Tables${SEP}4desktop${SUFFIX_DATA}
->>>>>>> rool
 
 # Dynamic dependencies:

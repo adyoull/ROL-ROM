@@ -30,6 +30,14 @@ endif
 
 include CModule
 
+# This version is used when cross-compiling or with amu >= 5.35
+
+AHCIDevice.expasmc: AHCIDevice.hdr AHCIDevice.h
+	${HDR2H} $(word 1, $^) ${C_EXP_HDR:.h=}${SEP}$(word 2, $^)
+	${FAPPEND} ${C_EXP_HDR:.h=}${SEP}$(word 2, $^) $(word 2, $^) ${C_EXP_HDR:.h=}${SEP}$(word 2, $^)
+
+# This version is used with amu < 5.35, and can be retired eventually
+
 expasmc.AHCIDevice: hdr.AHCIDevice h.AHCIDevice
 	${HDR2H} hdr.AHCIDevice ${C_EXP_HDR:.h=}.h.AHCIDevice
 	FAppend ${C_EXP_HDR:.h=}.h.AHCIDevice h.AHCIDevice ${C_EXP_HDR:.h=}.h.AHCIDevice

@@ -63,10 +63,7 @@ clean::
 	${WIPE} s ${WFLAGS}
 	${RM} keygen
 	${RM} keyconvert
-<<<<<<< port
 	${STRIPDEPEND} keygen/mk
-=======
->>>>>>> rool
 	@echo ${COMPONENT}: cleaned
 
 keygen: keygen.c throwback.c unicdata.c

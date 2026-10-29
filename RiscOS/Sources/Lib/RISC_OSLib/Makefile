@@ -186,6 +186,7 @@ HEADERS =\
  CLIB:h.varargs \
  CLIB:h.wchar \
  CLIB:h.wctype \
+ F77Lib:f.swis \
  RISC_OSLib:h.akbd \
  RISC_OSLib:h.alarm \
  RISC_OSLib:h.baricon \
@@ -468,6 +469,8 @@ install-libraries: lib.ansilib lib.ansilibm o.overmgr lib.stubs lib.risc_oslib l
 	${CP} lib.ansilibm        ${INSTDIR}.CLib.o.*                  ${CPFLAGS}
 	${CP} o.overmgr           ${INSTDIR}.CLib.o.*                  ${CPFLAGS}
 	${CP} lib.stubs           ${INSTDIR}.CLib.o.*                  ${CPFLAGS}
+	${MKDIR}                  ${INSTDIR}.F77Lib.f
+	${CP} F77LIB:f.*          ${INSTDIR}.F77Lib.f.*                ${CPFLAGS}
 	${MKDIR}                  ${INSTDIR}.RISC_OSLib.h
 	${CP} RISC_OSLib:h.*      ${INSTDIR}.RISC_OSLib.h.*            ${CPFLAGS}
 	${MKDIR}                  ${INSTDIR}.RISC_OSLib.s
@@ -495,8 +498,8 @@ clean_all:
 	${XWIPE} aof.* ${WFLAGS}
 	${XWIPE} syms.* ${WFLAGS}
 	${RM} derived.swis
+	${RM} derived.swisf
 	${RM} s.swioptions
-	${RM} rom_link_Entries
 	${XWIPE} lib.* ${WFLAGS}
 	@echo ${COMPONENT}: cleaned
 
@@ -550,6 +553,7 @@ dirs:
 	${MKDIR} ${LIBDIR}.CLib
 	${MKDIR} ${LIBDIR}.CLib.h
 	${MKDIR} ${LIBDIR}.CLib.o
+	${MKDIR} ${LIBDIR}.F77Lib.f
 	${MKDIR} ${LIBDIR}.RISC_OSLib
 	${MKDIR} ${LIBDIR}.RISC_OSLib.h
 	${MKDIR} ${LIBDIR}.RISC_OSLib.s
@@ -567,26 +571,16 @@ aof.CLib: ${CLIB_ROM_OBJS}
 #
 # Final link for the ROM Image {using given base address}
 #
-
-include $(wildcard linked.${TARGET}_address)
-
-ifneq (${ADDRESS},${OLD_ADDRESS})
-FORCEROMLINK = FORCE
-endif
-
-FORCE: ; ${NOP}
-
-rom_link_Entries: rlib.swi kernel.s.k_entries kernel.s.k_entries2 clib.s.cl_entries clib.s.cl_entry2
-	${XTENT} syms.C_Entries kernel.s.k_entries kernel.s.k_entries2 clib.s.cl_entries clib.s.cl_entry2
+rom_link_Entries:
+	${XTENT} syms.C_Entries kernel.s.k_entries kernel.s.k_entries2 clib.s.cl_entries clib.s.cl_entry2 clib.s.cl_entry3 clib.s.cl_entry4 clib.s.cl_entry5
 	print rlib.swi { >> syms.C_Entries }
 	${XTENT} syms.A_Entries1 kernel.s.k_entries clib.s.cl_entries
 	grep -E -v "^(0x00000000 . )?_swix?$" < syms.A_Entries1 > syms.A_Entries
 	${RM} syms.A_Entries1
 	${TOUCH} rom_link_Entries
 
-linked.RISC_OSLib: ${ROM_OBJS} rom_link_Entries rlib.s.rl_entries ${PVLIBS} ${FORCEROMLINK}
-	${RM} $@
-	${XTENT} syms.Entries kernel.s.k_entries kernel.s.k_entries2 clib.s.cl_entries clib.s.cl_entry2 rlib.s.rl_entries
+rom_link_RISC_OSLib: ${ROM_OBJS} rom_link_Entries
+	${XTENT} syms.Entries kernel.s.k_entries kernel.s.k_entries2 clib.s.cl_entries clib.s.cl_entry2 clib.s.cl_entry3 clib.s.cl_entry4 clib.s.cl_entry5 rlib.s.rl_entries
 	print rlib.swi { >> syms.Entries }
 	${LD} ${LDFLAGS} -o linked.RISC_OSLib ${ROM_OBJS} ${PVLIBS} \
               -symdefs syms.C_Entries \
@@ -597,9 +591,8 @@ linked.RISC_OSLib: ${ROM_OBJS} rom_link_Entries rlib.s.rl_entries ${PVLIBS} ${FO
               -map > map.${TARGET}
         Echo OLD_ADDRESS=${ADDRESS} { > linked.RISC_OSLib_address }
 
-linked.CLib: ${CLIB_ROM_OBJS} rom_link_Entries ${PVLIBS} ${FORCEROMLINK}
-	${RM} $@
-	${XTENT} syms.Entries kernel.s.k_entries kernel.s.k_entries2 clib.s.cl_entries clib.s.cl_entry2
+rom_link_CLib: ${CLIB_ROM_OBJS} rom_link_Entries
+	${XTENT} syms.Entries kernel.s.k_entries kernel.s.k_entries2 clib.s.cl_entries clib.s.cl_entry2 clib.s.cl_entry3 clib.s.cl_entry4 clib.s.cl_entry5
 	print rlib.swi { >> syms.Entries }
 	${LD} ${LDFLAGS} -o linked.CLib ${CLIB_ROM_OBJS} ${PVLIBS} \
               -symdefs syms.C_Entries \
@@ -641,6 +634,15 @@ o.cl_stub_r: clib.s.cl_stub_r
 o.cl_stub2_r: clib.s.cl_stub2_r
 	${AS} ${AFLAGS} ${ALFLAGS} -from clib.s.cl_stub2_r -to $@
 
+o.cl_stub3_r: clib.s.cl_stub3_r
+	${AS} ${AFLAGS} ${ALFLAGS} -from clib.s.cl_stub3_r -to $@
+
+o.cl_stub4_r: clib.s.cl_stub4_r
+	${AS} ${AFLAGS} ${ALFLAGS} -from clib.s.cl_stub4_r -to $@
+
+o.cl_stub5_r: clib.s.cl_stub5_r
+	${AS} ${AFLAGS} ${ALFLAGS} -from clib.s.cl_stub5_r -to $@
+
 o.k_stub2_r: kernel.s.k_stub2_r
 	${AS} ${AFLAGS} ${ALFLAGS} -from kernel.s.k_stub2_r -to $@
 
@@ -659,6 +661,15 @@ rm_o.cl_stub_rm: clib.s.cl_stub_rm
 rm_o.cl_stub2_rm: clib.s.cl_stub2_rm
 	${AS} ${AFLAGS} ${ALFLAGS} -from clib.s.cl_stub2_rm -to $@
 
+rm_o.cl_stub3_rm: clib.s.cl_stub3_rm
+	${AS} ${AFLAGS} ${ALFLAGS} -from clib.s.cl_stub3_rm -to $@
+
+rm_o.cl_stub4_rm: clib.s.cl_stub4_rm
+	${AS} ${AFLAGS} ${ALFLAGS} -from clib.s.cl_stub4_rm -to $@
+
+rm_o.cl_stub5_rm: clib.s.cl_stub5_rm
+	${AS} ${AFLAGS} ${ALFLAGS} -from clib.s.cl_stub5_rm -to $@
+
 rm_o.k_stub2_rm: kernel.s.k_stub2_rm
 	${AS} ${AFLAGS} ${ALFLAGS} -from kernel.s.k_stub2_rm -to $@
 
@@ -668,17 +679,17 @@ rm_o.k_stub3_rm: kernel.s.k_stub3_rm
 rm_o_rl.rl_stub_rm: rlib.s.rl_stub_rm
 	${AS} ${AFLAGS} ${ALFLAGS} -from rlib.s.rl_stub_rm -to $@
 
-lib.stubs: o.cl_stub_r o.k_stub2_r o.k_stub3_r o.cl_stub2_r o.mathl
-	${AR} ${LIBFLAGS} $@ o.cl_stub_r o.k_stub2_r o.k_stub3_r o.cl_stub2_r o.mathl
+lib.stubs: o.cl_stub_r o.k_stub2_r o.k_stub3_r o.cl_stub2_r o.cl_stub3_r o.cl_stub4_r o.cl_stub5_r o.mathl
+	${AR} ${LIBFLAGS} $@ o.cl_stub_r o.k_stub2_r o.k_stub3_r o.cl_stub2_r o.cl_stub3_r o.cl_stub4_r o.cl_stub5_r o.mathl
 
-lib.rstubs: o_rl.rl_stub_r o.k_stub2_r o.k_stub3_r o.cl_stub2_r o.mathl
-	${AR} ${LIBFLAGS} $@ o_rl.rl_stub_r o.k_stub2_r o.k_stub3_r o.cl_stub2_r o.mathl
+lib.rstubs: o_rl.rl_stub_r o.k_stub2_r o.k_stub3_r o.cl_stub2_r o.cl_stub3_r o.cl_stub4_r o.cl_stub5_r o.mathl
+	${AR} ${LIBFLAGS} $@ o_rl.rl_stub_r o.k_stub2_r o.k_stub3_r o.cl_stub2_r o.cl_stub3_r o.cl_stub4_r o.cl_stub5_r o.mathl
 
-lib.romcstubs: rm_o.cl_stub_rm rm_o.k_stub2_rm rm_o.k_stub3_rm rm_o.cl_stub2_rm o.mathl
-	${AR} ${LIBFLAGS} $@ rm_o.cl_stub_rm rm_o.k_stub2_rm rm_o.k_stub3_rm rm_o.cl_stub2_rm o.mathl
+lib.romcstubs: rm_o.cl_stub_rm rm_o.k_stub2_rm rm_o.k_stub3_rm rm_o.cl_stub2_rm rm_o.cl_stub3_rm rm_o.cl_stub4_rm rm_o.cl_stub5_rm o.mathl
+	${AR} ${LIBFLAGS} $@ rm_o.cl_stub_rm rm_o.k_stub2_rm rm_o.k_stub3_rm rm_o.cl_stub2_rm rm_o.cl_stub3_rm rm_o.cl_stub4_rm rm_o.cl_stub5_rm o.mathl
 
-lib.romstubs: rm_o_rl.rl_stub_rm rm_o.k_stub2_rm rm_o.k_stub3_rm rm_o.cl_stub2_rm o.mathl
-	${AR} ${LIBFLAGS} $@ rm_o_rl.rl_stub_rm rm_o.k_stub2_rm rm_o.k_stub3_rm rm_o.cl_stub2_rm o.mathl
+lib.romstubs: rm_o_rl.rl_stub_rm rm_o.k_stub2_rm rm_o.k_stub3_rm rm_o.cl_stub2_rm rm_o.cl_stub3_rm rm_o.cl_stub4_rm rm_o.cl_stub5_rm o.mathl
+	${AR} ${LIBFLAGS} $@ rm_o_rl.rl_stub_rm rm_o.k_stub2_rm rm_o.k_stub3_rm rm_o.cl_stub2_rm rm_o.cl_stub3_rm rm_o.cl_stub4_rm rm_o.cl_stub5_rm o.mathl
 
 lib.romastubs: rlib.s.rl_stub_a
 	${AS} ${AFLAGS} -from rlib.s.rl_stub_a -to $@
@@ -690,12 +701,18 @@ lib.clib: ${CLIB_MOD_OBJS}
 
 # Derived headers:
 derived.swis: o.swis
-	${LD} -bin -o $@ o.SWIs
+	${LD} -bin -o $@ o.swis
+	settype $@ text
+
+derived.swisf: o.swisf
+	${LD} -bin -o $@ o.swisf
 	settype $@ text
 
 o.swis: s.makehswis h.swisheader s.swioptions
 	${AS} ${AFLAGS} s.makehswis -o $@
-	settype $@ text
+
+o.swisf: s.makefswis h.swisfortran s.swioptions
+	${AS} ${AFLAGS} s.makefswis -o $@
 
 s.swioptions: SWIOptions
 	@SWIOptions
@@ -711,6 +728,9 @@ ${EXP_HDR}.SharedCLib: hdr.SharedCLib
 CLIB:h.swis: derived.swis
 	-${DIFF} $@ derived.swis
 	If "<AMU$ReturnCode>" <> "0" Then ${CP} derived.swis $@ ${CPFLAGS}
+
+F77Lib:f.swis: derived.swisf
+	${CP} derived.swisf $@ ${CPFLAGS}
 
 # Headers:
 CLIB:h.assert: clib.h.assert  ;   ${CP} clib.h.assert $@ ${CPFLAGS}

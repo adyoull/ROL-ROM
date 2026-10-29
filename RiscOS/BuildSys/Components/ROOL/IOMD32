@@ -19,40 +19,41 @@ BuildTools
 #------------------------------------------------------------------------------
 # some headers
 #
-# HdrSrc              -type HDR
+HdrSrc                -type EXP
 #------------------------------------------------------------------------------
 # we need the following exported for swis.h generation
 # change the type to EXP
 #
 CompressPNG           -type EXP
-DDEUtils              -type HDR
-Econet                -type HDR
-FileCore              -type HDR
-HostFS                -type HDR
-SATADriver            -type HDR
-SCSIDriver            -type HDR
-SCSIFS                -type HDR # After FileCore to allow FileCoreErr generation
-PCCardFS              -type HDR
-PCI                   -type HDR
-PDriver               -type HDR
-Portable              -type HDR
-VFPSupport            -type HDR
+DDEUtils              -type EXP
+Econet                -type EXP
+FileCore              -type EXP
+HostFS                -type EXP
+SATADriver            -type EXP
+SCSIDriver            -type EXP
+SCSIFS                -type EXP # After FileCore to allow FileCoreErr generation
+PCCardFS              -type EXP
+PCI                   -type EXP
+PDriver               -type EXP
+Portable              -type EXP
+VFPSupport            -type EXP
 
 # Kernel is first module in ROM seen as the UtilityModule
 HAL_IOMD
 Kernel                -at 0xFC008000
 Podule
+SharedRISC_OSLib
 FileSwitch
 ResourceFS
-TerritoryManager
 Messages
 MessageTrans
+TerritoryManager
+# First 8 modules cannot be unplugged
 UK
 WindowManager         -options OPTIONS=Ursula
-TaskManager
 # Desktop is the 11th module (default language)
 Desktop
-SharedRISC_OSLib
+TaskManager
 ScreenModes
 VIDC20Video
 Mouse
@@ -133,7 +134,6 @@ BootNet
 Freeway
 ShareFS
 MimeMap
-LanManFS              -options OPTIONS=-DCHECK_ARMBOOT_EXISTS ROMSPRITES=TRUE
 DHCP                  -options OPTIONS=-DMINIMUM_OPTIONS_LENGTH=4
 Edit
 Draw
@@ -177,31 +177,26 @@ HeroNames
 
 # some libraries and bits
 #
-# callx               -type HDR
+callx
 AsmUtils              -type EXP
-TCPIPheaders          -type HDR
+TCPIPheaders          -type EXP
 socklib
 inetlib
 unixlib
 xolib
-UnicodeLib            -type HDR
+UnicodeLib            -type EXP
 ConfigLib             -type EXP
-OSLib                 -type EXP
-# DeskLib             -type HDR
-# ModMallocLib        -type HDR
-# PlainArgvLib        -type HDR
-RemoteDebug           -type HDR
-# PDebug              -type HDR
-# DDTLib              -type HDR
-# Wild                -type HDR
-# Trace               -type HDR
-DebugLib              -type HDR
+OSLib
+DeskLib
+ModMallocLib
+PlainArgvLib
+RemoteDebug
+PDebug
+DDTLib
+Wild
+Trace
+DebugLib
 
-NVRAM                 -type HDR
-PortManager           -type HDR
-Portable              -type HDR
-
-SharedRISC_OSLib_Headers
 ABRelease
 
 # end

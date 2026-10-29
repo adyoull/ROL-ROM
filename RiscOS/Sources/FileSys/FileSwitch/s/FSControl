@@ -257,7 +257,7 @@ Run_UnrecognisedFile
 02
  ]
 
-        SWI     XOS_CLI
+        fvSWI   XOS_CLI
         BLVS    CopyErrorExternal
  [ debugrun
         LDR     r14, globalerror
@@ -362,20 +362,6 @@ Run_UndatedFile
         DLINE "It's a compressed App"
         ]
 
-  [ {FALSE} ; leave this up to client module(s)
-        ;Are we on a StrongARM?
-        MOV     r0, #0
-        SWI     XOS_PlatformFeatures
-        TST     r0, #1                  ; Is the 'synchronise code areas' bit set?
-        ;If so, turn the caches & WB off...
-        MOVNE   r2, #&FFFFFFF9          ; Caches/WB off
-        MOVEQ   r2, #-1                 ; Leave 'em as-is
-        MOV     r0, #0
-        MOV     r1, #0
-        SWI     XOS_MMUControl
-        Push    "r1"                    ; Remember the old cache setting
-  ]
-
         ; Check memory before decompression, since decompression code is dumb
         MOV     r2, #&8000
         BL      CheckAIFMemoryLimit     ; Ignore any returned error since nonstandard compression may confuse our memory usage calculations
@@ -384,21 +370,44 @@ Run_UndatedFile
         MOV     r1, #Service_UKCompression
         MOV     r3, r7
         MOV     r4, #&8000
-        SWI     XOS_ServiceCall         ; A claimant of this does the decompression
+        fvSWI   XOS_ServiceCall         ; A claimant of this may do the decompression
 
-  [ {FALSE} ; leave this up to client module(s)
-        ;Switch the caches back to the previous state and fire off another service call.
-        Pull    "r1"
-        MOV     r0, #0
-        MOV     r2, #0
-        SWI     XOS_MMUControl
-  ]
+        MOV     r1, #&8000
+        LDMIA   r1, {r2, r6, r7, r8, r9}
+        AND     r8, r8, #&FF000000
+        TEQ     r8, #&EB000000          ; is this instruction a branch?
+        SUB     r9, r9, #&EF000000      ; should be SWI OS_Exit (&EF000011 for AIF)
+        TEQEQ   r9, #OS_Exit            ; OS_Exit check worked?
+        BNE     %FT76                   ; nope - not executable AIF then
 
+        TEQ     r4, #&8000
+        AND     r2, r2, #&FF000000
+        TEQNE   r2, #&EB000000          ; is this instruction a branch?
+        BNE     %FT75                   ; not squashed
+
+        LDR     r8, %FT73
+        ADR     r9, %FT74
+        STMIB   r1, {r8, r9}            ; Patch in return
+        STMFD   sp!, {r4-r12}
+        MOV     r0, #1
+        ADD     r2, r1, r3
+        fvSWI   OS_SynchroniseCodeAreas
+        fvSWI   OS_LeaveOS
+        MOV     pc, #&8000              ; Go for it
+
+73      LDR     pc, %FT74               ; Copied return instruction
+74      SWI     OS_EnterOS              ; Return here
+        LDMFD   sp!, {r4-r12}
+        MOV     r1, #&8000
+        STMIB   r1, {r6, r7}            ; Restore code
+75      LDR     r2, [r1, #20]           ; Read new size
+        LDR     r3, [r1, #24]
+        ADD     r3, r2, r3
 
 76      MOV     r0, #1                  ; Post-decompression service call
         MOV     r1, #Service_UKCompression
         MOV     r2, #&8000
-        SWI     XOS_ServiceCall
+        fvSWI   XOS_ServiceCall
 
         ;unsqueezer or patcher(s) are responsible for any code synchronising which
         ;is neccessary for internal code/poking handling, but we do a Synchronise here
@@ -406,7 +415,7 @@ Run_UndatedFile
         MOV     r0, #1
         MOV     r1, #&8000
         ADD     r2, r3, #&8000          ; Trust that they've given the right size back
-        SWI     XOS_SynchroniseCodeAreas
+        fvSWI   XOS_SynchroniseCodeAreas
         MOV     r2, #&8000
  ]
 
@@ -415,8 +424,8 @@ Run_UndatedFile
         ; /* dead here - need to generate an error */
         addr    r0, ErrorBlock_CoreNotWriteable
         MOV     r1, #0
-        SWI     XMessageTrans_ErrorLookup
-        SWI     OS_GenerateError
+        fvSWI   XMessageTrans_ErrorLookup
+        fvSWI   OS_GenerateError
 71
 
  [ StrongARM
@@ -429,7 +438,7 @@ Run_UndatedFile
         MOV     lr, pc
         LDR     pc, ResetSVCStack       ; R0-R3 corrupt, stack(s) reset
 
-        WritePSRc 0, r12                ; USR mode, all ints on
+        fvSWI   OS_LeaveOS              ; USR mode, all ints on (Linux port: not WritePSRc)
         ; Note: Compressed demoscene code produced by codepressor may assume
         ; that R4 is the file load address.
         MOV     r12, #&80000000         ; Cause address extinction if used
@@ -467,14 +476,9 @@ Run_TransientFile
 ; r10-r12 assumed to be preserved by the main SWI handler.
 
         ASSERT  transient_savearea = 0
-  [ SASTMhatbroken
-        STMIA   r2!,{r6-r9}
-        STMIA   r2, {r13,r14}^   ; Must preserve r13_usr and r14_usr
-        SUB     r2, r2, #4*4     ; r0-r5 already stacked
-  |
-        STMIA   r2, {r6-r9, r13-r14}^   ; Must preserve r13_usr and r14_usr
-                                        ; r0-r5 already stacked
-  ]
+        STMIA   r2, {r6-r9}             ; r0-r5 already stacked
+        ADD     r7, r2, #4*4            ; Setup for write below
+
         ; Load the code after the info block
         MOV     r0, #object_file
         ADD     r3, r2, #transient_code
@@ -500,7 +504,9 @@ Run_TransientFile
         LDR     r0, CommandLine
         LDR     r1, commandtailptr
 
-        WritePSRc 0, wp                 ; USR mode, all ints on
+        fvSWI   OS_LeaveOS              ; USR mode
+        STMIA   r7, {r13,r14}           ; Must preserve r13_usr and r14_usr
+
         ADD     r5, r3, r5              ; r12 -> transient workspace. Not bank
         SUB     wp, r5, #transient_code ; Must correct as r5 = info + code
                                         ; and r2 = code^
@@ -513,6 +519,7 @@ Run_TransientFile
 
 88      LDR     r0, globalerror         ; fp is valid, of course ...
         MOV     r1, #V_bit
+        BL      CopyErrorExternal
         B       DeleteTransient
 
 ; *****************************************************************************
@@ -572,22 +579,24 @@ ReturnFromPIC
 
         Pull    "fp, wp"                ; Sanity slowly restoring ...
 
-; .............................................................................
-; In    fp, wp valid
-;       r1 = psr
-;       r0 -> error block if r1 has V set
+        TST     r1, #V_bit              ; Did it report error ?
+        BLNE    CopyErrorExternal
+
+; Restore saved registers from the block
+
+        LDR     r1, TransientBlock
+ [ PVSys > 0
+        LDMIA   r1!, {r6-r9}
+        BL      __PVirt_LoadUsr
+ |
+        LDMIA   r1, {r6-r9, r13-r14}^   ; Writing to r13,r14_usr
+        NOP
+ ]
+
 
 DeleteTransient
 
 ; Delink this block from the transient list now that it has returned
-
-; Restore saved registers from the block
-
-        LDR     r2, TransientBlock
-        LDMIA   r2, {r6-r9, r13-r14}^   ; Writing to r13,r14_usr
-
-        TST     r1, #V_bit              ; Did it report error ?
-        BLNE    CopyErrorExternal
 
         ADR     r0, TransientBlock
         BL      SFreeLinkedArea         ; Accumulates V
@@ -656,7 +665,7 @@ rav_size     *  :INDEX: @
         MOV     r3, #0
 
 20      MOV     r2, #-1
-        SWI     XOS_ReadVarVal          ; Does it exist ? VSet misleading
+        fvSWI   XOS_ReadVarVal          ; Does it exist ? VSet misleading
 
         CMP     r4, #VarType_Number     ; Set if it's a number (that's silly)
         BEQ     %BT20                   ; Loop if so (maybe others)
@@ -807,12 +816,12 @@ StartUpTheApplication Entry "r0-r7,fscb"
  DSTRING r0, ", ComTail "
  ]
         MOV     r0, #UpCall_NewApplication
-        SWI     XOS_UpCall              ; After application gets called
+        fvSWI   XOS_UpCall              ; After application gets called
         CMP     r0, #UpCall_Claimed     ; to release handlers we can't give
         BEQ     %FA95                   ; it a VSet return - it's not there
 
         MOV     r1, #Service_NewApplication
-        SWI     XOS_ServiceCall         ; Can never give error
+        fvSWI   XOS_ServiceCall         ; Can never give error
         CMP     r1, #Service_Serviced
         BEQ     %FA96                   ; Must give serious exception type err
 
@@ -820,13 +829,13 @@ StartUpTheApplication Entry "r0-r7,fscb"
         Push   "r0-r5"
         MOV     r0, #MemoryLimit
         MOV     r1, #0
-        SWI     XOS_ChangeEnvironment
+        fvSWI   XOS_ChangeEnvironment
         MOV     r5, r1
         MOV     r0, #ExitHandler
         MOV     r1, #0
         MOV     r2, #0
         MOV     r3, #0
-        SWI     XOS_ChangeEnvironment
+        fvSWI   XOS_ChangeEnvironment
         CMP     r1, r5
         BLT     application_is_shelling
         MOV     r0, #UndefinedHandler
@@ -834,10 +843,10 @@ remove_naff_handlers
         MOV     r1, #0
         MOV     r2, #0
         MOV     r3, #0
-        SWI     XOS_ChangeEnvironment
+        fvSWI   XOS_ChangeEnvironment
         CMP     r1, r5
-        SWILT   XOS_ReadDefaultHandler
-        SWILT   XOS_ChangeEnvironment
+        fvSWILT XOS_ReadDefaultHandler
+        fvSWILT XOS_ChangeEnvironment
         ADD     r0, r0, #1
         CMP     r0, #ExceptionDumpArea
         MOVEQ   r0, #UpCallHandler
@@ -882,7 +891,7 @@ application_is_shelling
  [ debugrun
         DREG    r2, "Setting CAO pointer to "
  ]
-        SWI     XOS_ChangeEnvironment
+        fvSWI   XOS_ChangeEnvironment
 
         BL      SFreeAllLinkedAreas     ; Only in the current domain
 
@@ -942,7 +951,7 @@ CopyCommandLineAndReadTime Entry "r0-r2"
  ]
         MOV     r14, #3
         STR     r14, [r1]
-        SWI     XOS_Word                ; ReadTime shouldn't give error
+        fvSWI   XOS_Word                ; ReadTime shouldn't give error
         CLRV                            ; So make like it didn't !
         EXIT
 
@@ -1105,7 +1114,7 @@ InfoEntry NewSwiEntry "r0-r8,fscb"
 
         ADRL     r0, CatExMaxWidthStr            ; variable name
 
-        SWI     XOS_ReadVarVal                  ; get the variable back
+        fvSWI   XOS_ReadVarVal                  ; get the variable back
 
  [ debugcontrol
         DREG    r1, "ptr: "
@@ -1132,7 +1141,7 @@ InfoEntry NewSwiEntry "r0-r8,fscb"
         DSTRING r1, "string: "
  ]
 
-        SWI     XOS_ReadUnsigned                ; get the value
+        fvSWI   XOS_ReadUnsigned                ; get the value
 
  [ debugcontrol
         DREG    r2, "converted to: "
@@ -1158,7 +1167,7 @@ InfoEntry NewSwiEntry "r0-r8,fscb"
 	SUB	sp, sp, #4
         ADRL    r0, CatExBody_WindBlock
         MOV	r1, sp
-        SWI     XOS_ReadVduVariables
+        fvSWI   XOS_ReadVduVariables
 	LDRVC	r0, [sp]
 	ADD	sp, sp, #4
 	STRVS	r0, [sp]
@@ -1216,8 +1225,8 @@ InfoEntry NewSwiEntry "r0-r8,fscb"
 
         ; output them
         MOVVC   r0, sp
-        SWIVC   XOS_Write0
-        SWIVC   XOS_NewLine
+        fvSWIVC XOS_Write0
+        fvSWIVC XOS_NewLine
         ADD     sp, sp, r8
         B       %FT85
 

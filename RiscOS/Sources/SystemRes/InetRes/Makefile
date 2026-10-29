@@ -68,8 +68,8 @@ DISCFILES=\
         ${SDIR}.gethost.GetHost\
         ${SDIR}.ifrconfig.IfRConfig\
         ${SDIR}.md5.MD5\
+        ${SDIR}.ssh-keygen.SSH-KeyGen\
         ${SDIR}.tftp.Tftp\
-        ${SDIR}.utils.RMFind\
         ${RDIR}.utils.BootNet\
         ${SDIR}.utils.CheckMem\
         ${SDIR}.newfiler.NewFiler\
@@ -98,9 +98,9 @@ NETUTILS = \
         ${SDIR}.ipvars.IPVars        \
         ${SDIR}.md5.MD5              \
         ${SDIR}.ping.Ping            \
-        ${SDIR}.utils.RMFind         \
         ${SDIR}.route.Route          \
         ${SDIR}.showstat.ShowStat    \
+        ${SDIR}.ssh-keygen.SSH-KeyGen\
         ${SDIR}.sysctl.SysCtl        \
         ${SDIR}.tftp.Tftp            \
         ${SDIR}.traceroute.TraceRoute \
@@ -165,8 +165,8 @@ install_: ${DISCFILES} ${DBFILES}
         ${CP} ${SDIR}.gethost.GetHost       ${INSTAPP}.bin.GetHost      ${CPFLAGS}
         ${CP} ${SDIR}.ifrconfig.IfRConfig   ${INSTAPP}.bin.IfRConfig    ${CPFLAGS}
         ${CP} ${SDIR}.md5.MD5               ${INSTAPP}.bin.MD5          ${CPFLAGS}
+        ${CP} ${SDIR}.ssh-keygen.SSH-KeyGen ${INSTAPP}.bin.SSH-KeyGen   ${CPFLAGS}
         ${CP} ${SDIR}.tftp.Tftp             ${INSTAPP}.bin.Tftp         ${CPFLAGS}
-        ${CP} ${SDIR}.utils.RMFind          ${INSTAPP}.utils.RMFind     ${CPFLAGS}
         ${CP} ${SDIR}.utils.CheckMem        ${INSTAPP}.utils.CheckMem   ${CPFLAGS}
         ${CP} ${SDIR}.newfiler.NewFiler     ${INSTAPP}.utils.NewFiler   ${CPFLAGS}
         ${CP} ${SDIR}.utils.ReadCMOSIP      ${INSTAPP}.utils.ReadCMOSIP ${CPFLAGS}
@@ -199,10 +199,10 @@ resources-NetUtils: ${NETUTILS}
         ${CP} ${SDIR}.inetstat.InetStat     ${RESD}.bin.InetStat     ${CPFLAGS}
         ${CP} ${SDIR}.md5.MD5               ${RESD}.bin.MD5          ${CPFLAGS}
         ${CP} ${SDIR}.ping.Ping             ${RESD}.bin.Ping         ${CPFLAGS}
-        ${CP} ${SDIR}.utils.RMFind          ${RESD}.bin.RMFind       ${CPFLAGS}
         ${CP} ${SDIR}.route.Route           ${RESD}.bin.Route        ${CPFLAGS}
-        ${CP} ${SDIR}.sysctl.SysCtl         ${RESD}.bin.SysCtl       ${CPFLAGS}
         ${CP} ${SDIR}.showstat.ShowStat     ${RESD}.bin.ShowStat     ${CPFLAGS}
+        ${CP} ${SDIR}.ssh-keygen.SSH-KeyGen ${RESD}.bin.SSH-KeyGen   ${CPFLAGS}
+        ${CP} ${SDIR}.sysctl.SysCtl         ${RESD}.bin.SysCtl       ${CPFLAGS}
         ${CP} ${SDIR}.traceroute.TraceRoute ${RESD}.bin.TraceRoute   ${CPFLAGS}
         ${CP} ${SDIR}.tftp.Tftp             ${RESD}.bin.Tftp         ${CPFLAGS}
         ${CP} ${RDIR}.files.Hosts           ${RESD}.files.Hosts      ${CPFLAGS}
@@ -290,12 +290,6 @@ ${SDIR}.ping.Ping: ${SDIR}.ping.c.Ping \
         @up
         @up
 
-${SDIR}.pong.Pong: ${SDIR}.pong.c.Pong
-        dir ${SDIR}.pong
-        @amu_machine
-        @up
-        @up
-
 ${SDIR}.route.Route: ${SDIR}.route.c.Route
         dir ${SDIR}.route
         @amu_machine
@@ -305,6 +299,12 @@ ${SDIR}.route.Route: ${SDIR}.route.c.Route
 ${SDIR}.showstat.ShowStat: ${SDIR}.showstat.c.main \
         ${SDIR}.showstat.c.msgs
         dir ${SDIR}.showstat
+        @amu_machine 
+        @up
+        @up
+
+${SDIR}.ssh-keygen.SSH-KeyGen: ${SDIR}.ssh-keygen.c.ssh-keygen
+        dir ${SDIR}.ssh-keygen
         @amu_machine 
         @up
         @up
@@ -348,12 +348,6 @@ ${SDIR}.utils.CheckMem: ${SDIR}.utils.s.CheckMem
         @up
 
 ${SDIR}.utils.ReadCMOSIP: ${SDIR}.utils.s.ReadCMOSIP
-        dir ${SDIR}.utils
-        @amu_machine standalone
-        @up
-        @up
-
-${SDIR}.utils.RMFind: ${SDIR}.utils.s.RMFind
         dir ${SDIR}.utils
         @amu_machine standalone
         @up

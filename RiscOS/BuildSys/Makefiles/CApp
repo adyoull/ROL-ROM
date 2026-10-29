@@ -16,9 +16,12 @@
 
 INCLUDED_CAPP = YES
 
+#
+# $Id$
+#
 # This makefile provides the following phony targets:
 #
-#    all  install  debug  resources  rom  rom_link
+#    all  standalone  install  debug  resources  rom  rom_link
 #
 #
 # This fragment uses the following macros set by the master makefile.
@@ -115,6 +118,11 @@ APP_LIBS     += ${C++LIB}
 DBG_LIBS     += ${C++LIB}
 ROM_LIBS     += ${C++LIB}
 endif
+ifeq (Fortran,${LINK_TYPE})
+APP_LIBS     += ${FORTLIB}
+DBG_LIBS     += ${FORTLIB}
+ROM_LIBS     += ${FORTLIB}
+endif
 APP_LIBS     += ${CLIB}
 DBG_LIBS     += ${DEBUGLIBS} ${CLIB}
 WRAPPER      ?= RISC_OSLib:s.modulewrap
@@ -154,7 +162,7 @@ ROM_LIBS_     = $(filter-out ${RLIB},${ROM_LIBS}) ${ROMSTUBS}
 ROM_SYMS      = ${ABSSYM}
 endif
 
-all: ${TARGET}
+all standalone: ${TARGET}
         @${ECHO} ${COMPONENT}: application built
 
 ${DIRS} ::
@@ -219,8 +227,6 @@ debug: ${DBG_TARGET}
 
 resources:
         ${MKDIR} ${RESFSDIR}
-        ${TOKENCHECK} LocalRes:Messages
-        ${CP} LocalRes:Messages ${RESFSDIR}.Messages ${CPFLAGS}
 ifneq (${RES_FILES},)
         ${INSTRES} -I Resources.${LOCALE}.ROM,Resources.UK.ROM,Resources.ROM,Resources.${LOCALE},Resources.UK,Resources ${RESFSDIR} ${RES_FILES}
 endif
@@ -232,10 +238,16 @@ ifneq (,$(filter Messages,${INSTAPP_VERSION}))
 endif
         @${ECHO} ${COMPONENT}: resources copied to Messages module
 
-rom${CUSTOMROM}: aof.${ROM_TARGET}
+rom: rom_${CUSTOMROM}
+        @${NOP}
+
+rom_: aof.${ROM_TARGET}
         @${ECHO} ${COMPONENT}: rom module built
 
-rom_link${CUSTOMROM}: linked.${LNK_TARGET}
+rom_link: rom_link_${CUSTOMROM}
+        @${NOP}
+
+rom_link_: linked.${LNK_TARGET}
         ${CP} linked.${LNK_TARGET} ${LINKDIR}.${COMPONENT} ${CPFLAGS}
         ${CP} linked.${LNK_TARGET}_sym ${LINKDIR}.${COMPONENT}_sym ${CPFLAGS}
         @${ECHO} ${COMPONENT}: rom_link complete

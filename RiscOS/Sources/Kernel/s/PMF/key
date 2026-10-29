@@ -101,7 +101,7 @@ KeyPostInit ROUT
 
         MOV     R0, #OsByte_Country
         LDROSB  R1, Country
-        SWI     XOS_Byte
+        KSWI    XOS_Byte
         Pull    PC
 
 ; *****************************************************************************
@@ -171,22 +171,12 @@ SetLEDs
 
         MOV     r0, #3
         Push    "r10-r12,lr"
-<<<<<<< port
         SetModeSEI SVC2632,,r11         ; Call KEYV in SVC mode, no IRQs.
-=======
-        MRS     r11, CPSR               ; Save current PSR.
-        ORR     r10, r11, #SVC_mode + I32_bit
-        MSR     CPSR_c, r10             ; Call KEYV in SVC mode, no IRQs.
->>>>>>> rool
         MOV     r10, #KEYV
         Push    "lr"                    ; Save SVC lr.
         BL      CallVector
         Pull    "lr"                    ; Restore SVC lr.
-<<<<<<< port
         RestPSR r11                     ; Go back to old mode.
-=======
-        MSR     CPSR_cf, r11            ; Go back to old mode.
->>>>>>> rool
         NOP
         Pull    "r10-r12,pc"
 
@@ -623,13 +613,7 @@ ReturnVector
 ; On exit:  R5 = new new status, R12 corrupt, all other registers preserved
 OfferKeyStatusUpCall
         Entry   "R0-R3,R10,R11"
-<<<<<<< port
         SetModeSEI SVC2632,,R11
-=======
-        MRS     R11, CPSR
-        ORR     R10, R11, #SVC_mode + I32_bit
-        MSR     CPSR_c, R10
->>>>>>> rool
         Push    "R14"
         MOV     R10, #UpCallV
         MOV     R3, R5                        ; new value
@@ -644,23 +628,13 @@ OfferKeyStatusUpCall
         MOVNE   R0, #UpCall_KeyboardStatus
         BLNE    CallVector
         Pull    "R14"
-<<<<<<< port
         RestPSR R11
-=======
-        MSR     CPSR_cf, R11
->>>>>>> rool
         NOP
         EXIT
 
 OfferPostKeyStatusUpCall
         ALTENTRY
-<<<<<<< port
         SetModeSEI SVC2632,,R11
-=======
-        MRS     R11, CPSR
-        ORR     R10, R11, #SVC_mode + I32_bit
-        MSR     CPSR_c, R10
->>>>>>> rool
         Push    "R14"
         MOV     R3, R5
         MOV     R2, R12
@@ -770,7 +744,7 @@ PerformReset
         LDREQ   a2, =L1PT
       ELIF LongDesc
         LDR     a2, =LL1PT ; Probably not very useful (L2PT would be better)
-      ELIF ShortDesc
+      |
         LDR     a2, =L1PT
       ]
         CallHAL HAL_Reset
@@ -959,6 +933,10 @@ NULNULList                                      ; list for returning NUL NUL
 
 ; *****************************************************************************
 
+        LTORG
+
+; *****************************************************************************
+
 ProcessPendingAlt
         ADR     R6, NullCharList
         LDR     R8, [R0, #KeyHandler_PendingAltCode]
@@ -1007,7 +985,7 @@ RdchInkey Entry
 ; Tutu doesn't believe that an escape condition should break redirection
 ; - similar to exec if you turn off escape ack side-effects
 
-        SWI     XOS_BGet                ; get byte from redirection handle
+        KSWI    XOS_BGet                ; get byte from redirection handle
         BVS     RedirectBadExit
         BCC     ReturnChar              ; (C=0)
 
@@ -1018,7 +996,7 @@ RdchInkey Entry
         LDR     r0, =ZeroPage
         ASSERT  (ZeroPage :AND: 255) = 0
         STRB    r0, [r0, #RedirectInHandle] ; Convenient, huh ?
-        SWI     XOS_Find                ; close file (R0=0, R1=handle)
+        KSWI    XOS_Find                ; close file (R0=0, R1=handle)
         EXIT    VS
 
 10
@@ -1029,7 +1007,7 @@ RdchInkey Entry
         TEQ     R1, #0
         BEQ     %FT20                   ; no exec file
 
-        SWI     XOS_BGet                ; get byte from exec handle
+        KSWI    XOS_BGet                ; get byte from exec handle
         BVS     ExecBadExit
         BCC     ReturnChar              ; (C=0)
 
@@ -1042,7 +1020,7 @@ RdchInkey Entry
       [ ZeroPage <> 0
         MOV     R0, #0
       ]
-        SWI     XOS_Find                ; close file (R0=0, R1=handle)
+        KSWI    XOS_Find                ; close file (R0=0, R1=handle)
         EXIT    VS
 20
         Push    "R5,R6"
@@ -1071,14 +1049,14 @@ RdchLoop
         BEQ     InkeyTimeout
 
         TST     R5, #PortableFeature_Idle
-        SWINE   XPortable_Idle
+        KSWINE  XPortable_Idle
         TST     R5, #PowerSave
         BNE     RdchLoop                ; if we've gone slow already, then loop
         TST     R5, #PortableFeature_Speed
         BEQ     RdchLoop                ; if speed change doesn't work, then loop
         MOV     R0, #1                  ; go slow
         MOV     R1, #0
-        SWI     XPortable_Speed         ; out: R0 = old speed, R1 = new speed
+        KSWI    XPortable_Speed         ; out: R0 = old speed, R1 = new speed
         ORRVC   R5, R5, #PowerSave      ; if OK, indicate power save mode
         MOVVC   R6, R0                  ; and remember old speed
         LDRVS   R5, =ZeroPage           ; if got error, then indicate we don't want to try again
@@ -1101,7 +1079,7 @@ ReturnChar
 RestoreSpeed EntryS "R0"
         MOV     R0, R6                  ; restore old speed
         MOV     R1, #0                  ; AND mask of 0
-        SWI     XPortable_Speed
+        KSWI    XPortable_Speed
         EXITS                           ; restore R0 and carry
 
 ExecBadExit                             ; got an error from BGET
@@ -1111,7 +1089,7 @@ ExecBadExit                             ; got an error from BGET
       [ ZeroPage <> 0
         MOV     R0, #0
       ]
-        SWI     XOS_Find                ; close file (R0=0, R1=handle)
+        KSWI    XOS_Find                ; close file (R0=0, R1=handle)
         Pull    "R1, R14"               ; pull registers
         MOVVC   R0, R1                  ; if closed OK, then restore old error
         SETV                            ; still indicate error
@@ -1265,8 +1243,16 @@ ReturnNULR0 ROUT
 ; *****************************************************************************
 
 KeyREMOVECheckRS423 ROUT
-        Push    R14
-        BL      KeyREMOVE
+        Push    "R1-R3, R9, R12, R14"
+        AddressHAL
+        TST     R1, #4
+        MOV     R0, #-1
+        CallHAL HAL_DebugRX, NE
+        CMP     R0, #-1
+        LDRCS   R1, [R13]
+        ANDCS   R1, R1, #3
+        BLCS    KeyREMOVE
+        Pull    "R1-R3, R9, R12"
         ADDCS   R13, R13, #4            ; pull stacked R14 if CS
         Pull    PC
 
@@ -1288,7 +1274,7 @@ ExpandSoftKey ROUT
         MOV     R2, #255                        ; max length of string
         MOV     R3, #0                          ; no name pointer
         MOV     R4, #VarType_Expanded
-        SWI     XOS_ReadVarVal
+        KSWI    XOS_ReadVarVal
 
         Pull    "R1,R4", VS
         BVS     RDCHG1                          ; no string or bad
@@ -1676,13 +1662,7 @@ ConvertInternalKey ROUT
 ;
 
 InstallKeyHandler ROUT
-<<<<<<< port
         SEI     SVC2632,,R11            ; disable IRQs
-=======
-        MRS     R11, CPSR
-        ORR     R11, R11, #I32_bit
-        MSR     CPSR_c, R11             ; disable IRQs
->>>>>>> rool
 
         LDR     R11, =ZeroPage+KeyWorkSpace
         TEQ     R0, #1                  ; asking for keyboard id ?

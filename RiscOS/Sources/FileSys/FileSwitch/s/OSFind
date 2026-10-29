@@ -200,7 +200,7 @@ TryGetFileClosed Entry "r1-r3,r5"
         Push    "r3"
         MOV     r3, #0
         MOV     r1, #Service_CloseFile
-        SWI     XOS_ServiceCall
+        fvSWI   XOS_ServiceCall
         LDR     sp, [sp]
         EXIT
 
@@ -511,7 +511,6 @@ TryToOpenFile Entry "r2,r5,r6,r7,r8" ; r2 needs to be kept around
         TST     r14, #fsinfo_alwaysopen
         BNE     %FT40
 
-<<<<<<< port
 20
         ; The object exists, check for it being a pure directory in the wrong circumstances
         TEQ     r0, #object_directory
@@ -535,8 +534,6 @@ TryToOpenFile Entry "r2,r5,r6,r7,r8" ; r2 needs to be kept around
         MOVNE   r0, r5
         BNE     %FT50
 
-=======
->>>>>>> rool
         ; If open out
         TEQ     r5, #open_write
         BNE     %FT10

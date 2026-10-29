@@ -1,3 +1,4 @@
+REM
 REM Copyright 1996 Acorn Computers Ltd
 REM
 REM Licensed under the Apache License, Version 2.0 (the "License");
@@ -11,7 +12,7 @@ REM distributed under the License is distributed on an "AS IS" BASIS,
 REM WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 REM See the License for the specific language governing permissions and
 REM limitations under the License.
-
+REM
 size%=624788
 DIM area% size%
 OSCLI "Load trace "+STR$~(area%+4)

@@ -108,6 +108,10 @@
 #define s_Grid_Show    1
 #define s_Grid_Colour  2
 
+/* Grid menu (in choices) */
+#define s_Grid_Show    1
+#define s_Grid_Colour  2
+
 /* Icon menu */
 #define i_Info      1
 #define i_GetScreen 2

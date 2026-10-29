@@ -21,6 +21,22 @@
 ;  Instruction fetch abort pre-veneer
 ;
 PAbPreVeneer    ROUT
+ [ Linux
+; Linux port: aborts come from host signals via the paravirtualisation layer;
+;             AbortTrap and the CP15 fault registers are not available
+        Push    "r0-r7, lr"               ; wahey, we have an abort stack
+        ; Remember the details of this abort, for OS_ReadSysInfo 7
+        LDR     r4, =ZeroPage+Abort32_dumparea
+        pvMRS   r1, SPSR
+        STR     lr, [r4]                  ; dump 32-bit PC
+        STR     r1, [r4, #4]              ; dump 32-bit PSR
+        STR     lr, [r4, #2*4]            ; fault address is PC (yes, PC, not PC-4)
+
+        LDR     r0, =ZeroPage+PAbHan      ; we want to jump to PAb handler, in abort mode
+        LDR     r0, [r0]
+        STR     r0, [sp, #8*4]
+        Pull    "r0-r7, pc"
+ |
         ; Produce a register dump containing everything important that could be
         ; corrupted by a recursive abort, or hard to access from child routines:
         ; R0-R14, SPSR, IFAR, IFSR, AIFSR
@@ -148,6 +164,10 @@ PAbPreVeneer    ROUT
         B       DumpyTheRegisters
 
 
+ ] ; Linux
+
+ [ :LNOT: Linux
+; (Linux: DAbPreVeneer is in s.Linux)
 DAbPreVeneer    ROUT
 
         ; Produce a register dump containing everything important that could be
@@ -321,5 +341,7 @@ ValidateR13_svc ROUT
         SetMode ABT32_mode, r0
         SETV
         EXIT
+
+ ] ; :LNOT: Linux
 
         END

@@ -5,7 +5,7 @@ INCLUDED_CAPP = YES
 #
 # This makefile provides the following phony targets:
 #
-#    all  install  debug  resources  rom  rom_link
+#    all  standalone  install  debug  resources  rom  rom_link
 #
 #
 # This fragment uses the following macros set by the master makefile.
@@ -101,6 +101,11 @@ APP_LIBS     += ${C++LIB}
 DBG_LIBS     += ${C++LIB}
 ROM_LIBS     += ${C++LIB}
 endif
+ifeq (Fortran,${LINK_TYPE})
+APP_LIBS     += ${FORTLIB}
+DBG_LIBS     += ${FORTLIB}
+ROM_LIBS     += ${FORTLIB}
+endif
 APP_LIBS     += ${CLIB}
 DBG_LIBS     += ${CLIB}
 WRAPPER      ?= ${LIBDIR}/RISC_OSLib/modulewrap.s
@@ -109,7 +114,7 @@ APP_OBJS_     = $(addsuffix .o,${APP_OBJS})
 DBG_OBJS_     = $(addsuffix .od,${DBG_OBJS})
 ROM_OBJS_     = $(addsuffix .oz,${ROM_OBJS})
 
-SOURCES_TO_SYMLINK += $(wildcard c/*) $(wildcard c++/*) $(wildcard h/*) $(wildcard s/*) VersionNum VersionASM
+SOURCES_TO_SYMLINK += $(wildcard c/*) $(wildcard c++/*) $(wildcard h/*) $(wildcard hdr/*) $(wildcard s/*) VersionNum VersionASM
 
 ifeq ("${INCLUDED_STDTOOLS}","")
 ifeq ("${INCLUDED_HOSTTOOLS}","")
@@ -136,7 +141,7 @@ clean::
 	@rm -rf objs
 	@echo ${COMPONENT}: cleaned
 else
-all install debug resources rom rom_link links: ${SYMLINK_DEPEND}
+all standalone install debug resources rom rom_link links: ${SYMLINK_DEPEND}
 	$(foreach linksource,${SOURCES_TO_SYMLINK}, \
 		$(shell \
 			linkdest=`echo ${linksource} | sed -e 's,\([^/]\+\)/\([^/]\+\)$$,\2.\1,' -e 's,^,objs/,'`; \
@@ -182,7 +187,7 @@ ROM_LIBS_     = $(filter-out ${RLIB},${ROM_LIBS}) ${ROMSTUBS}
 ROM_SYMS      = ${ABSSYM}
 endif
 
-all: ${TARGET}${SUFFIX_ABSOLUTE}
+all standalone: ${TARGET}${SUFFIX_ABSOLUTE}
 	@${ECHO} ${COMPONENT}: application built
 
 # GNU make seems to treat any double-colon rule with no dependencies as
@@ -203,13 +208,13 @@ install_app${CUSTOMINSTALLAPP}: ${INSTAPP_DEPENDS}
 	${MKDIR} ${INSTAPP}
 	${INSTRES} -I Resources.${USERIF}.${LOCALE},Resources.${USERIF}.UK,Resources.${LOCALE},Resources.UK,Resources ${INSTAPP} ${INSTAPP_FILES}
 ifneq (,$(filter Messages,${INSTAPP_VERSION}))
-	TMP=`mktemp`; ${INSERTVERSION} ${INSTAPP}/Messages > $$TMP; mv $$TMP ${INSTAPP}/Messages
+	TMP=`mktemp` && ${INSERTVERSION} ${INSTAPP}/Messages > $$TMP && mv $$TMP ${INSTAPP}/Messages
 endif        
 ifneq (,$(filter Desc,${INSTAPP_VERSION}))
-	TMP=`mktemp`; ${INSERTVERSION} descmode=1 ${INSTAPP}/Desc ${INSTAPP}/Desc > $$TMP; mv $$TMP ${INSTAPP}/Desc
+	TMP=`mktemp` && ${INSERTVERSION} descmode=1 ${INSTAPP}/Desc ${INSTAPP}/Desc > $$TMP && mv $$TMP ${INSTAPP}/Desc
 endif        
 ifneq (,$(filter !Run,${INSTAPP_VERSION}))
-	TMP=`mktemp`; ${INSERTVERSION} obeymode=1 ${INSTAPP}/!Run${SUFFIX_OBEY} > $$TMP; mv $$TMP ${INSTAPP}/!Run${SUFFIX_OBEY}
+	TMP=`mktemp` && ${INSERTVERSION} obeymode=1 ${INSTAPP}/!Run${SUFFIX_OBEY} > $$TMP && mv $$TMP ${INSTAPP}/!Run${SUFFIX_OBEY}
 endif
 	@${ECHO} ${COMPONENT}: application installation complete
 
@@ -238,10 +243,16 @@ ifneq (,$(filter Messages,${INSTAPP_VERSION}))
 endif
 	@${ECHO} ${COMPONENT}: resources copied to Messages module
 
-rom${CUSTOMROM}: ${ROM_TARGET}.aof
+rom: rom_${CUSTOMROM}
+	@${NOP}
+
+rom_: ${ROM_TARGET}.aof
 	@${ECHO} ${COMPONENT}: rom module built
 
-rom_link${CUSTOMROM}: ${LNK_TARGET}.linked
+rom_link: rom_link_${CUSTOMROM}
+	@${NOP}
+
+rom_link_: ${LNK_TARGET}.linked
 	${CP} ${LNK_TARGET}.linked ${LINKDIR}/${COMPONENT} ${CPFLAGS}
 	${CP} ${LNK_TARGET}_sym.linked ${LINKDIR}/${COMPONENT}_sym ${CPFLAGS}
 	@${ECHO} ${COMPONENT}: rom_link complete
@@ -274,10 +285,19 @@ include $(wildcard *.dd)
 
 endif
 
-export${CUSTOMEXP}: export_${PHASE}
+export: export_${PHASE}_${CUSTOMEXP}
 	@${NOP}
 
-export_ export_hdrs export_libs:
+export__${CUSTOMEXP}: export_hdrs_${CUSTOMEXP} export_libs_${CUSTOMEXP}
+	@${NOP}
+
+export_hdrs: export_hdrs_${CUSTOMEXP}
+	@${NOP}
+
+export_libs: export_libs_${CUSTOMEXP}
+	@${NOP}
+
+export_hdrs_ export_libs_:
 	@${NOP}
 
 # EOF

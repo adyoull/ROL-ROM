@@ -41,6 +41,9 @@ typedef struct MD5Context {
   unsigned char buffer[64];	/* input buffer */
 } MD5_CTX;
 
+#ifdef RISCOS_TWEAK
+#define __min_size(x)  (x)
+#endif
 #include <sys/cdefs.h>
 
 __BEGIN_DECLS

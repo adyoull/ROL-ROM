@@ -9,12 +9,12 @@
                         GBLS    Module_ApplicationDate
                         GBLS    Module_HelpVersion
                         GBLS    Module_ComponentName
-Module_MajorVersion     SETS    "6.57"
-Module_Version          SETA    657
+Module_MajorVersion     SETS    "6.70"
+Module_Version          SETA    670
 Module_MinorVersion     SETS    ""
-Module_Date             SETS    "30 Apr 2021"
-Module_ApplicationDate  SETS    "30-Apr-21"
+Module_Date             SETS    "24 Apr 2024"
+Module_ApplicationDate  SETS    "24-Apr-24"
 Module_ComponentName    SETS    "Kernel"
-Module_FullVersion      SETS    "6.57"
-Module_HelpVersion      SETS    "6.57 (30 Apr 2021)"
+Module_FullVersion      SETS    "6.70"
+Module_HelpVersion      SETS    "6.70 (24 Apr 2024)"
                         END

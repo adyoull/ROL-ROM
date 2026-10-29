@@ -357,6 +357,13 @@ WorkspaceLimit      # 0
 ZeroPage            * ProcVecs
 
         ASSERT ROM >= WorkspaceLimit
+ [ Linux
+; Kernel RW/ZI data (C code) lives in the gap between the system heap and the RMA
+RWBase              * RMAAddress - 4*1024*1024
+        ASSERT  RWBase >= SysHeapChunkAddress + SysHeapMaxSize
+ |
+RWBase              * &FF000000 ; ~16MB of RW data space available to C code
+ ]
 
 IRQSTK              * IRQStackAddress + IRQStackSize
 ABTSTK              * ABTStackAddress + ABTStackSize
@@ -513,16 +520,11 @@ IntervalTimer # 5               ; Up Counter synchronous with TIME.
 ; Event generated when Zero is reached
 ; bottom byte aligned to word boundary
 
-SecondsTime # 1 ; the soft copy (centi-)seconds of the RTC
-CentiTime   # 1 ; """"""""""""""""""""""""""""""""""""""""
+           # 2 ; SPARE
 
 FlashState # 1 ; which flash colours are we using
 
-SecondsDirty # 1                ; the dirty flag for start up!
-
-MinTick # 1                     ; the minutes odd/even state
-
-DCDDSRCopy # 1                  ; copy of ACIA bits to check for change
+           # 3 ; SPARE
 
 TVVertical # 1                  ; *TV first parameter
 
@@ -564,9 +566,9 @@ PointerHeight     #  1  ; shape height in pixels
                   #  2  ; alignment padding
 PointerBuffLA     #  4  ; logical address of shape buffer (up to 8 * 32 bytes)
 PointerBuffPA     #  4  ; physical address of shape buffer
+PointerBlkPrivate #  0  ; fields below here not used by HAL
 PointerActiveX    #  1  ; active x in pixels from left
 PointerActiveY    #  1  ; active y in pixels from top
-PointerBlkPrivate #  0  ; fields below here not used by HAL
                   #  2  ; alignment padding
 PointerBlkSize    #  0
 
@@ -1241,6 +1243,9 @@ ProcessorFlags           #  4    ; Processor flags (IMB, Arch4 etc)
  ! 0, "ProcessorType  at  ":CC::STR:(ProcessorType)
  ! 0, "ProcessorFlags at  ":CC::STR:(ProcessorFlags)
  ]
+        ; Allow use by C code
+        EXPORT  g_ProcessorFlags
+g_ProcessorFlags * ZeroPage+ProcessorFlags
 
                 AlignSpace
 
@@ -1635,7 +1640,6 @@ PowerSave * &80                         ; Gets set in PortableFlags when we've s
         AlignSpace
 
 MOSConvertBuffer    #  12               ; Enough romm for 8 hex digits.
-AbortIndirection    #  4                ; Pointer to list of addresses and trap routines
 PreVeneerRegDump    #  17*4             ; room for r0-r15, spsr
 
  [ CacheCommonErrors
@@ -1705,6 +1709,10 @@ ScratchSpaceSize        *       &4000
 Export_ScratchSpace            #       ScratchSpaceSize
         ASSERT  Export_ScratchSpace =  ScratchSpace
         ASSERT ?Export_ScratchSpace = ?ScratchSpace
+
+ [ :LNOT: Linux
+ ASSERT @ <= &8000 ; Start of apl
+ ]
 
 ; *****************************************************************************
 ; Users of ScratchSpace declare yourself here:

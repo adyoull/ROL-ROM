@@ -16,8 +16,8 @@
 
 COMPONENT       = ShellCLI
 CMHGDEPENDS     = module
-CINCLUDES       = -IOS:
-LIBS            = ${OSLIB} ${ASMUTILS}
+CINCLUDES       = ${RINC}
+LIBS            = ${ASMUTILS}
 OBJS            = module veneer
 HDRS            =
 ASMHDRS         = Shell

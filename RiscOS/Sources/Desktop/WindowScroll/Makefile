@@ -28,20 +28,15 @@
 # Makefile for Wimp scrollwheel support module
 #
 
-DEBUG ?= FALSE
-
-ifeq ($(DEBUG),TRUE)
-CFLAGS += -DDEBUGLIB
-CMHGFLAGS += -DDEBUGLIB
-LIBS = ${DEBUGLIBS} ${NET5LIBS}
-endif
-
 COMPONENT       = WindowScroll
 OBJS            = cmodule task utils
 CMHGFILE        = modhead
 HDRS            =
-LIBS            += ${ASMUTILS}
-CFLAGS          += ${C_STKCHK}
+LIBS            = ${ASMUTILS}
+CFLAGS          = ${C_STKCHK}
+CDFLAGS         = -DDEBUGLIB
+CMHGDFLAGS      = -DDEBUGLIB
+CINCLUDES       = ${RINC}
 CMHGDEFINES     = -DCOMPONENT=${COMPONENT} ${CDEFINES}
 CMHGDEPENDS     = cmodule task
 RAMCDEFINES     = -DSTANDALONE

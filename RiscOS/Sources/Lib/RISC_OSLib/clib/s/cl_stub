@@ -60,6 +60,9 @@ SharedLibrary      SETL  {TRUE}
         IMPORT  |_clib_initialise|
         IMPORT  |_kernel_entermodule|
         IMPORT  |_AnsiLib_Module_Init_Statics|
+      [ ModeMayBeNonUser
+        IMPORT  |__rtskBase|
+      ]
       ]
         IMPORT  |Image$$RO$$Base|
         IMPORT  |RTSK$$Data$$Base|
@@ -72,6 +75,10 @@ SharedLibrary      SETL  {TRUE}
       [ :LNOT::DEF:AnsiLib
         IMPORT  |Stub$$Init$$Base|
       ]
+        IMPORT  |C$$ctorvec$$Base|, WEAK
+        IMPORT  |C$$ctorvec$$Limit|, WEAK
+        IMPORT  |C$$dtorvec$$Base|, WEAK
+        IMPORT  |C$$dtorvec$$Limit|, WEAK
 
         EXPORT  |_Lib$Reloc$Off|
         EXPORT  |_Mod$Reloc$Off|
@@ -91,7 +98,7 @@ SharedLibrary      SETL  {TRUE}
  [ APCS_Type <> "APCS-R" :LAND: Code_Destination = "RAM"
         MOV     sp, r1
         BL      EnsureCLib
-;        SWIVS   GenerateError
+        SWIVS   GenerateError
  ]
         MOV     r2, r1
         LDR     r1, =|Image$$RW$$Limit|
@@ -109,7 +116,6 @@ SharedLibrary      SETL  {TRUE}
 ;      r6 bits 1-15 are _kernel_init_flags
 
         LDR     r0, =|Stub$$Init$$Base|
-;        ADR     r0, |_lib_init_table|
         LDR     r6, =|__root_stack_size|
         CMP     r6, #0
         MOVEQ   r6, #RootStackSize
@@ -253,7 +259,6 @@ LookupError
         BL      _AnsiLib_Module_Init_Statics
  |
         LDR     r0, =|Stub$$Init$$Base|
-;        ADR     r0, |_lib_init_table|
         LDR     r6, =|__root_stack_size|
         CMP     r6, #0
         MOVEQ   r6, #RootStackSize :SHL: 6
@@ -346,7 +351,7 @@ LookupError
 
    [ APCS_Type <> "APCS-R" :LAND: Code_Destination = "RAM" :LAND: :LNOT::DEF:AnsiLib
 EnsureCLib
-        STMFD   sp!, {r0,lr}
+        STMFD   sp!, {r0,r1,lr}
 ;        ADR     r0, RMEnsure1
 ;        SWI     CLI
         ADR     r0, RMEnsure2
@@ -357,12 +362,23 @@ EnsureCLib
         SWIVC   CLI
 ;        ADRVC   r0, RMEnsure5
 ;        SWIVC   CLI
-        ADRVC   r0, RMEnsure6
+        BVS     %F01
+        LDR     r0, =|C$$ctorvec$$Base|
+        LDR     lr, =|C$$ctorvec$$Limit|
+        TEQ     lr, r0
+        LDREQ   r0, =|C$$dtorvec$$Base|
+        LDREQ   lr, =|C$$dtorvec$$Limit|
+        TEQEQ   lr, r0                  ; Non zero and not equal
+        ADREQ   r0, RMEnsure6
+        ADRNE   r0, RMEnsure6_ctor_dtor
+        ADDEQ   r1, r0, #RMEnsure7 - RMEnsure6
+        ADDNE   r1, r0, #RMEnsure7_ctor_dtor - RMEnsure6_ctor_dtor
+        SWI     CLI
+        MOVVC   r0, r1
         SWIVC   CLI
-;        ADRVC   r0, RMEnsure7
-;        SWIVC   CLI
+01
         STRVS   r0, [sp]
-        LDMFD   sp!, {r0,pc}
+        LDMFD   sp!, {r0,r1,pc}
 
 ;RMEnsure1
 ;        = "RMEnsure UtilityModule 3.10", 0
@@ -376,8 +392,12 @@ RMEnsure4
 ;        = "RMEnsure FPEmulator 4.03", 0
 RMEnsure6
         = "RMEnsure SharedCLibrary 5.17 RMLoad System:Modules.CLib", 0
-;RMEnsure7
-;        = "RMEnsure SharedCLibrary 5.34", 0
+RMEnsure6_ctor_dtor
+        = "RMEnsure SharedCLibrary 6.20 RMLoad System:Modules.CLib", 0
+RMEnsure7
+        = "RMEnsure SharedCLibrary 5.34", 0
+RMEnsure7_ctor_dtor
+        = "RMEnsure SharedCLibrary 6.20", 0
         ALIGN
    ]
 
@@ -387,6 +407,7 @@ RMEnsure6
         BL      |_kernel_moduleentry|
         LDRVS   pc, [sp], #4
         STR     r9, [sp, #-4]!          ; save preserved private word ptr
+        LDR     a1, =|__rtskBase|
         BL      |_clib_initialise|
       [ {CONFIG}=26
         LDMFD   sp!, {r0, pc}^          ; return saved private word ptr
@@ -427,7 +448,6 @@ RMEnsure6
 
         AREA    |Stub$$Init|, CODE, READONLY
 
-|_lib_init_table|
         &       1
         &       |_k_entries_start|
         &       |_k_entries_end|
@@ -501,11 +521,13 @@ $GetRoundObjAsm
 |_k_data_start|
         GET     kernel/k_data.s
 |_k_data_end|
+        ASSERT  |_k_data_end|-|_k_data_start| = &31C ; fixed (see PRM)
 
 |_clib_data_start|
         GET     clib/cl_data.s
         GET     clib/clibdata.s
 |_clib_data_end|
+        ASSERT  |_clib_data_end|-|_clib_data_start| = &B48 ; fixed (see PRM)
 
         GBLS    Bodge1
         GBLS    Bodge2

@@ -15,95 +15,11 @@
 # Makefile for ToolboxLib
 #
 
-<<<<<<< port
-# ------------------------------------------------------------------------------
-# Paths
-#
-
-LIBDIR		= <Lib$Dir>
-# ------------------------------------------------------------------------------
-# Generic options
-#
-
-MKDIR		= do mkdir -p
-CD		= dir
-AS		= objasm
-CP		= copy
-RM		= remove
-WIPE		= x wipe
-MAKE		= amu_machine
-
-CPFLAGS		= ~CLFNR~V
-WFLAGS		= ~CFR~V
-
-COMPONENT	= tboxlibs
-=======
 COMPONENT = tboxlibs
->>>>>>> rool
 
 include StdTools
 
 clean:
-<<<<<<< port
-	${CD}   toolboxlib
-	${MAKE} clean
-	${CD}   ^
-	${CD}   wimplib
-	${MAKE} clean
-	${CD}   ^
-	${CD}   flexlib
-	${MAKE} clean
-	${CD}   ^
-	${CD}   eventlib
-	${MAKE} clean
-	${CD}   ^
-	${CD}   renderlib
-	${MAKE} clean
-	${CD}   ^
-	@echo	Library $(COMPONENT): clean complete.
-
-
-export:	export_$(PHASE)
-
-export_hdrs:
-	${CD}   toolboxlib
-	${MAKE} export PHASE=hdrs
-	${CD}   ^
-	${CD}   wimplib
-	${MAKE} export PHASE=hdrs
-	${CD}   ^
-	${CD}   flexlib
-	${MAKE} export PHASE=hdrs
-	${CD}   ^
-	${CD}   eventlib
-	${MAKE} export PHASE=hdrs
-	${CD}   ^
-	${CD}   renderlib
-	${MAKE} export PHASE=hdrs
-	${CD}   ^
-	${CP}   VersionNum ${LIBDIR}.tboxlibs.LibVersion ${CPFLAGS}
-	@echo	Library $(COMPONENT): export headers complete.
-	
-
-export_libs:
-	${CD}   toolboxlib
-	${MAKE} export PHASE=libs
-	${CD}   ^
-	${CD}   wimplib
-	${MAKE} export PHASE=libs
-	${CD}   ^
-	${CD}   flexlib
-	${MAKE} export PHASE=libs
-	${CD}   ^
-	${CD}   eventlib
-	${MAKE} export PHASE=libs
-	${CD}   ^
-	${CD}   renderlib
-	${MAKE} export PHASE=libs
-	${CD}   ^
-	@echo	Library $(COMPONENT): export libraries complete.
-
-=======
 	${MAKE} -C toolboxlib TARGET=toolboxlib clean
 	${MAKE} -C wimplib    TARGET=wimplib    clean
 	${MAKE} -C flexlib    TARGET=flexlib    clean
@@ -134,7 +50,6 @@ export_libs:
 	${MAKE} -C eventlib   TARGET=eventlib   export PHASE=libs
 	${MAKE} -C renderlib  TARGET=renderlib  export PHASE=libs
 	@${ECHO} ${COMPONENT}: library export complete
->>>>>>> rool
 
 install:
 	${MAKE} -C toolboxlib TARGET=toolboxlib install EXPDIR=${INSTDIR}${SEP}tboxlibs

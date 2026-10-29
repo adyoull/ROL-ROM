@@ -19,6 +19,7 @@ override TARGET = !RunImage
 CFLAGS         += ${C_NOWARN_NON_ANSI_INCLUDES}
 CDFLAGS         = -DTRACE=1
 OBJS            = edit editv message slist
+CINCLUDES       = ${RINC}
 LIBS            = ${RLIB}
 INSTTYPE        = app
 INSTAPP_FILES   = !Boot !Help !Run !RunImage !Sprites !Sprites22 Export Messages Templates

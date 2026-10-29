@@ -25,6 +25,8 @@ else
 C++LIB    = ${LIBDIR}/c++lib/c++lib.a
 endif
 CLXLIB    = ${LIBDIR}/CLX/clxlib.a
+FORTLIB   = ${LIBDIR}/F77Lib/fortlib.a
+FORTEXTLIB = ${LIBDIR}/F77Lib/fortextra.a
 
 TBOXLIB   = ${LIBDIR}/tboxlibs/toolboxlib.a
 FLEXLIB   = ${LIBDIR}/tboxlibs/flexlib.a
@@ -39,19 +41,25 @@ SOCK4LIB  = ${LIBDIR}/TCPIPLibs/socklib.a
 SOCK5LIB  = ${LIBDIR}/TCPIPLibs/socklib5.a
 INETLIB   = ${LIBDIR}/TCPIPLibs/inetlib.a
 UNIXLIB   = ${LIBDIR}/TCPIPLibs/unixlib.a
+XOLIB     = ${LIBDIR}/TCPIPLibs/xolib.a
 RPCLIB    = ${LIBDIR}/TCPIPLibs/rpc/rpc_data.o ${LIBDIR}/TCPIPLibs/rpc/rpclib.a
+RPC5LIB   = ${LIBDIR}/TCPIPLibs/rpc/rpc_data.o ${LIBDIR}/TCPIPLibs/rpc/rpclib5.a
 CRYPTLIB  = ${LIBDIR}/SSLeay/ssl.a ${LIBDIR}/SSLeay/libcrypto.a
+KDFLIB    = ${LIBDIR}/KDFLib/KDFLib.a
 MBEDTLSLIB = ${LIBDIR}/mbedTLS/mbedTLS.a
+SPNEGOLIB = ${LIBDIR}/SPNEGOLib/SPNEGOLib.a
 
 NET4LIBS  = ${UNIXLIB} ${INETLIB} ${SOCK4LIB} 
 NET5LIBS  = ${UNIXLIB} ${INETLIB} ${SOCK5LIB} 
 
 ABCLIB    = ${LIBDIR}/ABCLib/ABCLib.a
+ARLIBS    = ${LIBDIR}/ARLib/ReplayLib.a ${LIBDIR}/ARLib/ARIntLib.a
 CALLXLIB  = _!_x_!_
 CONLIB    = ${LIBDIR}/ConfigLib/ConfigLib.a
 DDTLIB    = ${LIBDIR}/DDTLib/DDTLib.a
 DESKLIB   = ${LIBDIR}/Desk/Desk.a
-FETCHLIB  = ${LIBDIR}/Fetchers/FetchLibZM.a
+FETCHLIB  = _!_x_!_
+JPEGLIB   = ${LIBDIR}/ImageLib/libjpeg.a
 JSLIB     = ${LIBDIR}/JSLib/JSLib.a
 LDAPLIBS  = ${LIBDIR}/LDAP/LDAP.a ${LIBDIR}/LDAP/LBER.a
 MODMALLOCLIB = ${LIBDIR}/ModMalloc/ModMalloc.a
@@ -59,15 +67,20 @@ NCMALIB   = ${LIBDIR}/NCMALib/NCMALib.a
 NSPRLIB   = ${LIBDIR}/NSPRLib/NSPRLib.a
 OSLIB     = ${LIBDIR}/OSLib/OSLib.a
 PDEBUGLIB = ${LIBDIR}/PDebug/PDebug.a
+PNGLIB    = ${LIBDIR}/ImageLib/libpng-lib.a
+PNGROLIB  = ${LIBDIR}/ImageLib/libpng-ro.a
+PNGWOLIB  = ${LIBDIR}/ImageLib/libpng-wo.a
 PRISMLIB  = ${LIBDIR}/PRISMLib/PRISMLib.a
 REMOTEDBLIB = ${LIBDIR}/remotedb/remotedb.a
 RMVSN     = ${LIBDIR}/RMVersion/RMVersion.a
+SRHEAPLIB = ${LIBDIR}/SRHeapLib/SRHeapLib.a
 SYNCLIB   = ${LIBDIR}/SyncLib/SyncLib.a
 TGRLIB    = ${LIBDIR}/TGRLib/tgrlib.a
 TRACELIB  = ${LIBDIR}/Trace/Trace.a
 UNICODELIB = ${LIBDIR}/Unicode/ucode.a
 WILDLIB   = ${LIBDIR}/Wild/Wild.a
 ZLIB      = ${LIBDIR}/zlib/zlib.a
+ZULIB     = ${LIBDIR}/zlib/zlibu.a
 
 DEBUGLIB  = ${LIBDIR}/DebugLib/DebugLib.a
 DEBUGLIBS = ${DEBUGLIB} ${REMOTEDBLIB} ${INETLIB} ${SOCK5LIB} ${TRACELIB} ${PDEBUGLIB} ${MODMALLOCLIB} ${WILDLIB} ${DDTLIB} ${DESKLIB}

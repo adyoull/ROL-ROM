@@ -18,6 +18,10 @@ COMPONENT   = CompressPNG
 CINCLUDES   = -IC:,C:ImageLib,C:zlib
 CDEFINES    = -D_MSC_VER=0
 OBJS        = module compresspng memory zlibswi
+HDRS        = CompressPNG
+RESFSDIR    = ${RESDIR}${SEP}${COMPONENT}
+CMHGFILE    = CompressPNGHdr
+CMHGFILE_SWIPREFIX = CompressPNG
 CMHGDEPENDS = module memory
 CMHGAUTOHDR = CompressPNG
 LIBS       += C:ImageLib.o.libpng-woz

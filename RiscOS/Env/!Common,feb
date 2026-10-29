@@ -37,7 +37,6 @@ set Tools$Dir      <Build$Dir>.Library
 |
 RMEnsure DDEUtils 1.66 RMLoad <Build$Dir>.Modules.DDEUtils
 RMEnsure FrontEnd 1.29 RMLoad <Build$Dir>.Modules.FrontEnd
-RMEnsure Shrinkwrap 0.02 RMLoad <Build$Dir>.Modules.ShrinkWrap
 RMEnsure International 1.59 RMLoad <Build$Dir>.Modules.Inter
 RMEnsure SharedUnixLibrary 1.14 RMLoad <Build$Dir>.Modules.SharedULib
 | This will be needed to be softloaded for 32-bit builds.
@@ -55,35 +54,14 @@ set Install$Dir       <Build$Dir>.Install
 setmacro Install$Path <Install$Dir>.
 
 | Determine amu features
-<<<<<<< port
-/amu -help { > <Wimp$ScrapDir>.amu }
-=======
 amu -help { > <Wimp$ScrapDir>.amu }
->>>>>>> rool
 GNU.gawk "NR==2 { print \"Set AMU$Version \"  $3*100 }" < <Wimp$ScrapDir>.amu > Pipe:$.amu
 Remove <Wimp$ScrapDir>.amu
 Obey Pipe:$.amu
 SetEval AMU$HasWorkingWildcard <AMU$Version> > 532
-<<<<<<< port
-
-| Reorder amu command line arguments to put -f first
-Set Alias$amu_sp If "%%0" = "-f" Then amu_sp2 %%*0 Else If "%%1" = "-f" Then amu_sp2 -f %%2 %%0 %%*3 Else amu_sp2 -f Makefile %%*0
-
-| Create dependencies file if none present
-Set Alias$amu_sp2 "IfThere %%1/d Then * Else make_deps %%1|M/amu -f %%1/d %%*2"
-Set Alias$make_deps "Echo include %%0||J||J# Dynamic dependencies:{ > %%0/d }|MSetType %%0/d FFF"
-
-| Alias stripdepnd to delete seperate dependencies file,
-Set Alias$stripdepnd If "%%0" = "" Then Remove Makefile/d Else Remove %%0/d
-| then run stripdepnd executable if it exists.
-IfThere Run:stripdepnd Then Set Alias$stripdepnd <Alias$stripdepnd>|M/stripdepnd %%*0
-
-Set Alias$amu_machine amu_sp -E %%*0
-=======
 |
 Set Alias$amu_machine amu -E %%*0
 Set Alias$prefix echo AMU: prefix %*0|Mdir %*0
->>>>>>> rool
 
 | Locate the export directories and set the tool options
 /Build:ToolOptions.<APCS>
@@ -95,12 +73,6 @@ set CExport$Dir    <APCSExport$Dir>.C
 set Hdr$Dir        <APCSExport$Dir>.Hdr
 set Lib$Dir        <APCSExport$Dir>.Lib
 
-<<<<<<< port
-| Location for messages is now extracted from Messages entry in Components. Woo!
-| set Messages$Dir   <Build$Dir>.Sources.OS_Core.Internat.Messages
-| set Resource$Dir   <Build$Dir>.Sources.OS_Core.Internat.Messages.Resources.<Locale>.<System>
-=======
->>>>>>> rool
 Set Alias$TokenCheck ||
 Set Alias$-Wipe X Wipe %%*0
 SetMacro LocalRes$Path  Resources.<Locale>.,Resources.UK.
@@ -117,18 +89,7 @@ set GlobalHdr$Path <Hdr$Dir>.Global.
 set C$CLib         <Lib$Dir>.CLib
 set C$RISC_OSLib   <Lib$Dir>.RISC_OSLib
 | Can't have ++ in path variable so use CPP$Path instead of C++$Path
-<<<<<<< port
-|
-| Set CPP$Path to where C++Lib could be, in order of preference:
-Set CPP$Path <Lib$Dir>.C++Lib.,<C/C++$Dir>.Export.<APCS>.Lib.C++Lib.,<CPP$Path>,C:
-| Search for it:
-set CPP$Dir CPP:o.^.^.C++Lib
-/canonical CPP$Dir
-| Set CPP$Path to where it is:
-set CPP$Path <CPP$Dir>.
-=======
 Set CPP$Path       <Lib$Dir>.C++Lib.
->>>>>>> rool
 |
 set CLIB$Path      <Lib$Dir>.CLib.
 set C$Path         <CLIB$Path>,<C$RISC_OSLib>.,<CExport$Dir>.,<Lib$Dir>.
@@ -148,6 +109,8 @@ Set OS$Path <OS1$Path>,<OS2$Path>
 Set OSLib$Path <OSLib$Dir>.,<OS1$Path>
 |
 Set Build$HostLibs <Tools$Dir>.Acorn.HostLibs
+|
+Unset PVLIBS
 |
 | Networking:
 |

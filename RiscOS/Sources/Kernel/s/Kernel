@@ -252,6 +252,16 @@ v8      RN      11
       ]
         MEND
 
+; Simulates a SWI call by directly jumping to the SWI handler.
+; This avoids substantial overhead on Linux.
+        MACRO
+$label  KSWI$cond $swi
+$label
+      [ PVSys > 0
+        BL$cond KSVC
+      ]
+        SWI$cond $swi
+        MEND
 
 ; +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 ; Various constants
@@ -320,11 +330,7 @@ RISCOS_Header
         DCD     (RISCOS_Entries_End - RISCOS_Entries) / 4
         DCD     OSROM_ImageSize*1024 - OSROM_HALSize
         DCD     0
-<<<<<<< port
-        DCD     EndOfKernel - KernelBaseA
-=======
         DCD     (EndOfKernelRW-RWBase)+EndOfKernelRO - KernelBaseA
->>>>>>> rool
         ASSERT  (. - RISCOS_Header) = OSHdr_size
 
 RISCOS_Entries
@@ -428,14 +434,11 @@ EndData
 SVCDespatcher ROUT
 
 SWIRelocation * SVCDespatcher - ToRelative - SWIDespatch
-<<<<<<< port
 
  [ PVSys > 0
 ; For Linux, relocate references to PVOps routines
 _PVirt                   SETS  "SWIRelocation + __PVirt"
  ]
-=======
->>>>>>> rool
 
 SLVK_SetV * {PC}-SWIRelocation
 
@@ -456,11 +459,7 @@ Local_SLVK
       |
         LDR     r10, SWIRelocationZeroPage
       ]
-<<<<<<< port
         SEI     SVC32_mode                 ; IRQs off makes CallBackFlag atomic; 32bit so ready for SPSR use
-=======
-        MSR     CPSR_c, #I32_bit + SVC32_mode           ; IRQs off makes CallBackFlag atomic; 32bit so ready for SPSR use
->>>>>>> rool
         LDRB    r11, [r10, #CallBack_Flag]
 
         TST     lr, #V_bit
@@ -471,10 +470,10 @@ SWIReturnWithCallBackFlag * {PC}-SWIRelocation
 
 40      TEQ     r11, #0
 
-        MSREQ   SPSR_cxsf, lr
+        pvMSREQ SPSR_cxsf, lr
         LDREQ   lr, [sp], #4
         Pull    "r10-r12", EQ
-        MOVEQS  pc, lr
+        MOVS_PC_LR EQ
 
         B       callback_checking + SWIRelocation
 
@@ -521,14 +520,14 @@ SVC * {PC}-SWIRelocation
 
         Push    "r10-r12"
  [ SupportARMT
-        MRS     r12, SPSR               ; r12 = saved PSR
+        pvMRS   r12, SPSR               ; r12 = saved PSR
         TST     r12, #T32_bit           ; depending on processor state (ARM/Thumb)
         LDREQ   r11, [r14, #-4]         ; extract SWI number to r11
         LDRNEB  r11, [r14, #-2]         ; (ordering to prevent interlocks)
         BICEQ   r11, r11, #&FF000000
  |
         LDR     r11, [r14, #-4]         ; extract SWI number to r11
-        MRS     r12, SPSR               ; r12 = saved PSR
+        pvMRS   r12, SPSR               ; r12 = saved PSR
         BIC     r11, r11, #&FF000000    ; (ordering to prevent interlocks)
  ]
 
@@ -536,7 +535,7 @@ SVC * {PC}-SWIRelocation
 
         AND     r10, r12, #I32_bit+F32_bit
         ORR     r10, r10, #SVC2632      ; set IFTMMMMM = IF0x0011
-        MSR     CPSR_c, r10             ; restore caller's IRQ state
+        pvMSR   CPSR_c, r10             ; restore caller's IRQ state
 
         BIC     r14, r12, #V_bit        ; clear V (some SWIs need original PSR in r12)
 
@@ -548,6 +547,11 @@ SVC_CallASWI * {PC}-SWIRelocation       ; CallASWI,CallASWIR12 re-entry point
         LDRLO   pc, [pc, r11, LSL #2]
 
         B       NotMainMOSSwi + SWIRelocation
+
+ [ PVSys > 0
+; Use standard PVOps symbols again
+_PVirt  SETS    "__PVirt"
+ ]
 
  ASSERT {PC}-SVCDespatcher = SWIDespatch_Size
 
@@ -717,7 +721,6 @@ CallASWIR12 ROUT
         B       SVC_CallASWI         ;re-dispatch
 
 ; +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
-<<<<<<< port
 
       [ PVSys > 0
 KSVC    Push    "r10-r12"
@@ -732,8 +735,6 @@ KSVC    Push    "r10-r12"
       ]
 
 ; +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
-=======
->>>>>>> rool
 ; In    return address, r10-r12 stacked, lr has SPSR for return
 
 VSet_GenerateError ROUT
@@ -741,7 +742,7 @@ VSet_GenerateError ROUT
         Push    lr
         BIC     lr, lr, #&0F
         ORR     lr, lr, #SVC_mode
-        MSR     CPSR_c, lr              ; Set caller's interrupt state and 26/32bitness
+        pvMSR   CPSR_c, lr              ; Set caller's interrupt state and 26/32bitness
         MOV     r1, #Service_Error
         BL      Issue_Service
 
@@ -752,11 +753,7 @@ VSet_GenerateError ROUT
         BIC     lr, lr, #V_bit          ; return with V clear: error claimed!
 
         LDR     r10, =ZeroPage          ; set up r10 and r11 as required
-<<<<<<< port
         SEI     SVC32_mode              ; IRQs off makes CallBackFlag atomic; 32bit so ready for SPSR use
-=======
-        MSR     CPSR_c, #I32_bit + SVC32_mode   ; IRQs off makes CallBackFlag atomic; 32bit so ready for SPSR use
->>>>>>> rool
         LDRB    r11, [r10, #CallBack_Flag]
         B       SWIReturnWithCallBackFlag
 
@@ -816,7 +813,7 @@ BadErrPtr ROUT
         MOV     r1, sp
         MOV     r2, #12
         BIC     r0, r12, #Auto_Error_SWI_bit
-        SWI     XOS_ConvertHex6         ; SWI argument is 00xxxxxx
+        KSWI    XOS_ConvertHex6         ; SWI argument is 00xxxxxx
 
         MOV     r4, r0                  ; now strip leading 0s
 02      LDRB    r2, [r4], #1
@@ -852,7 +849,7 @@ ErrHandler ROUT
         ; Also require it to be word aligned, since we don't really support thumb
         MOV     r0, #24
         ADD     r2, r1, #4
-        SWI     XOS_Memory
+        KSWI    XOS_Memory
         TST     r1, #CMA_Completely_UserR
         TSTEQ   r2, #3
         BEQ     %FT05
@@ -860,7 +857,7 @@ ErrHandler ROUT
         MOV     r0, #24
         ADD     r2, r1, #256+4
         ; Must be SVC-writable, user+SVC readable, word aligned
-        SWI     XOS_Memory
+        KSWI    XOS_Memory
         AND     r1, r1, #CMA_Completely_UserR+CMA_Completely_PrivR+CMA_Completely_PrivW
         TEQ     r1, #CMA_Completely_UserR+CMA_Completely_PrivR+CMA_Completely_PrivW
         TSTEQ   r2, #3
@@ -899,20 +896,16 @@ ErrHandler ROUT
         STR     r14, [r10, #Curr_Active_Object]
         LDR     r0,  [r10, #ErrHan_ws]  ; r0 is his wp
 
-        MRS     r12, CPSR
+        pvMRS   r12, CPSR
         BIC     r12, r12, #I32_bit+F32_bit+&0F  ; USR26/32 mode, ARM, IRQs enabled
 
-<<<<<<< port
         SEI     SVC32_mode              ; disable interrupts for SPSR use and CallBackFlag atomicity
-=======
-        MSR     CPSR_c, #I32_bit+SVC32_mode ; disable interrupts for SPSR use and CallBackFlag atomicity
->>>>>>> rool
         LDRB    r11, [r10, #CallBack_Flag]
         CMP     r11, #0
-        MSREQ   SPSR_cxsf, r12
+        pvMSREQ SPSR_cxsf, r12
 
         Pull    "r10-r12", EQ
-        MOVEQS  pc, r14                 ; USR mode, IRQs enabled
+        MOVS_PC_LR EQ                   ; USR mode, IRQs enabled
 
         Push    r14                     ; Stack return address
         MOV     r14, r12                ; Put PSR in R14
@@ -929,10 +922,10 @@ ErrHandler ROUT
 callback_checking
 
         TST     lr, #I32_bit+&0F        ; user 26/32 mode, ints enabled?
-        MSRNE   SPSR_cxsf, lr
+        pvMSRNE SPSR_cxsf, lr
         LDRNE   lr, [sp], #4
         Pull    "r10-r12", NE
-        MOVNES  pc, lr                  ; Skip the branch for SVC code speed
+        MOVS_PC_LR NE                   ; Skip the branch for SVC code speed
 
 ; Further checks: postpone callback if returning V set and R0->RAM
 
@@ -954,10 +947,10 @@ callback_checking
         STRB    r11, [r10, #CallBack_Flag]
 back_to_user
 back_to_user_irqs_already_off
-        MSR     SPSR_cxsf, lr
+        pvMSR   SPSR_cxsf, lr
         LDR     lr, [sp], #4
         Pull    "r10-r12"
-        MOVS    pc, lr
+        MOVS_PC_LR
 
 Do_CallBack                                    ; CallBack allowed:
         ; Entered in SVC32 mode with IRQs off, r10 = ZeroPage
@@ -989,7 +982,16 @@ Do_CallBack_postpone_already_clear
         STR     r14, [r12, #4*15]             ; user PC
         MOV     r14, r12
         Pull   "r10-r12"
-  [ SASTMhatbroken
+  [ PVSys > 1
+        STMIA   r14, {r0-r12}
+        MOV     r2, r14
+        BL      __PVirt_GetVCPU
+        LDR     r1, [r0, #vcpu_r13_usr]
+        STR     r1, [r2, #4*13]
+        LDR     r1, [r0, #vcpu_r14_usr]
+        STR     r1, [r2, #4*14]
+        LDMIA   r2, {r0-r2}
+  ELIF SASTMhatbroken
         STMIA   r14!,{r0-r12}
         STMIA   r14,{r13,r14}^                ; user registers
         NOP                                   ; doesn't matter that r14 is different
@@ -1009,21 +1011,13 @@ process_callbacks_disableIRQ ROUT
         Push   "r0-r6, r10-r12, lr"             ; save some for the callee too.
         LDR     r10, =ZeroPage
 
-<<<<<<< port
         SEI     SVC2632                         ; ints off while flag updated
-=======
-        MSR     CPSR_c, #I32_bit + SVC2632      ; ints off while flag updated
->>>>>>> rool
         LDRB    r11, [r10, #CallBack_Flag]
         BIC     r11, r11, #CBack_VectorReq
         STRB    r11, [r10, #CallBack_Flag]
 
 01
-<<<<<<< port
         SEI     SVC2632                         ; ints off while flag updated
-=======
-        MSR     CPSR_c, #I32_bit + SVC2632      ; ints off while flag updated
->>>>>>> rool
         LDR     r2, [r10, #CallBack_Vector]
         TEQ     r2, #0
         Pull   "r0-r6, r10-r12, PC",EQ          ; Leave interrupts disabled
@@ -1032,21 +1026,17 @@ process_callbacks_disableIRQ ROUT
         MOV     r0, #HeapReason_Free
         STR     r1, [r10, #CallBack_Vector]     ; Keep head valid
 
-<<<<<<< port
         CLI     SVC2632                         ; enable ints for long bits
-=======
-        MSR     CPSR_c, #SVC2632                ; enable ints for long bits
->>>>>>> rool
 
   [ ChocolateSysHeap
         ASSERT  ChocolateCBBlocks = ChocolateBlockArrays + 0
         LDR     r1, [r10, #ChocolateBlockArrays]
         BL      FreeChocolateBlock
         LDRVS   r1, =SysHeapStart
-        SWIVS   XOS_Heap
+        KSWIVS  XOS_Heap
   |
         LDR     r1, =SysHeapStart
-        SWI     XOS_Heap
+        KSWI    XOS_Heap
   ]
         myBLX   r11                             ; call im, with given r12
         B       %BT01                           ; loop
@@ -1060,11 +1050,7 @@ process_callbacks_disableIRQ ROUT
 
 SWIWriteC ROUT
 
-<<<<<<< port
         CLI     SVC2632                ; enable interrupts
-=======
-        MSR     CPSR_c, #SVC2632        ; enable interrupts
->>>>>>> rool
 
         Push    lr
 
@@ -1096,8 +1082,8 @@ WrchThruVector
 SWINewLine ROUT
 
         MOV     r11, lr
-        SWI     XOS_WriteI+10
-        SWIVC   XOS_WriteI+13
+        KSWI    XOS_WriteI+10
+        KSWIVC  XOS_WriteI+13
         MOV     lr, r11
         B       SLVK_TestV
 
@@ -1109,7 +1095,7 @@ SWIWriteI ROUT
         MOV     r10, r0
         AND     r0, r11, #&FF
         MOV     r11, lr                 ; NB. Order !!!
-        SWI     XOS_WriteC
+        KSWI    XOS_WriteC
         MOVVC   r0, r10
         MOV     lr, r11
         B       SLVK_TestV              ; return setting V
@@ -1190,7 +1176,7 @@ VectorUserSWI                   ; Not in a module, so call vec
 
 02
         Pull    "lr"
-        MRS     r10, CPSR
+        pvMRS   r10, CPSR
       [ NoARMT2
         BIC     lr, lr, #&FF000000      ; Can mangle any/all of punter flags
         AND     r10, r10, #&FF000000
@@ -1243,7 +1229,7 @@ NoHighSWIHandler ROUT
         MOV     r1, sp
         MOV     r2, #12
         MOV     r0, r11
-        SWI     XOS_ConvertHex6         ; SWI argument is 00xxxxxx
+        KSWI    XOS_ConvertHex6         ; SWI argument is 00xxxxxx
 
         MOV     r4, r0                  ; now strip leading 0s
 02      LDRB    r2, [r4], #1
@@ -1271,7 +1257,7 @@ NoHighSWIHandler ROUT
         MOV     r3, r0
         MOV     r0, r11
         MOV     r2, #256
-        SWI     XOS_ConvertHex6         ; SWI argument is 00xxxxxx
+        KSWI    XOS_ConvertHex6         ; SWI argument is 00xxxxxx
 
 ; now strip leading 0s
 
@@ -1340,24 +1326,7 @@ VecSwiDespatch ROUT
         CLI     SVC2632
         Push    lr                      ; this is user's PSR
         MOV     r10, r11                ; SWI number from R11->R10
-<<<<<<< port
         MSR     CPSR_f, lr              ; Restore callers flags
-=======
-
-        MRS     r11, CPSR
-      [ NoARMT2
-        AND     r14, r14, #&F0000000    ; extract caller's CCs
-        BIC     r11, r11, #&F0000000    ; mask out ours
-        BIC     r11, r11, #I32_bit      ; enable IRQs
-        ORR     r11, r11, r14           ; add in CCs
-      |
-        MOV     r14, r14, LSR #28
-        BIC     r11, r11, #I32_bit      ; enable IRQs
-        BFI     r11, r14, #28, #4       ; add in caller's CCs
-      ]
-        MSR     CPSR_cf, r11            ; and set it all up
-
->>>>>>> rool
         BL      CallVector
 
 ; So the vectored routine can update the pushed link CCodes if wanted
@@ -1373,23 +1342,8 @@ NoIrqVecSwiDespatch ROUT
 
         Push    lr                      ; this is user's PSR
         MOV     r10, r11                ; SWI number from R11->R10
-<<<<<<< port
         MSR     CPSR_f, lr              ; Restore callers flags
         SEI     SVC2632
-=======
-        MRS     r11, CPSR
-      [ NoARMT2
-        AND     r14, r14, #&F0000000    ; extract caller's CCs
-        BIC     r11, r11, #&F0000000    ; mask out ours
-        ORR     r11, r11, #I32_bit      ; disable IRQs
-        ORR     r11, r11, r14           ; add in CCs
-      |
-        MOV     r14, r14, LSR #28
-        ORR     r11, r11, #I32_bit      ; disable IRQs
-        BFI     r11, r14, #28, #4       ; add in caller's CCs
-      ]
-        MSR     CPSR_cf, r11            ; and set it all up
->>>>>>> rool
         BL      CallVector
         Pull    lr                      ; Punter lr has VClear
         BICCC   lr, lr, #C_bit          ; Copy C,V to punter lr
@@ -1437,16 +1391,10 @@ SEXIT ROUT
         LDR     lr, [r0, #SExitA]
         STR     lr, [r0, #Curr_Active_Object]
         LDR     r12, [r0, #SExitA_ws]
-<<<<<<< port
-        LDR     sp_svc, =SVCSTK
-        SEI     SVC2632,,r0              ; IRQs off (to protect SPSR_svc)
-=======
         LDR     r2, [r0, #ReturnCode]   ; Preserve return code for exit handler
-        MRS     r0, CPSR
-        MSR     CPSR_c, #I32_bit+SVC2632 ; IRQs off (to protect SPSR_svc)
->>>>>>> rool
+        SEI     SVC2632,,r0              ; IRQs off (to protect SPSR_svc), r0 = old CPSR
         BIC     r0, r0, #I32_bit+F32_bit+&0F
-        MSR     SPSR_cxsf, r0            ; Get ready for USR26/32, IRQs on
+        pvMSR   SPSR_cxsf, r0            ; Get ready for USR26/32, IRQs on
         ; Apart from R12 & PSR, the state of the registers on entry to the exit
         ; handler has never been officially defined. However historically the
         ; handler has been entered with the following state (RISC OS 2.00 to
@@ -1461,7 +1409,7 @@ SEXIT ROUT
         ; if we were to corrupt R0-R2 here then C programs would fail to set
         ; the return code correctly.
         MOV     r0, #0                  ; Zero is better than the PSR value, to help with duff error pointer checking
-        MOVS    pc, lr                  ; lr->pc, SPSR->CPSR
+        MOVS_PC_LR                       ; lr->pc, SPSR->CPSR
 
 50
         ; The PRMs suggest that the kernel will generate a "Return code out of
@@ -1482,7 +1430,7 @@ SEXIT ROUT
         MOV     r1, r0
         ADD     r2, r0, #8              ; Two words is bare minimum needed
         MOV     r0, #OSMemReason_CheckMemoryAccess
-        SWI     XOS_Memory
+        KSWI    XOS_Memory
         BVS     %FT60
         TST     r1, #CMA_Completely_PrivR
         SUBNE   r0, r2, #8
@@ -1498,7 +1446,7 @@ SEXIT ROUT
         BL      TranslateError
       ]
 70
-        SWI     OS_GenerateError        ; really generate an error
+        KSWI    OS_GenerateError        ; really generate an error
 
 ABEX    =       "ABEX"                  ; Picked up as word
 

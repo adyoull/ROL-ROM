@@ -17,8 +17,6 @@
 
 COMPONENT = scrambler
 
-include HostTools
-include AppLibs
-include CApp
+include HostApp
 
 # Dynamic dependencies:

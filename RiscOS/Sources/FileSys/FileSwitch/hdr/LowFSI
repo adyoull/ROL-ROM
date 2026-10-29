@@ -155,13 +155,9 @@ fsextra_dirinformation  * 1 :SHL: 0     ; filing system supports fsfunc_DirIs
 fsextra_FSDoesCat       * 1 :SHL: 1     ; filing system does Cat rather than FileSwitch
 fsextra_FSDoesEx        * 1 :SHL: 2     ; filing system does Ex rather than FileSwitch
 fsextra_IOCtl           * 1 :SHL: 3     ; filing system does IOCtls
-<<<<<<< port
 fsextra_opencreate      * 1 :SHL: 4     ; filing system does create and open
 fsextra_NoCatObjects    * 1 :SHL: 5     ; fsfunc_CatalogObjects not implemented
 ; bits 6-31 unused (yet)
-=======
-; bits 4-31 unused (yet)
->>>>>>> rool
 
 ; Offsets from start of IFS information block in a IFS (MultiFS) module
 

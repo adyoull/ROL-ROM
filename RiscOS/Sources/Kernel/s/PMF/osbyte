@@ -79,7 +79,7 @@ OsByte
       [ International
         BLNE    TranslateError
       ]
-        SWINE   XOS_GenerateError               ; set V if not claimed
+        KSWINE  XOS_GenerateError               ; set V if not claimed
         Pull    "R1-R4"
         ADD     SP,SP,#4
         Pull    "PC"
@@ -236,7 +236,7 @@ TryInternational                        ; special ones in the middle
 ; MosVer values clients might expect to read are as follows:
 ; (ref: http://beebwiki.mdfs.net/OSBYTE_%2600 )
 ;                            Volume  Directory  Extension
-; Electron              0  \ 
+; Electron              0  \
 ; BBC A/B               1  |
 ; BBC B+                2  |
 ; Master 128            3  |  :d.    .          /
@@ -244,11 +244,11 @@ TryInternational                        ; special ones in the middle
 ; Master Compact        5  |
 ; Arthur/RISC OS        6  |
 ; Springboard           7  /
-; Unix                  8  \ 
+; Unix                  8  \
 ; 6809/6309             9  |  N/A    /          .
 ; Mac OS X             10  /
 ; 6809/6309            17     :d.    .          /
-; Commodore 64/128     28  \ 
+; Commodore 64/128     28  \
 ; TI calculator        29  |  d:     N/A        .
 ; Amstrad CPC          30  |
 ; Sinclair ZX Spectrum 31  /
@@ -267,7 +267,7 @@ Osbyte00 ROUT
       |
         ADR     R0, FX0Error
       ]
-        SWI     XOS_GenerateError
+        KSWI    XOS_GenerateError
         ByteReturnV
 
       [ UseNewFX0Error
@@ -282,7 +282,7 @@ InitNewFX0Error ROUT
         LDR     r2, =NewFX0Error+4
         MOV     r3, #?NewFX0Error - 4
         ADR     r4, NewFX0ErrorFormat
-        SWI     XTerritory_ConvertDateAndTime
+        KSWI    XTerritory_ConvertDateAndTime
         ; Fill in error number on success
         LDRVC   r2, =NewFX0Error
         MOVVC   r3, #ErrorNumber_FX0
@@ -310,8 +310,8 @@ V2B156
 
 ; Select input stream
 Osbyte02 ROUT
-        AND     R0, R1, #1              ; new buffer id
-        TEQ     R1, #0                  ; 0 => disable RXI
+        AND     R0, R1, #5              ; new buffer id
+        TST     R1, #3                  ; 0 => disable RXI
         Push    "r0"
         BNE     %FT10                   ; [enabling serial]
 
@@ -321,7 +321,7 @@ Osbyte02 ROUT
         TEQ     r1, #0
         MOVNE   r0, #0                  ; close file if handle non-zero
         STRNEB  r0, SerialInHandle      ; zero handle first
-        SWINE   XOS_Find
+        KSWINE  XOS_Find
         B       %FT20
 
 ; enable serial by opening stream
@@ -342,7 +342,7 @@ Osbyte02 ROUT
         BNE     %BT12
 
         MOV     r0, #SerialOp_GetDeviceName
-        SWI     XOS_SerialOp
+        KSWI    XOS_SerialOp
         ; r1 should now be correct device name or preserved on error
         ; i.e. left pointing at our default name
         ADD     lr, sp, #63
@@ -355,7 +355,7 @@ Osbyte02 ROUT
 
         MOV     r0, #open_read + open_mustopen
         MOV     r1, sp                  ; open serial stream for input
-        SWI     XOS_Find
+        KSWI    XOS_Find
         STRVCB  r0, SerialInHandle      ; if did open then store handle
                                         ; (may store same value if already open, but who cares?)
         ADD     sp, sp, #64
@@ -417,7 +417,7 @@ Osbyte06
 Osbyte07
 Osbyte08
         SUB     r0, r0, #2              ; 7 -> 5; 8 -> 6
-        SWI     XOS_SerialOp
+        KSWI    XOS_SerialOp
         MyOsbyte
 
 ; Write First Flash Time
@@ -541,7 +541,7 @@ Osbyte12 ROUT
         MOV     R2, #-1                 ; destroy variable
         MOV     R3, #0                  ; context pointer 0
         MOV     R4, #0                  ; type irrelevant
-        SWI     XOS_SetVarVal           ; V will be set if not present
+        KSWI    XOS_SetVarVal           ; V will be set if not present
         SUBS    R1, R1, #1
         BPL     %BT10
         Pull    R4
@@ -563,10 +563,7 @@ Osbyte13 ROUT
         CMP     R3, #0
         MyOsbyte NE
 
-<<<<<<< port
-=======
-        MRS     R3, CPSR                ; Interrupts disabled at the moment
->>>>>>> rool
+        pvMRS   R3, CPSR                ; Interrupts disabled at the moment
         LDRB    R2, CFStime
 
 10
@@ -603,14 +600,9 @@ Osbyte13 ROUT
         LDR     R0, =ZeroPage
         LDRB    R0, [R0, #PortableFlags]
         TST     R0, #PortableFeature_Idle
-        SWINE   XPortable_Idle
+        KSWINE  XPortable_Idle
 
-<<<<<<< port
         CLI     SVC2632
-=======
-        BIC     R1, R3, #I32_bit
-        MSR     CPSR_c, R1              ; CLI
->>>>>>> rool
 
    ;StrongARM core will not see interrupt unless disable is cleared for at least 5 cycles,
    ;in order to fill synchroniser pipe
@@ -621,11 +613,7 @@ Osbyte13 ROUT
         NOP
         NOP
  ]
-<<<<<<< port
         SEI     SVC2632
-=======
-        MSR     CPSR_c, R3              ; SEI
->>>>>>> rool
         LDRB    R1, CFStime
         TEQ     R1, R2
         MyOsbyte NE
@@ -906,21 +894,11 @@ Exit7D
         TEQ     R12, #1
         Pull    "R11, PC", NE
 
-<<<<<<< port
         SetMode SVC32_mode, R12, R11            ; Preserve old processor state
-=======
-        MRS     R11, CPSR                       ; Preserve old processor state
-        ORR     R12, R11, #SVC_mode             ; Switch to SVC mode preserving IRQ_bit
-        MSR     CPSR_c, R12
->>>>>>> rool
         Push    R14                             ; Preserve SVC_R14
-        SWI     XOS_SetCallBack
+        KSWI    XOS_SetCallBack
         Pull    R14                             ; Restore SVC_R14
-<<<<<<< port
         RestPSR R11                             ; Switch back to original mode, with V_bit intact from SWI
-=======
-        MSR     CPSR_c, R11                     ; Switch back to original mode, with V_bit intact from SWI
->>>>>>> rool
 
         Pull    "R11, PC"
 
@@ -938,12 +916,12 @@ Osbyte7E ROUT
         CLRPSR  I_bit, R0               ; enable interrupts (doing SOUNDs and
                                         ; closing files may take some time!)
 
-        SWI     XSound_QInit
+        KSWI    XSound_QInit
         BVS     %FT99                           ; no noises anyway!
         LDR     R0, =&01010008                  ; channel 8, amplitude &101
         MOV     R1, #&00010000                  ; pitch 0, duration 1
 10
-        SWI     XSound_ControlPacked
+        KSWI    XSound_ControlPacked
         BVS     %FT99                           ; (R0 would be corrupted)
         SUB     R0, R0, #1                      ; decrement channel
         TST     R0, #&FF                        ; if channel <> 0 then loop
@@ -957,7 +935,7 @@ Osbyte7E ROUT
         CMP     R1, #0                          ; is EXEC file open (and V:=0)
         STRNEB  R0, ExecFileH                   ; if so, zero handle and close
                                                 ; (will enable IRQs for me)
-        SWINE   XOS_Find                        ; (R0=0, R1=handle)
+        KSWINE  XOS_Find                        ; (R0=0, R1=handle)
         ByteReturnV VS                          ; if error then bomb out
 
         BL      FlushAll
@@ -972,7 +950,7 @@ NoESCToAck
 ; Check for EOF
 Osbyte7F
         MOV     R0, #OSArgs_EOFCheck
-        SWI     XOS_Args                        ; result comes back in R2
+        KSWI    XOS_Args                        ; result comes back in R2
         MOV     R1, R2
         ByteReturnV
 
@@ -1007,7 +985,7 @@ AdvalPositive ROUT
         Push    R11
 
         MOV     R11, R1                 ; save adval number
-        SWI     XOS_Mouse
+        KSWI    XOS_Mouse
         Pull    R11, VS
         ByteReturnV VS
 
@@ -1110,9 +1088,9 @@ Osbyte87
  ;
  ; If the caller had interrupts enabled, an interrupt may have corrupted SPSR
  ; the worst effect of this is that we may not enable interrupts. So...
-        MRS     R3, SPSR
+        pvMRS   R3, SPSR
         TST     R3, #I32_bit            ; EQ => IRQs were on
-        MSREQ   CPSR_c, #SVC2632        ; so turn them on
+        pvMSREQ CPSR_c, #SVC2632        ; so turn them on
         ByteToNosbod DoOSBYTE87         ; Results in R1, R2 (i.e. char, mode)
         MyOsbyte
 
@@ -1128,7 +1106,7 @@ Osbyte8A
 ; Write Filing System Options : *OPT
 Osbyte8B
         MOV     R0, #FSControl_Opt
-        SWI     XOS_FSControl
+        KSWI    XOS_FSControl
         ByteReturnV
 
 ; *****************************************************************************
@@ -1184,7 +1162,7 @@ Osbyte99
 
 Osbyte9C
         MOV     r0, #SerialOp_Modify6850        ; OS_SerialOp to modify 6850 control register
-        SWI     XOS_SerialOp
+        KSWI    XOS_SerialOp
         MyOsbyte
 
 ; *****************************************************************************
@@ -1194,7 +1172,7 @@ Osbyte9C
 Osbyte9D
         MOV     R0, R1                  ; R0 := character
         MOV     R1, R2                  ; R1 := handle
-        SWI     XOS_BPut
+        KSWI    XOS_BPut
         ByteReturnV
 
 ; *****************************************************************************

@@ -33,22 +33,14 @@ clean::
 	${RM} Matrix2
 	@${RM} s.Matrix1
 	@${RM} s.Matrix2
-<<<<<<< port
-	${STRIPDEPEND} matrix/mk
-=======
 	${STRIPDEPEND} matrix${EXT}mk
->>>>>>> rool
 
 ${ROM_OBJECT} ${SA_OBJECT} ${DBG_OBJECT}: ${MATRIX1} ${MATRIX2}
 
 .SUFFIXES: .c .s
 
 .c.s:
-<<<<<<< port
-	${MAKE} -f matrix/mk COMPONENT=$* THROWBACK=${THROWBACK}
-=======
 	${MAKE} -f matrix${EXT}mk COMPONENT=$* TARGET=$* THROWBACK=${THROWBACK}
->>>>>>> rool
 	${RUN}$* $@
 
 # Dynamic dependencies:

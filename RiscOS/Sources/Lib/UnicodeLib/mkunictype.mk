@@ -15,9 +15,8 @@
 # Makefile for mkunictype
 
 COMPONENT = mkunictype
+override TARGET = mkunictype
 
-include HostTools
-include AppLibs
-include CApp
+include HostApp
 
 # Dynamic dependencies:

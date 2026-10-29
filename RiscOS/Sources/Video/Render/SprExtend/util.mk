@@ -18,7 +18,6 @@ TARGET   = utils.${COMPONENT}
 OBJS     = ${COMPONENT}
 CDEFINES = -DRISCOS -DASMHUFF
 
-include HostTools
-include CApp
+include HostApp
 
 # Dynamic dependencies:

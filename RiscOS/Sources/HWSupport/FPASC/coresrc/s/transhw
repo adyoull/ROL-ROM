@@ -949,7 +949,7 @@ Exp_Zero
 ; The argument is a zero, so the result is exactly 1. Note that Rarith has
 ; already been set up to contain the rounding information.
 
-        [ CoreDebugging = 0
+        [ CoreDebugging = 0 :LAND: PVSys = 0
           ADR     OP1sue,ResultOf1
         |
           ADRL    OP1sue,ResultOf1

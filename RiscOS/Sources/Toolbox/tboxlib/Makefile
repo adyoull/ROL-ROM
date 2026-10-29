@@ -12,70 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-<<<<<<< port
-# Makefile for tboxlib and debuglib
-#
-# ***********************************
-# ***    C h a n g e   L i s t    ***
-# ***********************************
-# Date       Name         Description
-# ----       ----         -----------
-# 09 Oct 1997  RWB        Tidied up old Toolbox.Common build
-#
-
-#
-# Paths
-#
-LIBDIR  = <Lib$Dir>
-EXP_HDR = <export$dir>
-
-#
-# Generic options:
-#
-MKDIR   = do mkdir -p
-AS      = objasm
-CC      = cc
-CMHG    = cmhg
-CP      = copy
-LD      = link
-RM      = remove
-WIPE    = -wipe
-XWIPE   = x wipe
-CD      = dir
-LIBFILE = libfile
-
-CFLAGS   = -c -depend !Depend -Wap -zps0 ${INCLUDES} -ffah ${DFLAGS}
-CFLAGSZM = -c -depend !Depend -Wap -zps1 ${INCLUDES} -ffah ${DFLAGS} -zM
-CPFLAGS  = ~cfr~v
-WFLAGS   = ~c~v
-LIBFILEFLAGS = -c -o $@
-
-CCZM=           ${CC} ${CFLAGSZM}
-
-#
-# Libraries
-#
-CLIB            = CLIB:o.stubs
-RLIB            = RISCOSLIB:o.risc_oslib
-RSTUBS          = RISCOSLIB:o.rstubs
-ROMSTUBS        = RISCOSLIB:o.romstubs
-ROMCSTUBS       = RISCOSLIB:o.romcstubs
-ABSSYM          = RISC_OSLib:o.AbsSym
-#
-# Include files
-#
-INCLUDES        = -IC:,<Lib$Dir>.tboxlibint.
-DFLAGS          =
-
-# Program specific options:
-#
-TBOXLIB   = tboxlib
-TBOXLIBZM = tboxlibm
-DEBUGLIB  = debuglib
-DEBUGLIBZM = debuglibm
-
-EXPORTS     = ${LIBDIR}.tboxlibint
-=======
 # Makefile for internal tboxlib
 #
 
@@ -158,6 +94,5 @@ EXPORTS    = $(addsuffix .expinterface,${ASMHDRS}) create_expobj_dir ${EXPORTING
 endif
 
 include CLibrary
->>>>>>> rool
 
 # Dynamic dependencies:

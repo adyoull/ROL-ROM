@@ -17,11 +17,8 @@
 OldOpt  SETA    {OPT}
         OPT     OptNoList+OptNoP1List
 
-<<<<<<< port
         GET     Hdr:Machine.<Machine>
 
-=======
->>>>>>> rool
 ; ***********************************
 ; ***    C h a n g e   L i s t    ***
 ; ***********************************
@@ -113,7 +110,6 @@ Legacy_BgEcfOraEor         #      4*16    ; Interleaved zgora & zgeor (from Vdu 
 ; Other locations
 
 
-<<<<<<< port
   [ "$Machine" = "Linux"
                     ^ &20000000
 ScratchSpace        #     &4000
@@ -123,13 +119,6 @@ ScratchSpace        #     &4000
 ScratchSpace        #     &4000
                     ^ &FAFF4000 ; Was &01F04000
   ]
-=======
- [ {FALSE}
-                    ^ &01F04000
- |
-                    ^ &FAFF4000
- ]
->>>>>>> rool
 SoundWorkSpace      #     &2000
 
 SoundDMABufferSize  *     &1000

@@ -12,9 +12,9 @@
 Module_MajorVersion     SETS    "4.39"
 Module_Version          SETA    439
 Module_MinorVersion     SETS    ""
-Module_Date             SETS    "28 Jan 2022"
-Module_ApplicationDate  SETS    "28-Jan-22"
+Module_Date             SETS    "30 Mar 2024"
+Module_ApplicationDate  SETS    "30-Mar-24"
 Module_ComponentName    SETS    "FPASC"
 Module_FullVersion      SETS    "4.39"
-Module_HelpVersion      SETS    "4.39 (28 Jan 2022)"
+Module_HelpVersion      SETS    "4.39 (30 Mar 2024)"
                         END

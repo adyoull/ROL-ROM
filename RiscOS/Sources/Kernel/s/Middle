@@ -19,7 +19,7 @@
 ReadLineSWI
         Push    "r4,lr"
         MOV     r4, #0
-        SWI     XOS_ReadLine32
+        KSWI    XOS_ReadLine32
         Pull    "r4,lr"
         ; Pass back NZCV bits
         MRS     r11, CPSR
@@ -72,10 +72,10 @@ VecRdLine ROUT
         LTORG
 
 05
-        SWI     XOS_WriteC
+        KSWI    XOS_WriteC
         BVS     ReadLine_Vset
 10
-        SWI     XOS_ReadC
+        KSWI    XOS_ReadC
         BVS     ReadLine_Vset
         BCS     %FT70                   ; ESCAPE
 
@@ -106,7 +106,7 @@ VecRdLine ROUT
         BEQ     %BT10                   ; no, then loop
 
 45
-        SWI     XOS_WriteI+127          ; print DELs to start of line
+        KSWI    XOS_WriteI+127          ; print DELs to start of line
         BVS     ReadLine_Vset
         SUBS    R6, R6, #1
         BNE     %BT45
@@ -134,8 +134,8 @@ VecRdLine ROUT
         ANDNE   R0, R7, #&FF            ; echo char -> R0
 
         B       %BT05                   ; echo character
-
-60      SWI     XOS_NewLine
+60
+        KSWI    XOS_NewLine
         BVS     ReadLine_Vset
 
 ; insert code here to call NetVec with R0 = &0D
@@ -184,7 +184,7 @@ SCTRL   Push    "R0-R3, lr"
 CallCESWI
         Push    lr
         MOV     r2, #0                  ; readonly
-        SWI     XOS_ChangeEnvironment
+        KSWI    XOS_ChangeEnvironment
         Pull    pc
 
 ; +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
@@ -194,27 +194,27 @@ SSTENV  Push    "R0, R1, lr"
         WritePSRc SVC_mode+I_bit, R0    ; no irqs - want consistent set.
         MOV     R0, #AddressExceptionHandler
         MOV     R1, R7
-        SWI     XOS_ChangeEnvironment
+        KSWI    XOS_ChangeEnvironment
         MOV     R7, R1
 
         MOV     R0, #DataAbortHandler
         MOV     R1, R6
-        SWI     XOS_ChangeEnvironment
+        KSWI    XOS_ChangeEnvironment
         MOV     R6, R1
 
         MOV     R0, #PrefetchAbortHandler
         MOV     R1, R5
-        SWI     XOS_ChangeEnvironment
+        KSWI    XOS_ChangeEnvironment
         MOV     R5, R1
 
         MOV     R0, #UndefinedHandler
         MOV     R1, R4
-        SWI     XOS_ChangeEnvironment
+        KSWI    XOS_ChangeEnvironment
         MOV     R4, R1
 
         MOV     R0, #MemoryLimit
         LDR     R1, [stack, #4]
-        SWI     XOS_ChangeEnvironment
+        KSWI    XOS_ChangeEnvironment
         STR     R1, [stack, #4]
 
         MOV     R0, #ExitHandler
@@ -269,17 +269,27 @@ SBRKPT ROUT
         TST     r12, #2_01111
         STR     r14, [r10, #15*4]       ; PC of the SWI put in.
         BNE     %FT01                   ; NE if not in user mode
+  [ PVSys > 1
+        STMFD   r10!, {r0-r9}
+        BL      __PVirt_GetVCPU
+        LDR     r4, [r0, #vcpu_r13_usr]
+        LDR     r5, [r0, #vcpu_r14_usr]
+        MOV     r0, r10
+        LDMFD   sp, {r1-r3}
+        STMIA   r0!,{r1-r5}             ; user mode case done.
+  |
+        ASSERT  PVSys = 0
         STR     r0, [r10], #4
         MOV     r0, r10
         LDMFD   sp, {r10-r12}
-
-  [ SASTMhatbroken
+    [ SASTMhatbroken
         STMIA   r0!,{r1-r12}
         STMIA   r0, {r13_usr,r14_usr}^ ; user mode case done.
         SUB     r0, r0, #12*4
-  |
+    |
         STMIA   r0, {r1-r12, r13_usr, r14_usr}^ ; user mode case done.
         NOP
+    ]
   ]
 
 10
@@ -297,7 +307,7 @@ SBRKPT ROUT
         MOV     r0, r10
         BIC     r14, r12, #T32_bit      ; don't go into Thumb mode
         LDMFD   sp, {r10-r12}           ; Not banked
-        MSR     CPSR_c, R14             ; get at registers r13 and r14
+        pvMSR   CPSR_c, R14             ; get at registers r13 and r14
         STMIA   r0, {r1-r12}
         STR     sp, [r0, #12*4]
         STR     r14, [r0, #13*4]
@@ -319,7 +329,7 @@ SBRKPT ROUT
 SUNUSED Push    "R1, lr"
         MOV     R1, R0
         MOV     R0, #UnusedSWIHandler
-        SWI     XOS_ChangeEnvironment
+        KSWI    XOS_ChangeEnvironment
         MOV     R0, R1
         Pull    "R1, lr"
         ExitSWIHandler
@@ -329,11 +339,7 @@ SUNUSED Push    "R1, lr"
 
 SSETCALL ROUT
 
-<<<<<<< port
         SEI     SVC32_mode
-=======
-        MSR     CPSR_c, #I32_bit + SVC32_mode
->>>>>>> rool
         LDR     r10, =ZeroPage
         LDRB    r11, [r10, #CallBack_Flag]
         ORR     r11, r11, #CBack_OldStyle
@@ -423,6 +429,10 @@ EVENTH  MOV     pc, lr
 
 
 NOCALL  LDR     r0, =ZeroPage               ; default callback routine
+ [ PVSys > 0
+        LDR     r1, [r0, #CallBf]
+        B       __PVirt_LoadSaveBlock
+ |
         LDR     r14, [r0, #CallBf]
         LDR     r0, [r14, #4*16]
         MSR     SPSR_cxsf, r0
@@ -430,6 +440,7 @@ NOCALL  LDR     r0, =ZeroPage               ; default callback routine
         NOP
         LDR     r14, [r14, #4*15]
         MOVS    pc, r14
+ ]
 
 
 ERRORH ROUT
@@ -632,21 +643,26 @@ DumpyTheRegisters  ROUT
 ; In ABT32 or UND32
         MOV     R7, R14                 ; put error address into unbanked register
         TST     R1, #&0F
-  [ SASTMhatbroken
+  [ PVSys > 1 :LOR: NoARMv4
+        MOVEQ   R1, #SYS32_mode       ; SYS mode will do nicely
+  |
+        ASSERT  PVSys = 0
+    [ SASTMhatbroken
         STMEQIA R0!,{R8-R12}
         STMEQIA R0, {R13,R14}^        ; user mode case done.
         SUBEQ   R0, R0, #5*4
-  |
+    |
         STMEQIA R0, {R8-R14}^         ; user mode case done.
-  ]
+    ]
         BEQ     UNDEF2
+  ]
 
-        MRS     R3, CPSR
+        pvMRS   R3, CPSR
         AND     R3, R3, #&0F
 
         ORR     R2, R1, #I32_bit :OR: F32_bit
         BIC     R2, R2, #T32_bit
-        MSR     CPSR_c, R2              ; change into original mode
+        pvMSR   CPSR_c, R2              ; change into original mode
         STMIA   R0, {R8-R12}            ; save the banked registers
 
         AND     R2, R1, #&0F
@@ -659,7 +675,7 @@ DumpyTheRegisters  ROUT
         STR     R14, [R0, #6*4]
 
         BNE     UNDEF2
-        MSR     CPSR_c, #I32_bit+F32_bit+ABT32_mode ; into ABT mode so we have a stack (try and preserve SVC stack for any exception dump that's produced)
+        pvMSR   CPSR_c, #I32_bit+F32_bit+ABT32_mode ; into ABT mode so we have a stack (try and preserve SVC stack for any exception dump that's produced)
         Push    "r0"
       [ ZeroPage <> 0
         LDR     R2, =ZeroPage
@@ -672,7 +688,7 @@ UNDEF2
 UNDEF1
         ; R0 points at R8 in register dump
         ; R7 points at error block
-        MSR     CPSR_c, #I32_bit+F32_bit+ABT32_mode ; into ABT mode for exception dump
+        pvMSR   CPSR_c, #I32_bit+F32_bit+ABT32_mode ; into ABT mode for exception dump
         SUB     R0, R0, #8*4            ; Make R0 sensible for vector
         MOV     R1, R7
         MOV     R2, #SeriousErrorV_Collect
@@ -686,7 +702,7 @@ UNDEF1
         ADD     R10, R0, #8*4
         BL      TaskControl_ResetStacks ; R0-R3 corrupt, R13 reset
 
-        MSR     CPSR_c, #I32_bit+F32_bit+SVC32_mode ; into SVC mode
+        pvMSR   CPSR_c, #I32_bit+F32_bit+SVC32_mode ; into SVC mode
 
         ; Copy the register dump from its unsafe location on the abort stack,
         ; to a temp location on the SVC stack
@@ -695,7 +711,7 @@ UNDEF1
         LDMDB   R10, {R0-R3, R5-R6, R8-R9} ; R0-R7
         Push    "R0-R3, R5-R6, R8-R9"
 
-        MSR     CPSR_c, #SVC32_mode+I32_bit ; Restore FIQs, we don't need them to be blocked now that the register dump is safe
+        pvMSR   CPSR_c, #SVC32_mode+I32_bit ; Restore FIQs, we don't need them to be blocked now that the register dump is safe
 
         ; Check that ExceptionDump is safe to use
         Push    "R7"                    ; Preserve error ptr
@@ -704,7 +720,7 @@ UNDEF1
         MOV     R0, #24
         ADD     R2, R1, #17*4
         ; Must be SVC-writable, user+SVC readable, word aligned
-        SWI     XOS_Memory
+        KSWI    XOS_Memory
         AND     r1, r1, #CMA_Completely_UserR+CMA_Completely_PrivR+CMA_Completely_PrivW
         TEQ     r1, #CMA_Completely_UserR+CMA_Completely_PrivR+CMA_Completely_PrivW
         TSTEQ   r2, #3
@@ -715,7 +731,7 @@ UNDEF1
         ; best for debugging. But it's better than an infinite abort loop!
         MOV     R0, #ExceptionDumpArea
         LDR     R1, =ZeroPage+DUMPER
-        SWI     XOS_ChangeEnvironment
+        KSWI    XOS_ChangeEnvironment
 05
         Pull    "R14"                   ; Restore error ptr
 
@@ -772,7 +788,7 @@ UNDEF1
         LDR     R0, [R0, #ExceptionDump]
         LDR     R0, [R0, #15*4]         ; saved PC
         SUB     R0, R0, R4
-        SWI     XOS_ConvertHex8
+        KSWI    XOS_ConvertHex8
 
       [ International
         LDR     r4, =ZeroPage
@@ -814,11 +830,7 @@ UNDEF1
         BL      CallVector
 
         ; Now enable IRQs and trigger exception dump processing
-<<<<<<< port
         CLI     SVC32_mode
-=======
-        MSR     CPSR_c, #SVC32_mode
->>>>>>> rool
         MOV     R2, #SeriousErrorV_Report
         MOV     R10, #SeriousErrorV
         BL      CallVector
@@ -831,12 +843,12 @@ UNDEF1
         BNE     %FT30
         CMP     R4, #0 ; Check if original TranslateError call worked (if not, no error block to copy)
         BEQ     %FT30
-        SWI     XMessageTrans_CopyError
+        KSWI    XMessageTrans_CopyError
         ; If TranslateError worked, assume MessageTrans_CopyError worked too
         ADD     SP, SP, #256
 30
       ]
-        SWI     OS_GenerateError
+        KSWI    OS_GenerateError
 
         LTORG
 
@@ -848,7 +860,7 @@ UNDEF ROUT
         SUB     SP, SP, #17*4-8
         MOV     R14, SP
         STMIA   R14!, {R0-R7}
-        MRS     R1, SPSR
+        pvMRS   R1, SPSR
         STR     R1, [R14, #(16-8)*4]            ; save PSR
         TST     R1, #T32_bit
         MOV     R0, R14
@@ -864,7 +876,7 @@ ABORTP ROUT
         SUB     SP, SP, #17*4-8
         MOV     R14, SP
         STMIA   R14!, {R0-R7}
-        MRS     R1, SPSR
+        pvMRS   R1, SPSR
         STR     R1, [R14, #(16-8)*4]            ; save PSR
         MOV     R0, R14
         MOV     R4, #4
@@ -878,7 +890,7 @@ ABORTD ROUT
         SUB     SP, SP, #17*4-8
         MOV     R14, SP
         STMIA   R14!, {R0-R7}
-        MRS     R1, SPSR
+        pvMRS   R1, SPSR
         STR     R1, [R14, #(16-8)*4]            ; save PSR
         MOV     R0, R14
         MOV     R4, #8
@@ -894,7 +906,7 @@ ADDREX ROUT
         SUB     SP, SP, #17*4-8
         MOV     R14, SP
         STMIA   R14!, {R0-R7}
-        MRS     R1, SPSR
+        pvMRS   R1, SPSR
         STR     R1, [R14, #(16-8)*4]            ; save PSR
         MOV     R0, R14
         MOV     R4, #0
@@ -921,7 +933,7 @@ Branch0_FromTrampoline
         LDR     R0, [R14, #4]
         STR     R0, [R1, #14*4]
  [ XScaleJTAGDebug
-        MRS     R0, CPSR
+        pvMRS   R0, CPSR
         AND     R0, R0, #&1F
         TEQ     R0, #&15        ; Debug mode?
         BNE     %FT20
@@ -935,7 +947,7 @@ Branch0_FromTrampoline
  ]
         MOV     R0, #0
         STR     R0, [R1, #15*4]
-        MRS     R0, CPSR
+        pvMRS   R0, CPSR
         STR     R0, [R1, #16*4]
         SWI     XOS_EnterOS
 
@@ -986,22 +998,7 @@ DoAnUpCall ROUT
 
         CLIF    SVC2632             ; ints on, stay in SVC mode
         Push    lr                  ; better have one of these to pull later !
-<<<<<<< port
         MSR     CPSR_f, lr          ; flags in psr
-=======
-        MRS     r12, CPSR
-      [ NoARMT2
-        BIC     r12, r12, #&F0000000
-        BIC     r12, r12, #I32_bit:OR:F32_bit
-        AND     r10, lr, #&F0000000 ; copy user flags (I bit clear)
-        ORR     r10, r10, r12
-      |
-        MOV     lr, lr, LSR #28
-        BIC     r10, r12, #I32_bit:OR:F32_bit
-        BFI     r10, lr, #28, #4 ; copy user flags (I bit clear)
-      ]
-        MSR     CPSR_cf, r10        ; ints on, stay in SVC mode, flags in psr
->>>>>>> rool
         MOV     r10, #UpCallV
         BL      CallVector
  [ NoARMT2
@@ -1281,7 +1278,7 @@ ReadSysInfo_InvalidReason
         Push    "r1, r2, lr"
         MOV     r0, #ReadCMOS
         MOV     r1, #ScreenSizeCMOS
-        SWI     XOS_Byte
+        KSWI    XOS_Byte
         AND     r0, r2, #&7F            ; top bit is reserved
         LDR     r10, =ZeroPage
         LDR     r10, [r10, #Page_Size]
@@ -1745,7 +1742,7 @@ osri6_maxvalue * (.-4-osri6_table) :SHR: 2
         LDR     R1, [R13]
         MOV     R2, #?ROMBuildDate
         ADRL    R3, TimeFormat
-        SWI     XOS_ConvertDateAndTime
+        KSWI    XOS_ConvertDateAndTime
         MOVVS   R0, #0
         STRVS   R0, [R13]
 93
@@ -1768,10 +1765,10 @@ osri6_maxvalue * (.-4-osri6_table) :SHR: 2
         Push    "r8-r9,r14"
         MOV     R8, #OSHW_LookupRoutine
         MOV     R9, #EntryNo_HAL_DebugTX
-        SWI     XOS_Hardware
+        KSWI    XOS_Hardware
         MOVVC   R8, #OSHW_LookupRoutine
         MOVVC   R9, #EntryNo_HAL_DebugRX
-        SWIVC   XOS_Hardware
+        KSWIVC  XOS_Hardware
         Pull    "r8-r9,r14"
         BVS     ReadSysInfo_InvalidReason
         ADR     R0, RSI_DebugTX
@@ -1943,7 +1940,7 @@ ExtendedROMFooter_Find  ROUT
         MOV     r1, r1, LSL #16
         SUB     r1, r2, r1, LSR #16
         MOV     r3, #1
-        SWI     XOS_CRC
+        KSWI    XOS_CRC
         MOVVS   r0, #-1
         BVS     %FT09
         LDR     r1, [r2]

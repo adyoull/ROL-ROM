@@ -20,7 +20,7 @@
 #------------------------------------------------------------------------------
 # some headers
 #
-# HdrSrc              -type HDR
+HdrSrc                -type HDR
 LinuxSyscalls         -type HDR
 SocketKVMFrontends    -type HDR
 CompressPNG           -type HDR
@@ -44,17 +44,20 @@ Podule                -type HDR
 # Kernel is first module in ROM seen as the UtilityModule
 HAL_Linux             -options ADDRESS=0x20800000 ADDRESS_RW=0x20804000
 Kernel                -at 0x20810000 -options ASFLAGS="-PD \"CMOS_Override SETS \\\"= FileLangCMOS,197,LanguageCMOS,1\\\"\""
+# (as IOMD32 since 2023: TerritoryManager is C, so the shared C library
+# comes first)
+SharedRISC_OSLib
 FileSwitch            -type C
 ResourceFS
-TerritoryManager
 Messages
 MessageTrans
+TerritoryManager
+# First 8 modules cannot be unplugged
 UK
 WindowManager         -type C -options OPTIONS=Ursula
-TaskManager
 ## Desktop is the 11th module (default language)
 Desktop
-SharedRISC_OSLib
+TaskManager
 ScreenModes
 # VIDC20Video
 # Mouse
@@ -185,9 +188,9 @@ LinuxCryptRandom
 # InetRes -options TYPE=EmergencyUtils
 HeroNames
 
-## some libraries and bits
+## some libraries and bits (enabled as in IOMD32 since 2023)
 ##
-# callx
+callx
 AsmUtils              -type EXP
 TCPIPheaders          -type HDR
 socklib               -type HDR
@@ -196,14 +199,14 @@ unixlib               -type HDR
 UnicodeLib            -type HDR
 ConfigLib             -type EXP
 OSLib
-# DeskLib             -type HDR
-# ModMallocLib        -type HDR
-# PlainArgvLib        -type HDR
+DeskLib
+ModMallocLib
+PlainArgvLib
 RemoteDebug           -type HDR
-# PDebug              -type HDR
-# DDTLib              -type HDR
-# Wild                -type HDR
-# Trace               -type HDR
+PDebug
+DDTLib
+Wild
+Trace
 DebugLib              -type HDR
 
 # NVRAM               -type EXP
