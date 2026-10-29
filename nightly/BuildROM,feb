@@ -48,14 +48,24 @@ Set Build$Imagename rom
 SetEval SOURCE_DATE_EPOCH 0
 X Do SetEval ROOL$MaxJobs 1
 
+Set ROLSrc$DDECLib <CLIB$Path>
 Obey <ROLSrc$Dir>.RiscOS.Env.ROOL.Linux
 | Host tools (built and run on this machine during the build) link with
-| Build$HostLibs; RISC OS Open's build fills Library.Acorn.HostLibs from a
-| separate BuildHost build, so without that use the DDE's own libraries
+| Build$HostLibs. RISC OS Open's build fills Library.Acorn.HostLibs from a
+| separate BuildHost build; without that, use the DDE's own libraries.
+| (ROLSrc$DDECLib is the DDE's CLIB$Path, saved before Env.ROOL.Linux
+| replaced it.)
+IfThere <Build$HostLibs>.CLib.o.stubs Then Set ROLSrc$OK 1 Else Set ROLSrc$OK 0
+If ROLSrc$OK = 0 Then Set Build$HostLibs <ROLSrc$DDECLib>^
+IfThere <Build$HostLibs>.CLib.o.stubs Then Set ROLSrc$OK 1 Else Set ROLSrc$OK 0
+If ROLSrc$OK = 0 Then Set Build$HostLibs <C/C++$Dir>.Export.APCS-32.Lib
 IfThere <Build$HostLibs>.CLib.o.stubs Then Set ROLSrc$OK 1 Else Set ROLSrc$OK 0
 If ROLSrc$OK = 0 Then Set Build$HostLibs <SetPaths$Dir>.^.Export.APCS-32.Lib
 IfThere <Build$HostLibs>.CLib.o.stubs Then Set ROLSrc$OK 1 Else Set ROLSrc$OK 0
-If ROLSrc$OK = 0 Then Error Can't find the DDE's C library (<Build$HostLibs>.CLib.o.stubs)
+If ROLSrc$OK = 0 Then Set Build$HostLibs <SetPaths$Dir>.^.Libraries
+IfThere <Build$HostLibs>.CLib.o.stubs Then Set ROLSrc$OK 1 Else Set ROLSrc$OK 0
+If ROLSrc$OK = 0 Then Error Can't find the DDE's C library (CLib.o.stubs). Tried <ROLSrc$DDECLib>^ and under <SetPaths$Dir>.^ (Export.APCS-32.Lib, Libraries)
+Echo Host tools use <Build$HostLibs>
 | RISC OS Open's srcbuild itself (not any srcbuild wrapper earlier on the path).
 | The phases are written out in full: srcbuild doesn't expand <variables>
 | in its arguments.
