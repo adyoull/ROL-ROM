@@ -25,6 +25,14 @@ RMEnsure UtilityModule 5.00 Error RISC OS 5 is needed
 IfThere <ROLSrc$Dir>.RiscOS.BuildSys.Components.ROOL.Linux Then Set ROLSrc$OK 1 Else Set ROLSrc$OK 0
 If ROLSrc$OK = 0 Then Error BuildROM must be in ROLSrc, beside the RiscOS and mixed folders
 
+| Files that have gone missing in unzipping before now
+IfThere <ROLSrc$Dir>.RiscOS.Sources.Programmer.HdrSrc.hdr.IO.IOMD Then Set ROLSrc$OK 1 Else Set ROLSrc$OK 0
+If ROLSrc$OK = 0 Then Error ROLSrc.RiscOS.Sources.Programmer.HdrSrc.hdr.IO.IOMD is missing: unzip ROLSrc again
+IfThere <ROLSrc$Dir>.RiscOS.Sources.Lib.CLXLite.c.wildcard Then Set ROLSrc$OK 1 Else Set ROLSrc$OK 0
+If ROLSrc$OK = 0 Then Error ROLSrc.RiscOS.Sources.Lib.CLXLite.c.wildcard is missing: unzip ROLSrc again
+IfThere <ROLSrc$Dir>.RiscOS.Sources.Lib.CLXLite.h.wildcard Then Set ROLSrc$OK 1 Else Set ROLSrc$OK 0
+If ROLSrc$OK = 0 Then Error ROLSrc.RiscOS.Sources.Lib.CLXLite.h.wildcard is missing: unzip ROLSrc again
+
 If "%*0" = "" Then Set ROLSrc$Phases export_hdrs export_libs resources rom install_rom join Else Set ROLSrc$Phases %*0
 
 WimpSlot 32M
@@ -44,7 +52,8 @@ X Do SetEval ROOL$MaxJobs 1
 Obey <ROLSrc$Dir>.RiscOS.Env.ROOL.Linux
 Echo Building phases: <ROLSrc$Phases>
 Spool <ROLSrc$Dir>.BuildLog
-srcbuild -s <ROLSrc$Phases>
+| RISC OS Open's srcbuild itself (not any srcbuild wrapper earlier on the path)
+/<ROLSrc$Dir>.RiscOS.Library.Build.srcbuild -s <ROLSrc$Phases>
 Spool
 Echo
 Echo Finished. If there were no errors (see <ROLSrc$Dir>.BuildLog)
