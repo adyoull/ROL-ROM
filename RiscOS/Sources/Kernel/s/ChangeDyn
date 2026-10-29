@@ -1243,7 +1243,7 @@ DAC_PullEnv_ReturnError
         ADDNE   r2, r1, r2, LSL #1
         ADDEQ   r2, r1, r2
         ADRL    r3, DynArea_AbortTrapHandler
-        SWI     XOS_AbortTrap
+        KSWI    XOS_AbortTrap
         Pull    "r0-r4",VC
         BVC     %FT85
         ; Yuck, something went wrong. Kill the area.
@@ -1252,7 +1252,7 @@ DAC_PullEnv_ReturnError
         STR     r0, [sp]
         MOV     r0, #DAReason_Remove
         LDR     r1, [sp, #4]
-        SWI     XOS_DynamicArea
+        KSWI    XOS_DynamicArea
         Pull    "r0-r4"
         PullEnv
         B       DynArea_ReturnError
@@ -1401,7 +1401,7 @@ DynArea_Remove Entry
         ADDNE   r2, r1, r2, LSL #1
         ADDEQ   r2, r1, r2
         ADRL    r3, DynArea_AbortTrapHandler
-        SWI     XOS_AbortTrap
+        KSWI    XOS_AbortTrap
         STRVS   r0, [sp]
         Pull    "r0-r4"
         EXIT    VS

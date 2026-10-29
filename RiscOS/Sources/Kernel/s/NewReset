@@ -986,7 +986,7 @@ Hortoculture_Kicking
         KSWI    XOS_Module
         MOVVC   R0, #ModHandReason_LookupName
         MOVVC   R1, R3
-        SWIVC   XOS_Module
+        KSWIVC  XOS_Module
         ADRVSL  R3, UtilityMod
         LDR     R2, [R3, #Module_TitleStr]
         CMP     R2, #0

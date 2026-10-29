@@ -52,7 +52,7 @@ for Linux/PVOps lines that went missing.
 ## Not done / to check when it builds
 
 - It has not been assembled or compiled: the DDE must only be run on a real
-  Raspberry Pi, so the first build is on Andrew's Pi (see BUILDING-NIGHTLY.md).
+  Raspberry Pi, so the first build is on Andrew's Pi (see nightly/README.md).
   Expect a few assembler errors from upstream code that references
   symbols the Linux layout doesn't define.
 - RiscOS/Sources/SystemRes/InetRes/Sources/md5/md5.1 has conflict markers in
