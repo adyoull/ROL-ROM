@@ -156,7 +156,7 @@ AdjustObjectTypeReMultiFS EntryS "r1,r2"
         ; Is it a MutliFS file type?
         BL      ExtractFileType
         BL      FileTypeToifscb
-        MOVEQ   r0, #object_file :OR: object_directory :OR: object_image
+        MOVEQ   r0, #object_file :OR: object_directory :OR: object_imagebit
         EXITS
 
 ; ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
@@ -178,7 +178,7 @@ AdjustObjectTypeReMultiFS EntryS "r1,r2"
 ;       objecttype      mapping
 ;
 ;       file            if typed and type==a MultiFS partition
-;                               then map to object_file :OR: object_directory :OR: object_image
+;                               then map to object_file :OR: object_directory :OR: object_imagebit
 ;
 ;       neither file    if name == <blah>$ except if object_nothing on openalways filing system
 ;       nor directory           then map to object_directory
@@ -204,7 +204,7 @@ ComplexAdjustObjectTypeReMultiFS EntryS "r1,r2"
         ; Is it a MutliFS file type?
         BL      ExtractFileType
         BL      FileTypeToifscb
-        MOVEQ   r0, #object_file :OR: object_directory :OR: object_image
+        MOVEQ   r0, #object_file :OR: object_directory :OR: object_imagebit
         EXITS
 
 10

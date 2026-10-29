@@ -109,7 +109,7 @@ EnsureCanonicalObject EntryS "r7,r8,r9"
         EXITS   NE
 
 25
-        TST     r0, #object_image
+        TST     r0, #object_imagebit
         BNE     %FT50
 
         ; File or directory indicates whole thing doesn't exist - it's already been
@@ -197,7 +197,7 @@ EnsureObjectCommon Entry
 ;
 ; OpenMultiFSFile
 ;
-; In    r0 = object_file :OR: object_directory :OR: object_image
+; In    r0 = object_file :OR: object_directory :OR: object_imagebit
 ;       r1 = fully canonical path^ for file
 ;       r2 = load address of file
 ;       r6 = special field^ or scb^
@@ -434,7 +434,7 @@ AssessDestinationForPathTailForDirRead Entry "r2,r3,scb"
  [ debugensure
  DSTRING r1, "Assessing destination for dir read on "
  ]
-        TEQ     r0, #object_file :OR: object_directory :OR: object_image
+        TEQ     r0, #object_file :OR: object_directory :OR: object_imagebit
         EXIT    NE
 
         MOV     r3, r1                          ; Hold original path

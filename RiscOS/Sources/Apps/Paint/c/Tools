@@ -98,12 +98,10 @@ char        tools_brush_nxscalem [3] = "1";
 char        tools_brush_nxscaled [3] = "1";
 char        tools_brush_nyscalem [3] = "1";
 char        tools_brush_nyscaled [3] = "1";
-char        tools_brush_nopacity [6] = "100";
 char        tools_brush_cxscalem [3] = "1";
 char        tools_brush_cxscaled [3] = "1";
 char        tools_brush_cyscalem [3] = "1";
 char        tools_brush_cyscaled [3] = "1";
-char        tools_brush_copacity [6] = "100";
 main_scaling_block tools_brushscale = { 1, 1, 1, 1 };
 main_sprite *tools_brushsprite_ptr = NULL;
 main_sprite *tools_brushmouse_ptr = NULL;
@@ -115,11 +113,6 @@ BOOL tools_flood_local      = TRUE;
 
 /* Move and copy block tools */
 BOOL tools_exporting_sprite = FALSE;
-BOOL tools_grabber_wrap = FALSE;
-/* 0: Sprite stamp, 1: Shape, 2: Tinted sprite stamp */
-int tools_brush_use_gcol = 1;
-/* This is a fixed-point percentage to 1 decimal place */
-int tools_brush_opacity = 1000;
 
 /* Grabber tool */
 BOOL tools_grabber_wrap = FALSE;

@@ -98,6 +98,8 @@ lr_und          RN      14
 STREX_succeeded * 0
 STREX_failed    * 1
 
+        GET     Hdr:CPU.PVOps
+
         GBLA    CPU32_bits
         GBLA    CPU32_set
         GBLA    CPU32_clr

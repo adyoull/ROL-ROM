@@ -380,6 +380,13 @@ export_libs: export_libs_${CUSTOMEXP}
 export_libs_:
         @${ECHO} ${COMPONENT}: no exported libraries
 
+# (Linux port) components with nothing to export set CUSTOMEXP=no
+export_hdrs_no:
+        @${ECHO} ${COMPONENT}: no exported headers
+
+export_libs_no:
+        @${ECHO} ${COMPONENT}: no exported libraries
+
 #
 # Resources rules
 #

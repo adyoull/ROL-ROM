@@ -39,10 +39,13 @@ s.errors: mkerrors
 o.errors: s.errors
 	${AS} ${ASFLAGS} -o $@ s.errors
 
-rom: ${ROM_OBJS_} ${DIRS}
+rom_custom: ${ROM_OBJS_} ${DIRS}
 	@${ECHO} ${COMPONENT}: rom module built
 
-rom_link: ${ROM_OBJS_} ${ROM_LIBS} ${ROMCSTUBS} ${FORCEROMLINK} ${DIRS} ${ROM_DEPEND}
+install_rom_custom: rom_link_custom
+	@${NOP}
+
+rom_link_custom: ${ROM_OBJS_} ${ROM_LIBS} ${ROMCSTUBS} ${FORCEROMLINK} ${DIRS} ${ROM_DEPEND}
 	${AS} ${ASFLAGS} -pd "base * ${ADDRESS}" -o o.stubs s.stubs
 	${LD} ${LDFLAGS} ${LDLINKFLAGS} -o ${LINKDIR}.${TARGET} -rmf -base ${ADDRESS} ${ROM_OBJS_} o.stubs <Lib$Dir>.Linux.o.HALSyms ${ROM_LIBS} ${ROMCSTUBS} ${ABSSYM} -Symbols ${LINKDIR}.${TARGET}_sym
 

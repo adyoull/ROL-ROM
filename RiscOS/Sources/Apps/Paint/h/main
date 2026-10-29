@@ -374,9 +374,4 @@ extern BOOL ramtransfer_file (wimp_msgdatasave *);
 extern char *ramfetch_buffer;
 extern int Load_File (main_window *, char *, int, int);
 
-/* Data transfer */
-extern BOOL ramtransfer_file (wimp_msgdatasave *);
-extern char *ramfetch_buffer;
-extern int Load_File (main_window *, char *, int, int);
-
 #endif

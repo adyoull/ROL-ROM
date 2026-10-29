@@ -1072,7 +1072,6 @@ main(int argc, char **argv)
 			cansandbox = false;
 		}
 	}
-#endif
 
 	cap_rights_init(&rights, CAP_SEND, CAP_SETSOCKOPT);
 	if (cansandbox && cap_rights_limit(sndsock, &rights) < 0) {

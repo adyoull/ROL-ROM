@@ -343,9 +343,9 @@ initfirsttask
         MOVVS   R1, #0
 01
         AND     R1, R1, #(PortableFeature_Speed :OR: PortableFeature_Idle :OR: PortableFeature_Stop)
-        TST     R1, #PortableFeature_Speed
+        TST     R1, #(PortableFeature_Speed :OR: PortableFeature_Idle)
         STR     R1, WimpPortableFlags
-        BEQ     %FT01                   ; don't attach call back routine if no adjustable speed
+        BEQ     %FT01                   ; don't attach call back routine if no portable
  |
         MOV     R0,#0
         MOV     R1,#0
@@ -1981,7 +1981,8 @@ int_setmode     ROUT
 ;
         MOV     R0,#2                   ; shrink screen memory as small as poss
         MOV     R1,#1:SHL:31
-        SWI     XOS_ChangeDynamicArea   ; ignore 'Unable to move memory'
+        SWI     XOS_ChangeDynamicArea
+        CLRV                            ; ignore 'Unable to move memory'
 
 ; set flag to indicate mode changed (if new mode is indeed different!)
 

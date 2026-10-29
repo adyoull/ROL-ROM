@@ -490,13 +490,6 @@ main(int argc, char *const *argv)
 			ttl = (int)ltmp;
 			options |= F_TTL;
 			break;
-		case 'm':		/* TTL */
-			ltmp = strtonum(optarg, 0, MAXTTL, &errstr);
-			if (errstr != NULL)
-				errx(EX_USAGE, "invalid TTL: `%s'", optarg);
-			ttl = (int)ltmp;
-			options |= F_TTL;
-			break;
 		case 'n':
 			options |= F_NUMERIC;
 			break;

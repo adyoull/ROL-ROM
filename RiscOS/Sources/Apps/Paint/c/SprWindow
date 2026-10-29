@@ -47,8 +47,6 @@
 #include "ColourPanel.h"
 #include "PaintLib.h"
 
-#define COPY_N(s1, s2, n) (sprintf ((s1), "%.*s", (n), (s2)), s1) /*this is strncpy() really*/
-
 /**************************************************************************
  *                                                                        *
  *  Static variables.                                                     *
@@ -1225,11 +1223,6 @@ void sprwindow_event_handler (wimp_eventstr *e, void *handle)
             case 1:  e->data.scroll.o.y += 64; break;
             case 2:  e->data.scroll.o.y += (e->data.scroll.o.box.y1 - e->data.scroll.o.box.y0); break;
           }
-          /* Scroll position changed, so reset offsets for zoom calculation */
-          window->data->sprite.resizestart.offsetx = -1;
-          window->data->sprite.resizestart.offsety = -1;
-          window->data->sprite.resizestart.window_width = 0;
-          window->data->sprite.resizestart.window_height = 0;
           if (wimpt_complain (wimp_open_wind (&e->data.scroll.o)))
             return;
           /* Scroll position changed, so reset offsets for zoom calculation */

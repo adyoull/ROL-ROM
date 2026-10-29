@@ -2094,7 +2094,6 @@ static void sprite_tool_event_handler (wimp_eventstr *e, void *handle)
               e->data.but.m.i, wimp_ISELECTED, wimp_ISELECTED));
                /*might have been ADJUST: make sure icon selected*/
         }
-        slider_validate (tools_bicon_Opacity);
       }
 
     break;

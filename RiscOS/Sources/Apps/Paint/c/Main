@@ -3341,12 +3341,6 @@ static void Background_Events (wimp_eventstr *e, void *handle)
                 sprite->bgcolourhandle = 0;
                 m_FREE (sprite->bgcolourtitle, COLOUR_TITLE_LIMIT);
               }
-              else if (sprite->bgcolourdialogue == d)
-              { ftracef1 ("Found given picker %s\n", sprite->bgcolourtitle);
-                sprite->bgcolourdialogue = 0;
-                sprite->bgcolourhandle = 0;
-                m_FREE (sprite->bgcolourtitle, 34);
-              }
             }
 
           os_swi2 (ColourPicker_CloseDialogue, 0, d);

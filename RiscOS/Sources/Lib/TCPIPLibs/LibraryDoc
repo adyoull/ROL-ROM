@@ -9,9 +9,6 @@ with RISC OS 3.7, add a few new support calls, and generally tidy up the interfa
 The text below consists of annotations, replacement sections and new sections
 to be inserted into chapter 123 of the PRM.
 
-The text below consists of annotations, replacement sections and new sections
-to be inserted into chapter 123 of the PRM.
-
 Suggested setup for using the libraries
 ---------------------------------------
 

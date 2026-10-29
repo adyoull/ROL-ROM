@@ -1507,10 +1507,10 @@ CopyFile_EnsureDestFileWriteable Entry "r7"
         ; If is a file or source is a partition and is a partition
         TEQ     r0, #object_file
         BEQ     %FT20                   ; File may be locked, or not forcing
-        BIC     lr, r0, #object_image
+        BIC     lr, r0, #object_imagebit
         TEQ     lr, #object_file :OR: object_directory
         LDREQ   lr, util_objecttype
-        BICEQ   lr, lr, #object_image
+        BICEQ   lr, lr, #object_imagebit
         TEQEQ   lr, #object_file :OR: object_directory
         BEQ     %FT20
 
