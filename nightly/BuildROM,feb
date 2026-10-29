@@ -33,7 +33,7 @@ If ROLSrc$OK = 0 Then Error ROLSrc.RiscOS.Sources.Lib.CLXLite.c.wildcard is miss
 IfThere <ROLSrc$Dir>.RiscOS.Sources.Lib.CLXLite.h.wildcard Then Set ROLSrc$OK 1 Else Set ROLSrc$OK 0
 If ROLSrc$OK = 0 Then Error ROLSrc.RiscOS.Sources.Lib.CLXLite.h.wildcard is missing: unzip ROLSrc again
 
-If "%*0" = "" Then Set ROLSrc$Phases export_hdrs export_libs resources rom install_rom join Else Set ROLSrc$Phases %*0
+If "%*0" = "" Then Set ROLSrc$Phases all phases Else Set ROLSrc$Phases %*0
 
 WimpSlot 32M
 Set Wimp$ScrapDir <ROLSrc$Dir>.Scrap
@@ -51,9 +51,22 @@ X Do SetEval ROOL$MaxJobs 1
 
 Obey <ROLSrc$Dir>.RiscOS.Env.ROOL.Linux
 Echo Building phases: <ROLSrc$Phases>
+| RISC OS Open's srcbuild itself (not any srcbuild wrapper earlier on the path).
+| It does one phase per run.
+Set Alias$ROLPhase Echo ** Phase %%0 **|M/<ROLSrc$Dir>.RiscOS.Library.Build.srcbuild -s %%0|MIf Sys$ReturnCode <> 0 Then Error Phase %%0 failed: see <ROLSrc$Dir>.BuildLog
 Spool <ROLSrc$Dir>.BuildLog
-| RISC OS Open's srcbuild itself (not any srcbuild wrapper earlier on the path)
-/<ROLSrc$Dir>.RiscOS.Library.Build.srcbuild -s <ROLSrc$Phases>
+If "%*0" = "" Then ROLPhase export_hdrs
+If "%*0" = "" Then ROLPhase export_libs
+If "%*0" = "" Then ROLPhase resources
+If "%*0" = "" Then ROLPhase rom
+If "%*0" = "" Then ROLPhase install_rom
+If "%*0" = "" Then ROLPhase join
+If "%0" <> "" Then ROLPhase %0
+If "%1" <> "" Then ROLPhase %1
+If "%2" <> "" Then ROLPhase %2
+If "%3" <> "" Then ROLPhase %3
+If "%4" <> "" Then ROLPhase %4
+If "%5" <> "" Then ROLPhase %5
 Spool
 Echo
 Echo Finished. If there were no errors (see <ROLSrc$Dir>.BuildLog)
