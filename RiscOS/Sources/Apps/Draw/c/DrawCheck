@@ -512,6 +512,8 @@ static check_shift_table check_functions[draw_TAG_LIMIT] =
       TRUE, check_trfmspriteObject},
   { draw_OBJJPEG,       sizeof(draw_jpegstrhdr),      check_BIG,
       TRUE, check_jpegObject},
+  { draw_OPTIONSGRID,   sizeof (draw_gridstr),        sizeof (draw_gridstr),
+      FALSE, NULL},
 
   /*terminator*/
   { (draw_tagtyp) -1,   0,                            0,
@@ -750,6 +752,7 @@ static check_shift_table scale_functions[draw_TAG_LIMIT] =
  {draw_OBJTRFMTEXT,   0, 0, TRUE,  NULL},
  {draw_OBJTRFMSPRITE, 0, 0, TRUE,  NULL},
  {draw_OBJJPEG,       0, 0, TRUE,  NULL},
+ {draw_OPTIONSGRID,   0, 0, FALSE, NULL},
 
  {(draw_tagtyp) -1,   0, 0, FALSE, NULL}
 };

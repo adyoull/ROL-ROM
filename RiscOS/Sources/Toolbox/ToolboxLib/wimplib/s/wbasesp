@@ -29,7 +29,7 @@ XWimp_baseofsprites        * &600ea
 
         AREA    |C$$Code|, CODE, READONLY
 
-        GET     hdr.apcs
+        GET     apcs.hdr
 
 
 ; returns kernel_oserror

@@ -14,6 +14,7 @@
 |
 | Set up and/or override some system variables
 Set ab_local$zip rom-ti22-dev/zip
+Set ab_soft$dir  <ab_res$dir>.zip.soft.!Boot.Resources.SoftLoad
 
 | Remove any old crud from our resources directory
 x Wipe <ab_res$dir>.zip ~cfr~v

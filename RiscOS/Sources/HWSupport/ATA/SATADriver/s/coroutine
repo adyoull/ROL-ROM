@@ -26,9 +26,9 @@
         EXPORT  coroutine_resume
         EXPORT  coroutine_wait
 
-        GET     ListOpts
-        GET     Macros
-        GET     CPU/Generic32
+        GET     Hdr:ListOpts
+        GET     Hdr:Macros
+        GET     Hdr:CPU.Generic32
 
         AREA    |Asm$$Code|, CODE, READONLY
 

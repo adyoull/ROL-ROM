@@ -41,7 +41,17 @@ elif [ "$APCS" = "APCS-32" ]; then
 		NCC_TOOLOPTIONS="-APCS 3/32bit/fpe3 -cpu 3 -memaccess -L22-S22-L41"
 		OBJASM_TOOLOPTIONS="-APCS 3/32bit -cpu 3"
 		;;
+	'26')
+		GCC_TOOLOPTIONS="-march=armv2 -mfpu=fpe3"
+		NCC_TOOLOPTIONS="-APCS 3/32bit/fpe3 -memaccess -L22-S22+L41"
+		OBJASM_TOOLOPTIONS="-APCS 3/32bit"
+		;;
 	'32')
+		GCC_TOOLOPTIONS="-march=armv3 -mfpu=fpe3"
+		NCC_TOOLOPTIONS="-APCS 3/32bit/fpe3 -cpu 3 -memaccess -L22-S22+L41"
+		OBJASM_TOOLOPTIONS="-APCS 3/32bit -cpu 3"
+		;;
+	'IOMD')
 		GCC_TOOLOPTIONS="-march=armv3 -mfpu=fpe3"
 		NCC_TOOLOPTIONS="-APCS 3/32bit/fpe3 -cpu 3 -memaccess -L22-S22+L41"
 		OBJASM_TOOLOPTIONS="-APCS 3/32bit -cpu 3"
@@ -97,6 +107,7 @@ export GLOBALHDRDIR=$HDRDIR/Global
 export CEXPORTDIR=$APCSEXPORTDIR/C
 export LIBDIR=$APCSEXPORTDIR/Lib
 export HDR_PATH=$HDRDIR/Global:$HDRDIR/Interface
+export OSLIB_PATH=$LIBDIR/OSLib:$LIBDIR/OSLib/Core:$LIBDIR/OSLib/Computer:$LIBDIR/OSLib/User:$LIBDIR/OSLib/Toolbox
 
 # This enables you to simply type "make all" from the command line
 make () {

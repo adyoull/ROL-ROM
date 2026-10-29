@@ -76,12 +76,8 @@ risc_oslibrary_resources
 
         ALIGN
 
-PVirt   SETA    PVSys
-        PVOpsImports
-
 |_Shared_Lib_Module_Init_Code|
         STMFD   r13!, {r7-r11, lr}
-        InitPVOps
  [ Code_Destination = "RAM"
         BL      |__RelocCode|
  ]
@@ -187,6 +183,7 @@ XMessageTrans_CloseFile EQU &61504 ; Put in hdr file someday
 ;              if input r5>r4, user statics copied and [sl, #SL_Client_Offset]
 ;               initialised
 ;              library statics copied and [sl, #SL_Lib_Offset] initialised
+;              r0 pointer to high end of workspace
 ;              r1 stack base
 ;              r2 stack top (sp value)
 ;              r6 = library version number
@@ -359,14 +356,15 @@ FoundLibraryChunk
         ; I suppose it would be friendly to check here that there are
         ; no fewer entries in the library than in the stub.
         ; So let's do it:
-        LDR     r12, StubInitValue
         LDR     r1, [r14, #LI_EntryBase-LI_ItemSize]
         LDR     r4, [r14, #LI_EntryEnd-LI_ItemSize]
         SUB     r4, r4, r1              ; r4 = size of our table
         ADD     r4, r2, r4              ; r4 = end of client table we know
-01      CMP     r4, r3
-        STRLO   r12, [r3, #-4]!         ; fill in excess with MOV PC,#0
-        BLO     %BT01
+        CMP     r4, r3
+        ; Assume an init-time error is better than a runtime error when someone
+        ; tries to use the missing functions
+        ADRLO   r0, E_OldSharedLibrary
+        BLO     Failed
 
         ; Branch patchup for SWI Lib_Init1 to 4
         ; r2 = entry vector base
@@ -565,9 +563,6 @@ Failed
         STR     r0, [r13, #Proc_RegOffset]
         EXITVS
 
-StubInitValue
-        MOV     pc, #0
-
 PickRoutineVariant ROUT
         ; In:
         ; r6 -> variant block + 1
@@ -624,6 +619,7 @@ PickRoutineVariant ROUT
  [ {CONFIG}<>26
         ErrorBlock OldAPCS_R, "Application is not 32-bit compatible", C72
  ]
+        ErrorBlock OldSharedLibrary, "Shared C library is out of date", C63
         ALIGN
 
         LTORG

@@ -38,6 +38,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "kernel.h"
+#include "swis.h"
 
 #include "Defs.h"
 #include "Structs.h"
@@ -45,8 +46,17 @@
 #include "Swi.h"
 #include "Error.h"
 #include "MiscOp.h"
+#include "VersionNum"
+#include "PCCardFSHdr.h"
 
 #include "Debug.h"
+
+static PCCardFS_ErrorCode SWI__PCCardFS_Version(_kernel_swi_regs *reg);
+static PCCardFS_ErrorCode SWI__PCCardFS_DiscOp(_kernel_swi_regs *reg);
+static PCCardFS_ErrorCode SWI__PCCardFS_Drives(_kernel_swi_regs *reg);
+static PCCardFS_ErrorCode SWI__PCCardFS_FreeSpace(_kernel_swi_regs *reg);
+static PCCardFS_ErrorCode SWI__PCCardFS_DescribeDisc(_kernel_swi_regs *reg);
+static PCCardFS_ErrorCode SWI__PCCardFS_MiscOp(_kernel_swi_regs *reg);
 
 
 /*****************************************************************************************/
@@ -79,35 +89,36 @@ _kernel_oserror *PCCardFS_SwiHandler(int SWI_number, _kernel_swi_regs *regs, voi
         DebugMessage("cK", "SWI being called is %d\n", SWI_number);
     #endif
 
-    if (SWI_number == SWI__PCCARDFS__VERSION) error = SWI__PCCardFS_Version(regs); /* Always works regardless of resource status */
+    if (SWI_number == (PCCardFS_Version - PCCardFS_00))
+        error = SWI__PCCardFS_Version(regs); /* Always works regardless of resource status */
     else {
         /*********************************************************************************/
         /***        Decode each SWI supportted and pass to relevant routine.           ***/
         /*********************************************************************************/
         if (Resources_Loaded) {
             switch(SWI_number) {
-                case SWI__PCCARDFS__DISCOP:
+                case PCCardFS_DiscOp - PCCardFS_00:
                     error = SWI__PCCardFS_DiscOp(regs);
                     break;
 
-                case SWI__PCCARDFS__VERSION:
+                case PCCardFS_Version - PCCardFS_00:
                     error = SWI__PCCardFS_Version(regs);
                     break;
 
-                case SWI__PCCARDFS__DRIVES:
+                case PCCardFS_Drives - PCCardFS_00:
                     error = SWI__PCCardFS_Drives(regs);
                     break;
 
-                case SWI__PCCARDFS__FREESPACE:
+                case PCCardFS_FreeSpace - PCCardFS_00:
                     error = SWI__PCCardFS_FreeSpace(regs);
                     break;
 
-                case SWI__PCCARDFS__DESCRIBEDISC:
+                case PCCardFS_DescribeDisc - PCCardFS_00:
                     error = SWI__PCCardFS_DescribeDisc(regs);
                     break;
 
-                case SWI__PCCARDFS__MISCOP:
-                    dummy = PCCardFS_MiscOp(regs);
+                case PCCardFS_MiscOp - PCCardFS_00:
+                    dummy = Do_MiscOp(regs);
                     break;
 
                 default:
@@ -140,14 +151,14 @@ _kernel_oserror *PCCardFS_SwiHandler(int SWI_number, _kernel_swi_regs *regs, voi
 /***    PCMCIA Error Code, if an error occured.                                        ***/
 /***                                                                                   ***/
 /*****************************************************************************************/
-PCCardFS_ErrorCode SWI__PCCardFS_Version(_kernel_swi_regs *reg)
+static PCCardFS_ErrorCode SWI__PCCardFS_Version(_kernel_swi_regs *reg)
     {
 
     #if Debug == TRUE
         DebugMessage("cK", "\n\n********       SWI PCCardFS_Version (&47541)  Entry       ********\n");
     #endif
 
-    reg ->r[0] = (int) PCCARDFS_VERSION;
+    reg ->r[0] = Module_Version;
 
     #if Debug == TRUE
         DebugMessage("cK", "\n    SWI &47541, Exit:\n");
@@ -175,7 +186,7 @@ PCCardFS_ErrorCode SWI__PCCardFS_Version(_kernel_swi_regs *reg)
 /***    PCMCIA Error Code, if an error occured.                                        ***/
 /***                                                                                   ***/
 /*****************************************************************************************/
-PCCardFS_ErrorCode SWI__PCCardFS_DiscOp(_kernel_swi_regs *reg)
+static PCCardFS_ErrorCode SWI__PCCardFS_DiscOp(_kernel_swi_regs *reg)
     {
     PCCardFS_ErrorCode  error = NO_ERROR;
     int                 temp_r8;
@@ -238,7 +249,7 @@ PCCardFS_ErrorCode SWI__PCCardFS_DiscOp(_kernel_swi_regs *reg)
 /***    PCMCIA Error Code, if an error occured.                                        ***/
 /***                                                                                   ***/
 /*****************************************************************************************/
-PCCardFS_ErrorCode SWI__PCCardFS_Drives(_kernel_swi_regs *reg)
+static PCCardFS_ErrorCode SWI__PCCardFS_Drives(_kernel_swi_regs *reg)
     {
     PCCardFS_ErrorCode  error = NO_ERROR;
     int                 temp_r8;
@@ -294,7 +305,7 @@ PCCardFS_ErrorCode SWI__PCCardFS_Drives(_kernel_swi_regs *reg)
 /***    PCMCIA Error Code, if an error occured.                                        ***/
 /***                                                                                   ***/
 /*****************************************************************************************/
-PCCardFS_ErrorCode SWI__PCCardFS_FreeSpace(_kernel_swi_regs *reg)
+static PCCardFS_ErrorCode SWI__PCCardFS_FreeSpace(_kernel_swi_regs *reg)
     {
     PCCardFS_ErrorCode  error = NO_ERROR;
     int                 temp_r8;
@@ -350,7 +361,7 @@ PCCardFS_ErrorCode SWI__PCCardFS_FreeSpace(_kernel_swi_regs *reg)
 /***    PCMCIA Error Code, if an error occured.                                        ***/
 /***                                                                                   ***/
 /*****************************************************************************************/
-PCCardFS_ErrorCode SWI__PCCardFS_DescribeDisc(_kernel_swi_regs *reg)
+static PCCardFS_ErrorCode SWI__PCCardFS_DescribeDisc(_kernel_swi_regs *reg)
     {
     PCCardFS_ErrorCode  error = NO_ERROR;
     int                 temp_r8;
@@ -405,8 +416,7 @@ PCCardFS_ErrorCode SWI__PCCardFS_DescribeDisc(_kernel_swi_regs *reg)
 /***    PCMCIA Error Code, if an error occured.                                        ***/
 /***                                                                                   ***/
 /*****************************************************************************************/
-
-PCCardFS_ErrorCode SWI__PCCardFS_MiscOp(_kernel_swi_regs *reg)
+static PCCardFS_ErrorCode SWI__PCCardFS_MiscOp(_kernel_swi_regs *reg)
     {
     PCCardFS_ErrorCode  error = NO_ERROR;
     int                 temp_r8;

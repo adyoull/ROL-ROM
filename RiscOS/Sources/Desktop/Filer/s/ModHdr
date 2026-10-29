@@ -31,7 +31,7 @@
         DCD     0
         DCD     0
         DCD     0
- [ International_Help <> 0
+ [ international_help
         DCD     messages_file      -Module_BaseAddr
  |
         DCD     0
@@ -40,6 +40,7 @@
 
 Filer_CommandTable ; Name Max min
 
+ [ international_help
         Command Filer_OpenDir,  14, 1, International_Help
         Command Filer_CloseDir, 1, 1, &100:OR: International_Help
         Command Filer_Run, 2, 1, International_Help
@@ -49,8 +50,24 @@ Filer_CommandTable ; Name Max min
         Command Filer_Options, 6, 0, International_Help
         Command Filer_Layout, 4, 1, International_Help
         Command Filer_DClickHold, 1, 1, International_Help
+        Command Filer_Visibility, 255, 0, International_Help
 
         Command Desktop_Filer,  0, 0, International_Help
+ |
+        Command Filer_OpenDir,  14, 1, 0
+        Command Filer_CloseDir, 1, 1, &100
+        Command Filer_Run, 2, 1, 0
+        Command Filer_Boot, 1, 1, &100
+
+        Command Filer_Truncation, 6, 2, 0
+        Command Filer_Options, 6, 0, 0
+        Command Filer_Layout, 4, 1, 0
+        Command Filer_DClickHold, 1, 1, 0
+        Command Filer_Visibility, 255, 0, 0
+
+        Command Desktop_Filer,  0, 0, 0
+ ]
+
 Filer_StarCommand * Command_LastName + Module_BaseAddr ; Saves a string
 Filer_TitleString * Filer_StarCommand + :LEN:"Desktop_" ; And another
 

@@ -47,8 +47,8 @@ Install_Update <Obey$Dir>.!System.310.Modules.FilerUtils          <System$Dir>.3
 Install_Update <Obey$Dir>.!System.310.Modules.FilterMgr           <System$Dir>.310.Modules.FilterMgr
 Install_Update <Obey$Dir>.!System.310.Modules.FPEmulator          <System$Dir>.310.Modules.FPEmulator
 Install_Update <Obey$Dir>.!System.310.Modules.FrontEnd            <System$Dir>.310.Modules.FrontEnd
+Install_Update <Obey$Dir>.!System.310.Modules.GameModes           <System$Dir>.310.Modules.GameModes
 Install_Update <Obey$Dir>.!System.310.Modules.Installer           <System$Dir>.310.Modules.Installer
-Install_Update <Obey$Dir>.!System.310.Modules.Network.AUNMsgs     <System$Dir>.310.Modules.Network.AUNMsgs
 Install_Update <Obey$Dir>.!System.310.Modules.Network.DHCP        <System$Dir>.310.Modules.Network.DHCP
 Install_Update <Obey$Dir>.!System.310.Modules.Network.Freeway     <System$Dir>.310.Modules.Network.Freeway
 Install_Update <Obey$Dir>.!System.310.Modules.Network.Internet    <System$Dir>.310.Modules.Network.Internet

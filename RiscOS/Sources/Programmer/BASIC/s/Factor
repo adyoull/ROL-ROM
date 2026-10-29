@@ -310,13 +310,13 @@ TWOFUNCA
         ADD     PC,PC,R4
 AJ6                             *       .+4
         &       RQUIT-AJ6
-        &       FACERR-AJ6             ;SYS
+        &       RSYS-AJ6
         &       FACERR-AJ6             ;INSTALL
         &       FACERR-AJ6             ;LIBRARY
         &       RTINT-AJ6
         &       FACERR-AJ6             ;ELLIPSE
         &       RBEATS-AJ6
-        &       RTEMPO-AJ6             ;TEMPO
+        &       RTEMPO-AJ6
         &       FACERR-AJ6             ;VOICES
         &       FACERR-AJ6             ;VOICE
         &       FACERR-AJ6             ;STEREO
@@ -752,6 +752,107 @@ EXT     STR     R14,[SP,#-4]!
         BL      CHAN
         MOV     R0,#2
         B       RPTRA
+
+RSYS    ; SYS as a function
+        STR     R14,[SP,#-4]!           ; preserve the link register
+        LDRB    R10,[AELINE],#1
+        CMP     R10,#"("                ; check for open bracket
+        BNE     ERBRA1
+        BL      EXPR                    ; evaluate the expression
+        CMP     R10,#")"                ; check for close bracket
+        BNE     ERBRA
+        TEQ     TYPE,#0                 ; is result a string?
+        BEQ     RSYSSTR                 ; yes, convert SWI name to number
+        BL      INTEGZ                  ; confirm the result is a number, convert to int in IACC
+        CMP     IACC,#0                 ; is value -ve?
+        BLT     RSYSINF                 ; yes, info look-up
+        ; Positive reason code: SWI number to string
+        ADD     R1,ARGP,#STRACC
+        MOV     R2,#256
+        SWI     OS_SWINumberToString
+        ADD     CLEN,R1,R2              ; calculate address of byte after null terminator byte
+        MOV     R14,#13                 ; replace null terminator with CR
+        STRB    R14,[CLEN,#-1]!         ; updates CLEN to point at terminator byte
+        MOV     IACC,R1                 ; put pointer to string into IACC
+        B       LEFTX                   ; return the string (pulls return address from stack)
+RSYSSTR ; Convert SWI name to number
+        ADD     R1,ARGP,#STRACC         ; address of parameter string (control terminated)
+        MOV     R0,#0                   ; zero-terminate the string
+        STRB    R0,[CLEN]
+        SWI     OS_SWINumberFromString  ; convert SWI name to number in IACC (R0)
+        B       PSINSTK                 ; return an integer (pulls return address from stack)
+RSYSINF ; Negative reason code: read BASIC info
+        LDR     R14,[SP],#4             ; restore the link register
+        RSB     R0,IACC,#0              ; convert to reason code to positive (+1, +2, +3...)
+        CMP     R0,#(S_BASID-SR0):SHR:2
+        LDRLO   R0,[PC,R0,LSL #2]
+        ADDLO   PC,PC,R0
+SR0     *       .
+SR1     *       .+4
+        B       ERRSUB                  ;  -? -> 0: Out of range reason code error
+        &       S_BASID-SR1             ;  -1 -> 4: BASIC ID word (&BA51C005)
+        &       S_MODV-SR1              ;  -2 -> 8: BASIC module version (*100)
+        &       S_LANGV-SR1             ;  -3 -> 12: BASIC language version (5 or 6)
+        &       S_FLAGS-SR1             ;  -4 -> 16: Flags word
+        &       S_CPU-SR1               ;  -5 -> 20: CPU architecture identifier
+        &       S_WORDB-SR1             ;  -6 -> 24: Width of machine word (bits)
+        &       S_INTB-SR1              ;  -7 -> 28: Width of integer (bits)
+        &       S_FPB-SR1               ;  -8 -> 32: Width of real (bits)
+        &       S_STR-SR1               ;  -9 -> 36: Max string length as power of two
+        &       S_FPFMT-SR1             ; -10 -> 40: FP format (0=BASIC, 1=FPA, 2=VFP)
+        &       S_ARGP-SR1              ; -11 -> 44: ARGP value
+        &       S_CALL2-SR1             ; -12 -> 48: CALL's R14 look-up table address
+
+S_BASID ADRL    IACC,BASICID            ; SYS(-1)
+        LDR     IACC,[IACC]
+        B       SINSTK
+S_MODV  MOV     IACC,#Module_Version    ; SYS(-2)
+        B       SINSTK
+ [ FPOINT=0
+S_LANGV MOV     IACC,#5                 ; SYS(-3)
+ |
+S_LANGV MOV     IACC,#6
+ ]
+        B       SINSTK
+S_FLAGS                                 ; SYS(-4)
+                                        ;
+                                        ; Bit 0 - endianness (0 - little, 1 - big)
+                                        ; Bit 1 - BBC MOS emulation available (0 - no, 1 - yes)
+                                        ; Bits 2-31 - reserved for future use
+ [ FPOINT=0
+        MOV     IACC,#2
+ |
+        MOV     IACC,#0
+ ]
+        B       SINSTK
+S_CPU                                   ; SYS(-5)
+                                        ;
+                                        ; CPU architecture identifier:
+                                        ;    0 - AArch32
+                                        ;    1 - AArch64
+                                        ;    2 - x32 (x86)
+                                        ;    3 - x64 (x86-64)
+                                        ;    4 - MIPS
+                                        ;    5 - MIPS64 (64-bit MIPS)
+                                        ;    6 - RV32 (RISC-V)
+                                        ;    7 - RV64 (RISC-V)
+        MOV     IACC,#0
+        B       SINSTK
+S_WORDB                                 ; SYS(-6)
+S_INTB  MOV     IACC,#32                ; SYS(-7)
+        B       SINSTK
+S_FPB   MOV     IACC,#(TFPLV*8)         ; SYS(-8)
+        B       SINSTK
+S_STR   MOV     IACC,#8                 ; SYS(-9)
+        B       SINSTK
+S_FPFMT MOV     IACC,#FPOINT            ; SYS(-10)
+        B       SINSTK
+S_ARGP  MOV     IACC,ARGP               ; SYS(-11)
+        B       SINSTK
+S_CALL2 ADRL    IACC,CALL2              ; SYS(-12)
+        B       SINSTK
+
+; QUIT as a function
 RQUIT   LDRB    R0,[ARGP,#CALLEDNAME]
         CMP     R0,#0
         BEQ     TRUE

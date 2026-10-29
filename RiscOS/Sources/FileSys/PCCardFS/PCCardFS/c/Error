@@ -37,8 +37,9 @@
 /*****************************************************************************************/
 #include <stdio.h>
 #include <stdlib.h>
-#include "kernel.h"
 #include <string.h>
+#include "kernel.h"
+#include "swis.h"
 
 #include "Defs.h"
 #include "Structs.h"

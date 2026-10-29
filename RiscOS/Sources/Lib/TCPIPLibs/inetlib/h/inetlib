@@ -108,10 +108,5 @@ extern int sysctlbyname(const char *name, void *oldp, size_t *oldlenp,
 extern struct iso_addr *iso_addr(const char *addr);
 extern char *iso_ntoa(const struct iso_addr *isoa);
 #endif
-#ifdef NS
-#include "netns/ns.h"
-extern struct ns_addr(const char *name);
-extern char *ns_ntoa(struct ns_addr addr);
-#endif
 
 /* EOF inetlib.h */

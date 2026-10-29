@@ -219,31 +219,6 @@ struct	ifreq {
 #define ifr_data	ifr_ifru.ifru_data	/* for use by interface */
 };
 
-#ifdef COMPAT_INET4
-struct	nifreq {
-#else
-struct	oifreq {
-#endif
-	char	ifr_name[IFNAMSIZ];		/* if name, e.g. "en0" */
-	union {
-#ifdef COMPAT_INET4
-		struct	nsockaddr ifru_addr;
-		struct	nsockaddr ifru_dstaddr;
-		struct	nsockaddr ifru_broadaddr;
-#else
-		struct	osockaddr ifru_addr;
-		struct	osockaddr ifru_dstaddr;
-		struct	osockaddr ifru_broadaddr;
-#endif
-		short	ifru_flags[2];
-		int	ifru_metric;
-		int	ifru_mtu;
-		int	ifru_phys;
-		int	ifru_media;
-		caddr_t ifru_data;
-	} ifr_ifru;
-};
-
 #define	_SIZEOF_ADDR_IFREQ(ifr) \
 	((ifr).ifr_addr.sa_len > sizeof(struct sockaddr) ? \
 	 (sizeof(struct ifreq) - sizeof(struct sockaddr) + \
@@ -251,15 +226,9 @@ struct	oifreq {
 
 struct ifaliasreq {
 	char	ifra_name[IFNAMSIZ];		/* if name, e.g. "en0" */
-#ifdef COMPAT_INET4
-	struct	nsockaddr ifra_addr;
-	struct	nsockaddr ifra_broadaddr;
-	struct	nsockaddr ifra_mask;
-#else
 	struct	sockaddr ifra_addr;
 	struct	sockaddr ifra_broadaddr;
 	struct	sockaddr ifra_mask;
-#endif
 };
 
 struct ifmediareq {
@@ -300,24 +269,6 @@ struct	ifconf {
 #define ifc_buf ifc_ifcu.ifcu_buf	/* buffer address */
 #define ifc_req ifc_ifcu.ifcu_req	/* array of structures returned */
 };
-
-#ifdef COMPAT_INET4
-struct	nifconf {
-	int	ifc_len;		/* size of associated buffer */
-	union {
-		caddr_t ifcu_buf;
-		struct	nifreq *ifcu_req;
-	} ifc_ifcu;
-};
-#else
-struct	oifconf {
-	int	ifc_len;		/* size of associated buffer */
-	union {
-		caddr_t ifcu_buf;
-		struct	oifreq *ifcu_req;
-	} ifc_ifcu;
-};
-#endif
 
 #ifdef KERNEL
 #ifdef MALLOC_DECLARE

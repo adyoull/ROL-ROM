@@ -15,6 +15,17 @@
 # Makefile for Squash module
 #
 
+ifeq (${COMPONENT},SquashLib)
+
+TARGET      = Squash
+LIBRARIES   = ${LIBRARY}
+HDRS        = cssr zssr defs
+OBJS        = cssr zssr
+
+include CLibrary
+
+else
+
 COMPONENT   = Squash
 HDRS        =
 ASMHDRS     = Squash
@@ -23,5 +34,7 @@ OBJS        = compress comp_ass cssr debug \
               zcat_ass12 zssr
 
 include CModule
+
+endif
 
 # Dynamic dependencies:

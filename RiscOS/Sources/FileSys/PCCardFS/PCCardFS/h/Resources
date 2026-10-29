@@ -32,5 +32,6 @@
 /***   Function definitions                                                            ***/
 /*****************************************************************************************/
 _kernel_oserror        *InitialiseResources(void);
+void                   *Resources(void); /* From ResGen */
 
 

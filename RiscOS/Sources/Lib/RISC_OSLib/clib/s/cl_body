@@ -22,6 +22,7 @@
 ;
 
         GET     h_stack.s
+        GET     h_workspc.s
 
         GET     Hdr:Wimp
         GET     Hdr:TaskWindow
@@ -76,6 +77,7 @@ $Label
 
         IMPORT  |_signal_real_handler|
         IMPORT  |_armsys_lib_init|
+        IMPORT  |_armsys_lib_shutdown|
         IMPORT  |_sys_msg|
         IMPORT  |_sys_msg_1|
 
@@ -215,12 +217,29 @@ $Label
 
         GET     clib/h_signal.s
 
-PVirt   SETA    PVSys
-        PVOpsImports
-
 |_clib_initialise|
         FunctionEntry "r1,r2"
         LoadStaticBase ip, a4
+        ; We have to cope with old clients which won't have initialised r0
+        ; to anything in particular.
+        TST     r0, #3
+        BNE     %F10                    ; r0 isn't word aligned
+        ADD     r1, r0, #lang_name-1
+        SWI     XOS_ValidateAddress
+        MOVCS   r2, #0                  ; r0 didn't point at valid memory
+        BCS     %F20
+        MOV     r2, r0
+        LDR     r0, [r0, #lang_name]
+        ADD     r1, r0, #1
+        SWI     XOS_ValidateAddress
+        MOVCS   r2, #0                  ; name pointer wasn't valid memory
+        BCS     %F20
+        LDRB    r1, [r0], #1
+        TEQ     r1, #'C'
+        LDREQB  r1, [r0]
+        TEQEQ   r1, #0
+10      MOVNE   r2, #0                  ; name string wasn't 'C'
+20      STR     r2, [ip, #O___c_language_desc]
         MOV     r0, #-1                 ; read max app space size
         SWI     XOS_ReadDynamicArea
         ADDVC   r2, r2, r0              ; if call works then get end of app space
@@ -233,11 +252,10 @@ PVirt   SETA    PVSys
         Return  "r1,r2"
 
  [ ModeMayBeNonUser
-        IMPORT  |_lib_shutdown|
         EXPORT  |_clib_finalisemodule|
 |_clib_finalisemodule|
         FunctionEntry "a1"
-        BL      |_lib_shutdown|
+        BL      |_armsys_lib_shutdown|
         MOV     a1, #0
         BL      |_exit|
         LDR     r1, [sp], #4            ; free the RMA block addressed by
@@ -339,8 +357,7 @@ UncaughtTrapHandler Keep
 
 Finalise Keep
 ; (There'd better be a stack set up).
-        IMPORT  |_lib_shutdown|
-        B       |_lib_shutdown|
+        B       |_armsys_lib_shutdown|
 
 TrapHandler Keep
         MOV     a4, a1
@@ -698,7 +715,7 @@ debug_cmd
         [ No32bitCode
         TST     r14, #3
         |
-        pvMRS   a4, CPSR
+        MRS     a4, CPSR
         TST     a4, #2_01111             ; EQ if USR26 or USR32
         ]
         BLEQ    |_kernel_setreturncode|  ; BL<cond> 32-bit OK
@@ -799,7 +816,7 @@ sj_f7   #       3*4
         MOV     a1, pc
         TST     a1, #3
    |
-        pvMRS   a1, CPSR
+        MRS     a1, CPSR
         MOVS    a1, a1, LSL #28
         TEQHI   a1, #&F0000000                  ; EQ if USR26, USR32 or SYS32
    ]

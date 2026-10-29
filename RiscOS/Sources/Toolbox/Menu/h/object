@@ -29,11 +29,11 @@
 #endif
 
 #ifndef __menu_h
-#include "objects.menu.h"
+#include "tboxlibint/objects/menu.h"
 #endif
 
 #ifndef __wimp_h
-#include "twimp.h"
+#include "tboxlibint/twimp.h"
 #endif
 
 #define MENU_INT_FLAGS_GENERATE_SHOW_EVENT       0x00000001

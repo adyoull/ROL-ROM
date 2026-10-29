@@ -343,9 +343,9 @@ initfirsttask
         MOVVS   R1, #0
 01
         AND     R1, R1, #(PortableFeature_Speed :OR: PortableFeature_Idle :OR: PortableFeature_Stop)
-        TST     R1, #PortableFeature_Speed
+        TST     R1, #(PortableFeature_Speed :OR: PortableFeature_Idle)
         STR     R1, WimpPortableFlags
-        BEQ     %FT01                   ; don't attach call back routine if no adjustable speed
+        BEQ     %FT01                   ; don't attach call back routine if no portable
  |
         MOV     R0,#0
         MOV     R1,#0
@@ -1208,6 +1208,12 @@ $lab    SetConfig $string, $unit, $cmosbyte, $cmosbit, $cmossize, $shift, $eor, 
         ]
         BL      freelist ; mark cached sprite list invalid
         ]
+        [ "$intvar" = "iconbar_layout" ; special case
+        LDRB    R0, iconbar_config_layout
+        TEQ     R0, R1
+        STRNEB  R1, iconbar_config_layout
+        BLNE    iconbar_flip_changed ; recompute icon positions
+        ]
 
         [ "$expbyte" = ""
           [ "$eor" <> ""
@@ -1233,41 +1239,33 @@ $lab    SetConfig $string, $unit, $cmosbyte, $cmosbit, $cmossize, $shift, $eor, 
         MOV     R0, #WriteCMOS
         SWI     XOS_Byte
         |
-
           [ "$eor" <> ""
           [ $eor <> 0
         EOR     R3, R3, #$eor
           ]
           ]
-        [ "$cmosbyte" = "$expbyte"
         MOV     R0, #ReadCMOS
         MOV     R1, #$cmosbyte
         SWI     XOS_Byte
         EXIT    VS
+        [ "$cmosbyte" = "$expbyte"
         BIC     R2, R2, #(((1 :SHL: $cmossize) - 1) :SHL: $cmosbit) + (1 :SHL: $expbit)
         ORR     R2, R2, R3, LSL #$cmosbit
         ORR     R2, R2, R4, LSL #$expbit
         MOV     R0, #WriteCMOS
         SWI     XOS_Byte
         |
-
-        MOV     R0, #ReadCMOS
-        MOV     R1, #$cmosbyte
-        SWI     XOS_Byte
-        EXIT    VS
         BIC     R2, R2, #((1 :SHL: $cmossize) - 1) :SHL: $cmosbit
         ORR     R2, R2, R3, LSL #$cmosbit
         MOV     R0, #WriteCMOS
         SWI     XOS_Byte
-        EXIT    VS
-        MOV     R0, #ReadCMOS
-        MOV     R1, #$expbyte
-        SWI     XOS_Byte
-        EXIT    VS
-        BIC     R2, R2, #1 :SHL: $expbit
-        ORR     R2, R2, R4, LSL #$expbit
-        MOV     R0, #WriteCMOS
-        SWI     XOS_Byte
+        MOVVC   R0, #ReadCMOS
+        MOVVC   R1, #$expbyte
+        SWIVC   XOS_Byte
+        BICVC   R2, R2, #1 :SHL: $expbit
+        ORRVC   R2, R2, R4, LSL #$expbit
+        MOVVC   R0, #WriteCMOS
+        SWIVC   XOS_Byte
         ]
         ]
 
@@ -1336,6 +1334,7 @@ statusmess_osupersec2           DCB     "OSUperSec2",0
 status_offon                    DCB     "Off",0,0,0,0,0,"On",0,0,0,0,0,0,0,0,0,0
 status_ramrom                   DCB     "RAM",0,0,0,0,0,"ROM",0,0,0,0,0,0,0,0,0
 status_clickrelease             DCB     "Click",0,0,0,  "Release",0,0,0,0,0
+status_normalflipped            DCB     "Normal",0,0,   "Flipped",0,0,0,0,0
         ALIGN
 
 ; Code for handling *Configure/*Status
@@ -1397,6 +1396,12 @@ WimpIconBarAccelerationC_Code
     ConfigOption iconbaraccel,osupersec2,WimpMenuDragDelayCMOS,5,3,,default_iconbaraccel,,,iconbar_scroll_accel,,,iconbarlogtable,numeric
 statusmess_iconbaraccel         DCB     "WimpIconBarAcceleration  ",0
 configmess_iconbaraccel         DCB     "WimpIconBarAcceleration  <D>",lf,cr,0
+        ALIGN
+
+WimpIconBarLayoutC_Code
+    ConfigOption iconbarlayout,,Misc1CMOS,1,1,,0,,,iconbar_layout,,B,status_normalflipped
+statusmess_iconbarlayout        DCB     "WimpIconBarLayout  ",0
+configmess_iconbarlayout        DCB     "WimpIconBarLayout  Normal|Flipped",lf,cr,0
         ALIGN
 
         [ SpritePriority
@@ -1976,7 +1981,8 @@ int_setmode     ROUT
 ;
         MOV     R0,#2                   ; shrink screen memory as small as poss
         MOV     R1,#1:SHL:31
-        SWI     XOS_ChangeDynamicArea   ; ignore 'Unable to move memory'
+        SWI     XOS_ChangeDynamicArea
+        CLRV                            ; ignore 'Unable to move memory'
 
 ; set flag to indicate mode changed (if new mode is indeed different!)
 
@@ -2590,6 +2596,11 @@ closelast
 ;
         BL      restorekeycodes
 ;
+      [ CnP
+        ADRL    R0,clipboard_taskhandle
+        MOV     R1,#clipboard_th_pending
+        STR     R1,[R0]                 ; reset state machine in case of re-entering desktop
+      ]
         LDR     R0,singletaskhandle
         LDR     R1,taskhandle
         TEQ     R0,R1
@@ -4029,6 +4040,7 @@ SWIWimp_SetExtent
 
 checkextent
         Push    "cx0,cy0,cx1,cy1,LR"
+        BL      checkredrawhandle               ; ensure no task switch for validation string reads
 ;
         BL      minwindowx
         Pull    "cx0,cy0,cx1,cy1,PC",VS

@@ -46,7 +46,7 @@ include StdTools
 include ModuleLibs
 
 SQZFLAGS  = -f
-CINCLUDES = -IC:
+CINCLUDES = -IRISCOSLIB:
 ASFLAGS   = ${STDTOOLOPTIONS} -nocache -stamp -quit
 CFLAGS    = ${STDTOOLOPTIONS} ${C_WARNINGS} ${CINCLUDES} -wp
 WRAPPER   = RISC_OSLib:s.ModuleWrap
@@ -188,7 +188,7 @@ ${ROM_MODULE}: oz.ModuleWrap ${OBJSZ} ${ROMSTUBS}
 	${LD} -o $@ -aof oz.ModuleWrap ${OBJSZ} ${ROMSTUBS}
 
 # final link for ROM Image (using given base address)
-rom_link: ${ROM_MODULE}
+rom_link:
 	${LD} -o linked.${COMPONENT} -rmf -base ${ADDRESS} ${ROM_MODULE} ${ABSSYM} \
               -map > map.${COMPONENT}
 	${CP} linked.${COMPONENT} ${LINKDIR}.${COMPONENT} ${CPFLAGS}

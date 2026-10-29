@@ -19,11 +19,11 @@
 ; forced on the shared library's clients:-
 ;
 ;       size-of-static-data-in-part-of-C-library-written-in-C +
-;           sizeof-static-data-in-cl_spare == ClibSpace == 491
+;           sizeof-static-data-in-cl_spare == ClibSpace
 ;
 ; Copyright (C) Acorn Computers Ltd., 1988.
 ;
 
-ClibSpace  Variable 490
+ClibSpace  Variable 489
 
         END

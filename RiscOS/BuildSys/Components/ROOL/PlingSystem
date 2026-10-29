@@ -53,7 +53,7 @@ MessageTrans            -type EXP
 ParallelDeviceDriver    -type EXP       
 PDriver                 -type EXP
 Podule                  -type EXP       
-Portable                -type EXP       
+PortableHAL             -type EXP       
 ADFS                    -type EXP # After FileCore to allow FileCoreErr generation
 RamFS                   -type EXP       
 ResourceFS              -type EXP       
@@ -102,6 +102,7 @@ DebugLib                -type EXP
 #
 # 26 bit only
 #
+310Support              -options INSTDIR=<Install$Dir>.System.!System.310.Modules.310Support
 BorderUtils             -options INSTDIR=<Install$Dir>.System.!System.310.Modules
 CallASWI                -options INSTDIR=<Install$Dir>.System.!System.310.Modules
 CMOSUtils               -options INSTDIR=<Install$Dir>.System.!System.310.Modules
@@ -112,6 +113,7 @@ BootCommands            -options INSTDIR=<Install$Dir>.System.!System.310.Module
 TaskWindow              -options INSTDIR=<Install$Dir>.System.!System.310.Modules CMDHELP=None
 FilterManager           -options INSTDIR=<Install$Dir>.System.!System.310.Modules CMDHELP=None 
 FrontEnd                -options INSTDIR=<Install$Dir>.System.!System.310.Modules
+GameModes               -options INSTDIR=<Install$Dir>.System.!System.310.Modules
 ColourPicker            -options INSTDIR=<Install$Dir>.System.!System.310.Modules OPTIONS="-DNO_INTERNATIONAL_HELP" 
 DrawFile                -options INSTDIR=<Install$Dir>.System.!System.310.Modules CMDHELP=None
 FilerUtils              -options INSTDIR=<Install$Dir>.System.!System.310.Modules
@@ -139,7 +141,6 @@ WindowManager           -options INSTDIR=<Install$Dir>.System.!System.400.Module
 # 26/32 neutral
 #
 System                  -options INSTDIR=<Install$Dir>.System                     USERIF=None
-AUNMsgs                 -options INSTDIR=<Install$Dir>.System.!System.310.Modules.Network SYSTEM=PlingSystem
 BASIC105                -options INSTDIR=<Install$Dir>.System.!System.310.Modules CMDHELP=None TARGET=BASIC ROM_SOURCE=BASIC105.s
 BASIC64                 -options INSTDIR=<Install$Dir>.System.!System.310.Modules CMDHELP=None
 DragASprite             -options INSTDIR=<Install$Dir>.System.!System.310.Modules

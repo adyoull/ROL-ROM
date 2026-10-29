@@ -305,11 +305,11 @@ static void read_device_name(char *buf, char *etheradr)
  */
 static int read_ifs(void)
 {
-    char buf[512], name[16];
+    char buf[512], name[IFNAMSIZ];
     struct ifconf ifc;
-    struct ifreq ifreq, *ifr;
+    struct ifreq ifreq, *ifr, *end;
     struct sockaddr_in *sin = NULL;
-    int s, n, flags;
+    int s, flags;
 
     char etheradr[ETHER_ADDR_LEN];
     int retried = 0;
@@ -373,7 +373,8 @@ static int read_ifs(void)
     /*
      * Loop around the possible devices evaluating each one.
      */
-    for (n = ifc.ifc_len / sizeof (struct ifreq); n > 0; n--, ifr++)
+    end = (struct ifreq *) (ifc.ifc_buf + ifc.ifc_len);
+    while (ifr < end)
     {
        ifreq = *ifr;
 
@@ -386,7 +387,7 @@ static int read_ifs(void)
        if (((struct sockaddr *)&ifreq.ifr_addr)->sa_family != AF_INET)
        {
            dprintf(("module", "not an AF_INET address - skipping\n"));
-         continue;
+         goto nextifr;
        }
 
        /*
@@ -395,7 +396,7 @@ static int read_ifs(void)
        if ((socketioctl(s, SIOCGIFFLAGS, (char *)&ifreq) < 0) || (ifreq.ifr_flags & IFF_LOOPBACK))
        {
             dprintf(("module", "loopback device - skipping\n"));
-          continue;
+          goto nextifr;
        }
 
        /*
@@ -409,7 +410,7 @@ static int read_ifs(void)
       if (socketioctl(s, SIOCGIFADDR, (char *)&ifreq) < 0)
       {
             dprintf(("module", "cant get interface address - skipping\n"));
-          continue;
+          goto nextifr;
       }
 
       sin = (struct sockaddr_in *)&ifreq.ifr_addr;
@@ -484,6 +485,15 @@ static int read_ifs(void)
         fw.fw_ifbcast[(fw.fw_ifcnt)] = INADDR_NONE;
       }
       fw.fw_ifcnt++;
+nextifr:
+#ifndef COMPAT_INET4
+      if (ifr->ifr_addr.sa_len)
+      {
+        /* Interface has a variable sized address, adjust the pointer to skip */
+        ifr = (struct ifreq *)((caddr_t)ifr + ifr->ifr_addr.sa_len - sizeof(struct sockaddr));
+      }
+#endif
+      ifr++;
     }
 
     /*
@@ -516,6 +526,9 @@ static int read_ifs(void)
          * address of 10.a.b.c.
         */
         sin->sin_addr = inet_makeaddr(10, (byte0 | byte1 << 8UL | byte2 << 16UL));
+#ifndef COMPAT_INET4
+        sin->sin_len = sizeof(*sin);
+#endif
         sin->sin_family = AF_INET;
 
         strncpy(ifreq.ifr_name, name, sizeof(ifreq.ifr_name));
@@ -620,6 +633,9 @@ static int do_getsock(int port, int inputsocket)
 
     if( inputsocket )
     {
+#ifndef COMPAT_INET4
+        addr.sin_len         = sizeof(addr);
+#endif
         addr.sin_family      = AF_INET;
         addr.sin_addr.s_addr = htonl(INADDR_ANY);
         addr.sin_port        = htons((u_short)port);
@@ -1624,7 +1640,8 @@ static void fw_final(void)
 static void rs_process_input(int format)
 {
     struct sockaddr_in from;
-    int fromlen, r;
+    int r;
+    socklen_t fromlen;
     char inbuf[1024];
 
     dprintf(("rpi", "RPI> Reading network activity (%sauth):-\n", format == 0 ? "un" : ""));

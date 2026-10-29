@@ -30,8 +30,8 @@
 #include "kernel.h"
 #include "swis.h"
 
-#include "messages.h"
-#include "objects/gadgets.h"
+#include "tboxlibint/messages.h"
+#include "tboxlibint/objects/gadgets.h"
 
 #include "MemMan.h"
 

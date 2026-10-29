@@ -24,7 +24,7 @@
 #define __object_h
 
 #ifndef __window_h
-#include "objects.h.window"
+#include "tboxlibint/objects/window.h"
 #endif
 
 typedef struct _coords {

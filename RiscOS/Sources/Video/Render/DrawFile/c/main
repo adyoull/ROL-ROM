@@ -15,7 +15,6 @@
 /*main.c - entry points for DrawFile module */
 
 /*From CLib */
-#include <kernel.h>
 #include <locale.h>
 #include <stdarg.h>
 #include <stdio.h>

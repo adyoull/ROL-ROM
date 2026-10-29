@@ -29,11 +29,11 @@
 #define __window_h
 
 #ifndef __wimp_h
-#include "twimp.h"
+#include "../twimp.h"
 #endif
 
 #ifndef __toolbox_h
-#include "objects/toolbox.h"
+#include "toolbox.h"
 #endif
 
 

@@ -59,7 +59,7 @@
 #include <sys/cdefs.h>
 
 #ifndef _SOCKLEN_T_DECLARED
-typedef	u_int32_t	socklen_t;
+typedef	int32_t	socklen_t;
 #define	_SOCKLEN_T_DECLARED
 #endif
 

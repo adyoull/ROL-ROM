@@ -1,4 +1,4 @@
-/* @(#)rpcinfo.c	1.5 87/11/20 3.9 RPCSRC */
+/* @(#)rpcinfo.c	2.2 88/08/11 4.0 RPCSRC */
 #ifndef lint
 static	char sccsid[] = "@(#)rpcinfo.c 1.22 87/08/12 SMI";
 #endif
@@ -12,44 +12,54 @@ static	char sccsid[] = "@(#)rpcinfo.c 1.22 87/08/12 SMI";
  *     or dump the portmapper
  */
 
-/*
- * Sun RPC is a product of Sun Microsystems, Inc. and is provided for
- * unrestricted use provided that this legend is included on all tape
- * media and as a part of the software program in whole or part.  Users
- * may copy or modify Sun RPC without charge, but are not authorized
- * to license or distribute it to anyone else except as part of a product or
- * program developed by the user.
- * 
- * SUN RPC IS PROVIDED AS IS WITH NO WARRANTIES OF ANY KIND INCLUDING THE
- * WARRANTIES OF DESIGN, MERCHANTIBILITY AND FITNESS FOR A PARTICULAR
- * PURPOSE, OR ARISING FROM A COURSE OF DEALING, USAGE OR TRADE PRACTICE.
- * 
- * Sun RPC is provided with no support and without any obligation on the
- * part of Sun Microsystems, Inc. to assist in its use, correction,
- * modification or enhancement.
- * 
- * SUN MICROSYSTEMS, INC. SHALL HAVE NO LIABILITY WITH RESPECT TO THE
- * INFRINGEMENT OF COPYRIGHTS, TRADE SECRETS OR ANY PATENTS BY SUN RPC
- * OR ANY PART THEREOF.
- * 
- * In no event will Sun Microsystems, Inc. be liable for any lost revenue
- * or profits or other special, indirect and consequential damages, even if
- * Sun has been advised of the possibility of such damages.
- * 
- * Sun Microsystems, Inc.
- * 2550 Garcia Avenue
- * Mountain View, California  94043
+/*-
+ * Copyright (c) 2010, Oracle America, Inc.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are
+ * met:
+ *
+ *     * Redistributions of source code must retain the above copyright
+ *       notice, this list of conditions and the following disclaimer.
+ *     * Redistributions in binary form must reproduce the above
+ *       copyright notice, this list of conditions and the following
+ *       disclaimer in the documentation and/or other materials
+ *       provided with the distribution.
+ *     * Neither the name of the "Oracle America, Inc." nor the names of its
+ *       contributors may be used to endorse or promote products derived
+ *       from this software without specific prior written permission.
+ *
+ *   THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+ *   "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+ *   LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
+ *   FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
+ *   COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT,
+ *   INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+ *   DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE
+ *   GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+ *   INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+ *   WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+ *   NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+ *   OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
 #include <rpc/rpc.h>
 #include <stdio.h>
 #include <sys/socket.h>
-#include <sys/time.h>
 #include <netdb.h>
 #include <rpc/pmap_prot.h>
 #include <rpc/pmap_clnt.h>
 #include <signal.h>
 #include <ctype.h>
+
+#ifdef __CYGWIN32__
+#include <unistd.h>
+#include <windows.h>
+
+#define USER_PRIV_ADMIN 2
+
+DWORD STDCALL NetUserGetInfo (LPWSTR, LPWSTR, DWORD, LPBYTE);
+#endif /* __CYGWIN32__ */
 
 #define MAXHOSTLEN 256
 
@@ -62,6 +72,7 @@ static int	pstatus(/*CLIENT *client, u_long prognum, u_long vers*/);
 static void	pmapdump(/*int argc, char **argv*/);
 static bool_t	reply_proc(/*void *res, struct sockaddr_in *who*/);
 static void	brdcst(/*int argc, char **argv*/);
+static void	deletereg(/* int argc, char **argv */) ;
 static void	usage(/*void*/);
 static u_long	getprognum(/*char *arg*/);
 static u_long	getvers(/*char *arg*/);
@@ -77,6 +88,7 @@ extern char *inet_ntoa();
 #define	TCPPING		2	/* ping TCP service */
 #define	UDPPING		3	/* ping UDP service */
 #define	BRDCST		4	/* ping broadcast UDP service */
+#define DELETES		5	/* delete registration for the service */
 
 int
 main(argc, argv)
@@ -93,7 +105,7 @@ main(argc, argv)
 	function = NONE;
 	portnum = 0;
 	errflg = 0;
-	while ((c = getopt(argc, argv, "ptubn:")) != EOF) {
+	while ((c = getopt(argc, argv, "ptubdn:")) != EOF) {
 		switch (c) {
 
 		case 'p':
@@ -126,6 +138,13 @@ main(argc, argv)
 
 		case 'n':
 			portnum = (u_short) atoi(optarg);   /* hope we don't get bogus # */
+			break;
+
+		case 'd':
+			if (function != NONE)
+				errflg = 1;
+			else
+				function = DELETES;
 			break;
 
 		case '?':
@@ -162,6 +181,10 @@ main(argc, argv)
 			return (1);
 		}
 		brdcst(argc - optind, argv + optind);
+		break;
+
+	case DELETES:
+		deletereg(argc - optind, argv + optind);
 		break;
 	}
 
@@ -568,6 +591,55 @@ brdcst(argc, argv)
 	exit(0);
 }
 
+#ifdef __CYGWIN32__
+PUSER_INFO_3
+GetPW (const char *user)
+{
+  WCHAR name[512];
+  DWORD ret;
+  PUSER_INFO_3 ui;
+
+  MultiByteToWideChar (CP_ACP, 0, user, -1, name, 512);
+  ret = NetUserGetInfo (NULL, name, 3, (LPBYTE) &ui);
+  return ret ? NULL : ui;
+}
+#endif /* __CYGWIN32__ */
+
+static void
+deletereg(argc, argv)
+	int argc;
+	char **argv;
+{	u_long prog_num, version_num ;
+#ifdef __CYGWIN32__
+	PUSER_INFO_3 pu;
+#endif /* __CYGWIN32__ */
+
+	if (argc != 2) {
+		usage() ;
+		exit(1) ;
+	}
+#ifdef __CYGWIN32__
+	if ((pu = GetPW(getlogin())) &&          /* This command allowed only */
+	    pu->usri3_priv != USER_PRIV_ADMIN) { /* to members of admin group */
+		fprintf(stderr, "Sorry. You don't have admin privileges\n") ;
+		NetApiBufferFree(pu);
+		exit(1) ;
+	}
+#else
+	if (getuid()) { /* This command allowed only to root */
+		fprintf(stderr, "Sorry. You are not root\n") ;
+		exit(1) ;
+	}
+#endif /* __CYGWIN32__ */
+	prog_num = getprognum(argv[0]);
+	version_num = getvers(argv[1]);
+	if ((pmap_unset(prog_num, version_num)) == 0) {
+		fprintf(stderr, "rpcinfo: Could not delete registration for prog %s version %s\n",
+			argv[0], argv[1]) ;
+		exit(1) ;
+	}
+}
+
 static void
 usage()
 {
@@ -575,6 +647,7 @@ usage()
 	fprintf(stderr, "       rpcinfo [ -n portnum ] -t host prognum [ versnum ]\n");
 	fprintf(stderr, "       rpcinfo -p [ host ]\n");
 	fprintf(stderr, "       rpcinfo -b prognum versnum\n");
+	fprintf(stderr, "       rpcinfo -d prognum versnum\n") ;
 }
 
 static u_long

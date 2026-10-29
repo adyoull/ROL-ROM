@@ -36,9 +36,9 @@
 #define ext_err(v)  (((v) & err_mask) | FS_errflag | (fsnumber_MSDOSFS << 8))
 
 /* The following are DOSFS specific error messages. */
-#define err_badparargs        (0x00) /* In assembler stubs */
-#define err_badparfile        (0x01) /* In assembler stubs */
-#define err_badparfunc        (0x02) /* In assembler stubs */
+#define err_badparargs        (0x00)
+#define err_badparfile        (0x01)
+#define err_badparfunc        (0x02)
 #define err_notfile           (0x03) /* Uses Global message "IsntFil" */
 #define err_fatloadfailed     (0x04)
 #define err_heapexhausted     (0x05) /* Uses Global message "NoMem" */
@@ -57,12 +57,12 @@
 #define err_clusterinuse      (0x12)
 #define err_badswi            (0x13) /* Uses Global message "BadSWI" */
 #define err_buftoosmall       (0x14) /* Uses Global message "BufOFlo" */
-#define err_nostack           (0x15) /* In assembler stubs */
+#define err_nostack           (0x15)
 #define err_disctoobig        (0x16)
 #define err_outofrange        (0x17)
 
 /* The following have been matched with FileCore error messages. */
-#define err_notsupported      (0xA5) /* In assembler stubs */
+#define err_notsupported      (0xA5)
 #define err_baddrive          (0xAC)
 #define err_dirfull           (0xB3)
 #define err_notempty          (0xB4)

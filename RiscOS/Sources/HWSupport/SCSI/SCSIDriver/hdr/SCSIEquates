@@ -123,7 +123,9 @@ StackedR7   # 4
 ;  3      0324C000
 ;
 Podule0SlowAccess       EQU &03240000
-PoduleSpeedMask         EQU &00180000
+PoduleMediumSlowDelta   EQU &00080000
+PoduleFastSlowDelta     EQU &00100000
+PoduleSyncSlowDelta     EQU &00180000
 
 SRAMptrRel   EQU &03000000 - Podule0SlowAccess
 DMACptrRel   EQU &03003000 - Podule0SlowAccess

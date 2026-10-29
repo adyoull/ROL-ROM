@@ -192,10 +192,16 @@ clear_tables( void )
         free_entry = FIRST;
 }
 
+size_t
+compress_maximum_output_size(size_t input_size)
+{
+        return 12 + 3 * input_size / 2;
+}
+
 output_result
 compress_store_store
 (
-        char **input,
+        unsigned char **input,
         unsigned int input_length,
         char *output,
         unsigned int *output_length,

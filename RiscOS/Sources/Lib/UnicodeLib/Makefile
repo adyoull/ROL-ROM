@@ -16,16 +16,17 @@
 #
 
 COMPONENT  = UnicodeLib
-TARGET    ?= Unicode
+override TARGET = Unicode
 LIBRARY    = ucode
 LIBRARIES  = ${LIBRARY} ${LIBRARYZM} ${LIBRARYD}
-LIBDEPENDS = unictype
+LIBDEPENDS = unictype.c
 CDFLAGS    = -DDEBUG=1
 OBJS       = autojp unictype utf8 utf16 encoding iso2022 eightbit iso6937 \
              shiftjis johab bigfive enc_utf7 enc_utf8 enc_ascii enc_utf16 \
              enc_ucs4 enc_scsu enc_system acorn combine riscos
 HDRS       = autojp charsets encoding iso10646 iso3166 \
              languages unictype utf8 combine
+SOURCES_TO_SYMLINK = data//UnicodeData
 
 include CLibrary
 
@@ -33,10 +34,14 @@ clean::
 	${RM} mkunictype
 	${RM} c${SEP}unictype
 
-unictype: mkunictype data${SEP}UnicodeData
-	${RUN}mkunictype < data${SEP}UnicodeData > c${SEP}unictype
+unictype.c: mkunictype data${SEP}UnicodeData
+	${RUN}mkunictype < data${SEP}UnicodeData > $@
 
 mkunictype: mkunictype.c
+<<<<<<< port
 	${MAKE} -f mkunictype/mk THROWBACK=${THROWBACK}
+=======
+	${MAKE} -f mkunictype${EXT}mk THROWBACK=${THROWBACK}
+>>>>>>> rool
 
 # Dynamic dependencies:

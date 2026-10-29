@@ -16,12 +16,7 @@
 
 COMPONENT ?= FPEmulator
 SA_MODULE  = FPERAM${SUFFIX_MODULE}
-ROM_LIBS   = ${PVLIBS}
-ifeq (,${MAKE_VERSION})
-ROM_SOURCE = s.${MACHINE}
-else
 ROM_SOURCE = ${MACHINE}.s
-endif
 HEADER1    = FPEmulator
 
 FPEANCHOR ?= Low
@@ -44,6 +39,11 @@ ifeq (,${MAKE_VERSION})
 ASFLAGS += -PD "CoreDir SETS \"^.coresrc.s.\"" -PD "VeneerDir SETS \"^.vensrc.riscos.\"" -PD "FileExt SETS \"\""   -I^
 else
 ASFLAGS += -PD "CoreDir SETS \"coresrc/\""     -PD "VeneerDir SETS \"vensrc/riscos/\""   -PD "FileExt SETS \".s\""
+ifeq (,${FPE_APCS})
+# If no explicit PCS selection, pivot to the All32 target
+MACHINE  = All32
+FPE_APCS = 3/32bit
+endif
 # The layout of source files in this component is rather non-standard!
 
 SYMLINK_DEPEND = symlink_extra

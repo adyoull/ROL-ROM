@@ -47,8 +47,6 @@
 #include "ColourPanel.h"
 #include "PaintLib.h"
 
-#define COPY_N(s1, s2, n) (sprintf ((s1), "%.*s", (n), (s2)), s1) /*this is strncpy() really*/
-
 /**************************************************************************
  *                                                                        *
  *  Static variables.                                                     *
@@ -199,15 +197,17 @@ void sprwindow_stop_scroll (void)
 
 void sprwindow_set_window_titles (main_sprite *sprite)
 
-{ char newname[20];
+{ char title[TITLE_LIMIT];
+  char *name;
   int nviews = 0;
   main_sprite_window *sprwind;
 
   ftracef0 ("sprwindow_set_window_titles\n");
   for (sprwind = sprite->windows; sprwind != NULL; sprwind = sprwind->link)
     nviews++;
-  sprintf (newname, "%.12s", psprite_address (sprite)->name);
-  if (nviews != 1) sprintf (newname+strlen (newname), " %d", nviews);
+
+  name = COPY_N (title, psprite_address (sprite)->name, NAME_LIMIT);
+  if (nviews != 1) sprintf (title + strlen (name), " %d", nviews);
   ftracef2 ("%d views; name is \"%.12s\"\n", nviews,
       psprite_address (sprite)->name);
 
@@ -216,7 +216,7 @@ void sprwindow_set_window_titles (main_sprite *sprite)
     wimp_wstate currinfo;
     wimp_redrawstr r;
 
-    strcpy (sprwind->title, newname);
+    strcpy (sprwind->title, title);
     wimpt_noerr (wimp_get_wind_state (window->handle, &currinfo));
     r.w = window->handle;
     wimp_getwindowoutline (&r);
@@ -524,8 +524,6 @@ void sprwindow_event_handler (wimp_eventstr *e, void *handle)
 
 { main_window *window = (main_window *) handle;
   BOOL read_only = window->data->sprite.read_only;
-  int r1, r2;
-  int ismousewheel = 1;
   zoom_resize_start *resize_start = &window->data->sprite.resizestart;
 
   ftracef3
@@ -560,8 +558,8 @@ void sprwindow_event_handler (wimp_eventstr *e, void *handle)
       requestedwidth  = MAX(window->data->sprite.minwidth, requestedwidth);
       requestedheight = abs(requestedheight);
 
-      r1 = 0;
-      r2 = 255;
+      int r1 = 0;
+      int r2 = 255;
       os_byte (OsByte_RW_KeybStatus, &r1, &r2);
 
       /*If Ctrl pressed, adjust the zoom level*/
@@ -967,7 +965,7 @@ void sprwindow_event_handler (wimp_eventstr *e, void *handle)
       if (!e->data.but.m.bbits & (wimp_BDRAGLEFT | wimp_BDRAGRIGHT))
         tools_merge_layer_onto (window->data->sprite.sprite);
 
-      if ((e->data.but.m.bbits & 0x001) || (e->data.but.m.bbits & 0x004) ||
+      if ((e->data.but.m.bbits & (wimp_BLEFT | wimp_BRIGHT)) ||
           (e->data.but.m.bbits & (wimp_BDRAGLEFT | wimp_BDRAGRIGHT)))
       { wimp_caretstr caretstr;
         wimp_get_caret_pos (&caretstr);
@@ -1003,12 +1001,12 @@ void sprwindow_event_handler (wimp_eventstr *e, void *handle)
         os_byte (OsByte_RW_KeybStatus, &r1, &r2);
         /* If Shift is pressed... */
         if (r1 & 8)
-        { if (e->data.but.m.bbits & 0x004)
+        { if (e->data.but.m.bbits & wimp_BLEFT)
           { /* Shift+Select click selects as foreground colour */
             menus_select_colour (window, FALSE, TRUE);
             break;
           }
-          else if (e->data.but.m.bbits & 0x001)
+          else if (e->data.but.m.bbits & wimp_BRIGHT)
           { /* Shift+Adjust click selects as background colour */
             menus_select_colour (window, TRUE, TRUE);
             break;
@@ -1100,6 +1098,9 @@ void sprwindow_event_handler (wimp_eventstr *e, void *handle)
         case 'H' - 64: /* Ctrl-H to shear */
           menus_transform_dbox (window, s_Edit_Shear);
         break;
+        case 'D' - 64: /* Ctrl-D to adjust DPI */
+          menus_edit_dpi (window->data->sprite.sprite, &sid);
+        break;
         case akbd_Fn + 5: /* F5 to insert columns */
           menus_insdel (window, TRUE, TRUE, TRUE, TRUE);
         break;
@@ -1151,19 +1152,20 @@ void sprwindow_event_handler (wimp_eventstr *e, void *handle)
     break;
 
     case wimp_ESCROLL: /* Support for mousewheel to scroll and zoom */
-      ftracef2("wimp_ESCROLL in sprite window. scroll.x: %d scroll.y: %d\n", e->data.scroll.x, e->data.scroll.y);
-      /* Workaround for RISC OS 5 mousewheel behaviour (5 scroll events sent per wheel step) */
-      static int eventcount = -1;
-      static int scrollfix = 0;
+    { static int eventcount = -1;
+      static int scrollfix = 0; /*Workaround for odd RISC OS 5 mousewheel behaviour*/
+      BOOL ismousewheel = TRUE;
       wimp_mousestr mouse;
+
+      ftracef2("wimp_ESCROLL in sprite window. scroll.x: %d scroll.y: %d\n", e->data.scroll.x, e->data.scroll.y);
       wimpt_noerr (wimp_get_point_info (&mouse));
       /* If the pointer is over the scroll bar / buttons and select / adjust clicked, don't skip any scroll events. */
-      if (((mouse.bbits & wimp_BRIGHT) || (mouse.bbits & wimp_BLEFT)) &&
+      if ((mouse.bbits & (wimp_BRIGHT | wimp_BLEFT)) &&
           ((mouse.i <= -6 && mouse.i >= -8) || (mouse.i <= -10 && mouse.i >= -12)))
       { ftracef0("Mouse is over vertical scroll bar / buttons. Scroll fix inactive.\n");
         if (eventcount > 0)
           eventcount = 0;
-        ismousewheel = 0;
+        ismousewheel = FALSE;
       }
 
       if (eventcount <= 0 && (e->data.scroll.x || e->data.scroll.y))
@@ -1172,6 +1174,15 @@ void sprwindow_event_handler (wimp_eventstr *e, void *handle)
         int r2 = 255;
         if (ismousewheel)
           os_byte (OsByte_RW_KeybStatus, &r1, &r2);
+        /*Turn extended scroll requests into old-style & saturate*/
+        if ((e->data.scroll.x & 3) == 0 && (e->data.scroll.y & 3) == 0)
+        { if (e->data.scroll.y < -8)     e->data.scroll.y = -2;
+          else if (e->data.scroll.y > 8) e->data.scroll.y = 2;
+          else                           e->data.scroll.y >>= 2;
+          if (e->data.scroll.x < -8)     e->data.scroll.x = -2;
+          else if (e->data.scroll.x > 8) e->data.scroll.x = 2;
+          else                           e->data.scroll.x >>= 2;
+        }
         /*If Ctrl pressed, adjust the zoom level*/
         if (r1 & 0x40)
         { if (e->data.scroll.y == -1)
@@ -1199,6 +1210,7 @@ void sprwindow_event_handler (wimp_eventstr *e, void *handle)
           { e->data.scroll.x = -e->data.scroll.y;
             e->data.scroll.y = 0;
           }
+          /*Handle the scroll (or scroll-shift) request*/
           switch (e->data.scroll.x)
           { case -2: e->data.scroll.o.x -= (e->data.scroll.o.box.x1 - e->data.scroll.o.box.x0); break;
             case -1: e->data.scroll.o.x -= 64; break;
@@ -1211,13 +1223,13 @@ void sprwindow_event_handler (wimp_eventstr *e, void *handle)
             case 1:  e->data.scroll.o.y += 64; break;
             case 2:  e->data.scroll.o.y += (e->data.scroll.o.box.y1 - e->data.scroll.o.box.y0); break;
           }
+          if (wimpt_complain (wimp_open_wind (&e->data.scroll.o)))
+            return;
           /* Scroll position changed, so reset offsets for zoom calculation */
           window->data->sprite.resizestart.offsetx = -1;
           window->data->sprite.resizestart.offsety = -1;
           window->data->sprite.resizestart.window_width = 0;
           window->data->sprite.resizestart.window_height = 0;
-          if (wimpt_complain (wimp_open_wind (&e->data.scroll.o)))
-            return;
         }
       }
       if (eventcount == -1)
@@ -1234,6 +1246,7 @@ void sprwindow_event_handler (wimp_eventstr *e, void *handle)
         if (eventcount >=5)
           eventcount = 0;
       }
+    }
     break;
 
     case wimp_ECLOSE:
@@ -1263,7 +1276,7 @@ void sprwindow_event_handler (wimp_eventstr *e, void *handle)
     case wimp_EGAINCARET:
       /*Dont' flag it; wait for any click event!*/
       ftracef0 ("Gained caret\n");
-    break;
+    return;
 
     case wimp_ESEND:
     case wimp_ESENDWANTACK:
@@ -1404,7 +1417,7 @@ void sprwindow_delete (main_window *window)
   us = &window->data->sprite;
 
   ftracef1 ("sprwindow_delete: freeing title \"%s\"\n", us->title);
-  m_FREE (us->title, 20);
+  m_FREE (us->title, TITLE_LIMIT);
 
   beforeus = /*(main_sprite_window *) &*/us->sprite->windows;
   if (beforeus != us)
@@ -1428,8 +1441,8 @@ void sprwindow_delete (main_window *window)
   /* are we closing the last window on a sprite */
   if (us->sprite->windows == NULL)
   { ftracef0 ("closing the last window on a sprite\n");
-    if (us->sprite->colourhandle != 0)
-      colours_delete_window (us->sprite);
+
+    colours_delete_window (us->sprite, -1);
 
     if (toolwindow_current_tool == &tools_brushpaint)
       psprite_drop_translation ((main_ttab **) &us->sprite->toolspace [2]);
@@ -1481,25 +1494,25 @@ void sprwindow_new (main_sprite *sprite)
       main_current_options.zoom.div;
   main_allocate_position (&wind.box);
   wind.colours [wimp_WCWKAREABACK] = '\377';
-  wind.titleflags = (wimp_iconflags) (wind.titleflags | wimp_INDIRECT);
-  /*Enable scroll requests for mouse wheel.
-    C000 enables ignore window extent when adjust size (for ctrl + zoom)*/
-  wind.flags = (wimp_wflags) (wind.flags | wimp_WSCROLL_R1 | 0x00000C000 );
+  wind.colours[wimp_WCRESERVED] = 2; /*Enable extended scroll requests for mouse wheel*/
+  wind.flags = (wimp_wflags) (wind.flags | wimp_WIGNORE_H_SIZE /*Enable ignore window extent when*/
+                                         | wimp_WIGNORE_V_SIZE /*adjusting size (for ctrl + zoom)*/);
 
-  if ((wind.title.indirecttext.buffer = m_ALLOC (20)) == NULL)
+  wind.titleflags = (wimp_iconflags) (wind.titleflags | wimp_INDIRECT);
+  if ((wind.title.indirecttext.buffer = m_ALLOC (TITLE_LIMIT)) == NULL)
   { m_FREE (sprite_window, sizeof (main_sprite_window));
     m_FREE (window, sizeof (main_window));
     main_NO_ROOM ("indirect title - sprite window");
     return;
   }
-  wind.title.indirecttext.bufflen = 20;
+  wind.title.indirecttext.bufflen = TITLE_LIMIT;
   wind.title.indirecttext.validstring = 0;
 
   sprite_window->title = wind.title.indirecttext.buffer;
 
   if (!main_create_window (&wind, &w, &sprwindow_event_handler,
       window))
-  { m_FREE (wind.title.indirecttext.buffer, 20);
+  { m_FREE (wind.title.indirecttext.buffer, TITLE_LIMIT);
     m_FREE (sprite_window, sizeof (main_sprite_window));
     m_FREE (window, sizeof (main_window));
     return;
@@ -1527,8 +1540,7 @@ void sprwindow_new (main_sprite *sprite)
   sprite_window->resizestart.zoomdiv = 0L;
   sprite_window->gridcol             = main_current_options.grid.show?
       main_current_options.grid.colour: 255;
-  sprite_window->read_only           = !main_current_options.extended.on &&
-      colours_count (sprite) > 256;
+  sprite_window->read_only           = FALSE;
 
   sprite->windows = sprite_window;
 

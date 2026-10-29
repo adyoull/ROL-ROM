@@ -15,4 +15,4 @@
 WIMPSlot -min 2048K -max 2048K
 Dir <Obey$Dir>
 Echo Making <Obey$Dir> ...
-amu_machine THROWBACK=-throwback INSTDIR=!Draw install
+amu_machine THROWBACK=-throwback INSTDIR=<Obey$Dir> install

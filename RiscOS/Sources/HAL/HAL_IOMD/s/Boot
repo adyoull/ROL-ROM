@@ -172,13 +172,12 @@ HAL_EntryTable  DATA
         NullEntry ;HALEntry HAL_VideoBufferAlignment
         NullEntry ;HALEntry HAL_VideoOutputFormat
 
-        NullEntry ;HAL_MatrixColumns
-        NullEntry ;HAL_MatrixScan
-
-        NullEntry ;HAL_TouchscreenType
-        NullEntry ;HAL_TouchscreenRead
-        NullEntry ;HAL_TouchscreenMode
-        NullEntry ;HAL_TouchscreenMeasure
+        NullEntry ;HAL_IRQProperties
+        NullEntry ;HAL_IRQSetCores
+        NullEntry ;HAL_IRQGetCores
+        NullEntry ;HAL_CPUCount
+        NullEntry ;HAL_CPUNumber
+        NullEntry ;HAL_SMPStartup
 
         HALEntry HAL_MachineID
 
@@ -188,7 +187,7 @@ HAL_EntryTable  DATA
         HALEntry HAL_PlatformInfo
         HALEntry HAL_CleanerSpace
 
-        NullEntry ;HAL_UARTPorts
+        HALEntry HAL_UARTPorts
         NullEntry ;HAL_UARTStartUp
         NullEntry ;HAL_UARTShutdown
         NullEntry ;HAL_UARTFeatures
@@ -491,6 +490,12 @@ HAL_CleanerSpace
         CMP     a1, #0
         MOVNE   a1, #ZeroWaitState
         MOVEQ   a1, #ROMBank1Phys
+        MOV     pc, lr
+
+HAL_UARTPorts
+        ; There *is* a UART, but currently IOMD systems use SerialDeviceDriver
+        ; to access it directly and not the HAL API -> report no HAL UARTs.
+        MOV     a1, #0
         MOV     pc, lr
 
 HAL_Reset

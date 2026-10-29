@@ -69,7 +69,7 @@
                 GET     hdr:MsgTrans
                 GET     hdr:Proc
                 GET     hdr:HostFS
-                GET     hdr:NDRDebug
+                GET     hdr:NdrDebug
                 GET     hdr:DDVMacros
                 GET     hdr:ResourceFS
 
@@ -714,9 +714,9 @@ EnumDrivers     ROUT
                 TEQ     R0, #0                                  ; start from head of list?
                 ADREQ   R0, printer_list                        ; yes, so -> start
 
+                LDR     R0, [R0, #next_printer]
                 CMP     R0, #0                                  ; any more? (clear V)
                 MOVEQ   R1, #-1
-                LDRNE   R0, [R0, #next_printer]
                 LDRNE   R1, [R0, #printer_number]               ; get printer number / =-1 if none
 
                 MOV     pc, lr

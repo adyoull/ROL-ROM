@@ -6,7 +6,7 @@ Set ROOLMerge$Q1 "%0"
 Set ROOLMerge$Q2 "%1"
 Set ROOLMerge$Q3 "%2"
 Type <ROOLMerge$Dir>.Resources.UK.Tools1
-If "<SetPaths32$Dir>" = "" Then Echo WARNING: It doesn't look like the filer has 'seen' your C/C++ installation yet.
+If ("<SetPaths$Dir>" = "" AND "<SetPaths32$Dir>" = "") Then Echo WARNING: It doesn't look like the filer has 'seen' your C/C++ installation yet.
 Type <ROOLMerge$Dir>.Resources.UK.Tools2
 If "<ROOLMerge$Q2>" = "" Then Run <ROOLMerge$Dir>.Resources.Query Else SetEval ROOLMerge$Query -("<ROOLMerge$Q2>"="y")
 If ROOLMerge$Query = 0 Then Echo Build tools not installed. You may close this window now.

@@ -284,13 +284,13 @@ void interfaces_print_information(const dhcp_interface *di)
         if (di == NULL) {
                 /* Print information about all known interfaces */
                 for (di = ichain; di != NULL; di = di->next) {
-                        printf("\n");
                         interfaces_print_information(di);
                 }
         }
 	else {
 		size_t column = strlen(module_lookup_msg("Headr"));
 
+		printf("\n");
 		interfaces_print_heading("Iface", ':', column);
 		printf("%s\n", di->di_name);
 		interfaces_print_heading("State", ':', column);

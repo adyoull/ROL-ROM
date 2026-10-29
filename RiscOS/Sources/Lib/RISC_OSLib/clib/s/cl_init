@@ -18,8 +18,20 @@
        AREA    |RTSK$$Data|, READONLY
         IMPORT  |C$$code$$Base|
         IMPORT  |C$$code$$Limit|
+        IMPORT  |C$$ctor$$Base|, WEAK
+        IMPORT  |C$$ctor$$Limit|, WEAK
+        IMPORT  |C$$dtor$$Base|, WEAK
+        IMPORT  |C$$dtor$$Limit|, WEAK
+        IMPORT  |C$$ctorvec$$Base|, WEAK
+        IMPORT  |C$$ctorvec$$Limit|, WEAK
+        IMPORT  |C$$dtorvec$$Base|, WEAK
+        IMPORT  |C$$dtorvec$$Limit|, WEAK
 
-rtskBase
+ [ ModeMayBeNonUser
+        EXPORT  |__rtskBase|
+ ]
+
+|__rtskBase|
         &       EndRTSK-.
         &       |C$$code$$Base|
         &       |C$$code$$Limit|
@@ -34,6 +46,17 @@ rtskBase
         &       UncaughtTrapHandler
         &       EventHandler
         &       UnhandledEventHandler
+        &       0               ; No FastEventProc handler
+        &       0               ; No UnwindProc handler
+        &       0               ; No NameProc handler
+        &       |C$$ctor$$Base|
+        &       |C$$ctor$$Limit|
+        &       |C$$dtor$$Base|
+        &       |C$$dtor$$Limit|
+        &       |C$$ctorvec$$Base|
+        &       |C$$ctorvec$$Limit|
+        &       |C$$dtorvec$$Base|
+        &       |C$$dtorvec$$Limit|
 EndRTSK
 
         AREA    |C$$code|, CODE, READONLY
@@ -49,29 +72,27 @@ CLanguageString
 |__main|
 
 Initialise
-; argument for _armsys_lib_init:
-;                   top of stack,
-;                   start of code area,
-;                   end of code area,
+        ; If the SharedCLibrary is new enough that _clib_initialise looks for
+        ; an argument (a pointer to a language description block) then it's
+        ; also new enough that the SharedCLibrary kernel will have called
+        ; InitProcs such as ourselves with that pointer already in a1.
+
  [ SharedLibrary
 ; Here, SharedLibrary means stub. In this case, we have to enable Wimp-Slot
 ; extension by _kernel_alloc, as for compatibility with old binaries it has
 ; to be off by default.
-;
-; This byte has moved in version 7 of the library. In fact, in version 7
-; it is on by default, so doesn't need to be poked. So we still work with
-; version 6, we poke it directly, using its old address. This position
-; is in the middle of registerDump on newer libraries, so it is harmless.
-        LDR     a1, =StaticData + 0x115 ; was |_kernel_kallocExtendsWS|
+        LDR     a3, =StaticData + 0x115 ; aka |O_kallocExtendsWS|
+; 0x115 is the historic location of the variable, at least as far back as
+; CLib 3.99 (RISC OS 3.11). Check that the offset is still correct for this
+; build of CLib, since modern versions of CLib still rely on it being poked by
+; the stubs in order to enable slot extension.
+        ASSERT  |_stub_kallocExtendsWS|-StaticData = 0x115
         LDR     a2, [sl, #SL_Client_Offset]
-        ADD     a1, a1, a2
+        ADD     a3, a3, a2
         MOV     a2, #1
-        STRB    a2, [a1]                ; enable new _kernel_alloc behaviour
+        STRB    a2, [a3]                ; enable new _kernel_alloc behaviour
  ]
         FunctionEntry
-        ADD     a1, sp, #4
-        LDR     a2, =rtskBase
-        LDMIB   a2, {a2, a3}
         BL      |_clib_initialise|
         LDR     a1, =main
         CMP     a1, #0

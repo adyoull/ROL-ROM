@@ -32,9 +32,9 @@ finalisation-code:      module_finalise
 
 service-call-handler:   module_service Service_ModulePostInit Service_PreReset
 
-title-string:           Module_ComponentName
+title-string:           SATADriver
 
-help-string:            Module_ComponentName Module_MajorVersion_CMHG Module_MinorVersion_CMHG
+help-string:            SATADriver Module_MajorVersion_CMHG Module_MinorVersion_CMHG
 
 command-keyword-table:  module_command
          SATADevices(min-args:0, max-args:0, international:, invalid-syntax:"SSATDEV", help-text:"HSATDEV")

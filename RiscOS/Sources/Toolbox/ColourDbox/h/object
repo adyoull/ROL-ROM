@@ -23,7 +23,7 @@
 #define __object_h
 
 #ifndef __colpicker_h
-#include "colpicker.h"
+#include "tboxlibint/colpicker.h"
 #endif
 
 typedef struct {

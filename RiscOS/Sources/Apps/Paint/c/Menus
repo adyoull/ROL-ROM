@@ -61,6 +61,7 @@
 #include "Global/FileTypes.h"
 #include "Global/VduExt.h"
 #include "Global/Sprite.h"
+#include "Global/NewErrors.h"
 
 #include "bbc.h"
 #include "colourmenu.h"
@@ -95,8 +96,6 @@
 #include "Clipboard.h"
 #include "Export.h"
 
-#define COPY_N(s1, s2, n) (sprintf ((s1), "%.*s", (n), (s2)), s1) /*this is strncpy() really*/
-
 static int Do_Print (char *, void *);
 
 typedef struct
@@ -121,12 +120,16 @@ static menu
   spritefile_main_menu,
   spritefile_misc_menu,
   filedisplay_menu,
+  colours_main_menu,
   sprite_colour_menu,
   sprite_selection_menu,
   sprite_misc_menu,
+  /* Submenus of sprite_edit_menu */
+  sprite_palette_menu,
+  sprite_mask_menu,
   sprite_rotate_menu;
 
-static char Spritename [22];
+static char Spritename [32], Editnumber[32];
 static main_sprite *hit_sprite;
 
 static int Row;
@@ -168,254 +171,27 @@ static double print_scalefactor = PRINT_INCHES_TO_72000;
 /*************************************
  *   Generate sprite info dbox       *
  *************************************/
-static char *yesno (int from)
-
-{ ftracef0 ("yesno\n");
-  return msgs_lookup (from? "PntG3": "PntG4");
-}
 
 static void display_sprite_info (main_sprite *sprite)
 
 { dbox d;
-  psprite_info info;
-  char temp[64];
+  psprite_description desc;
 
   ftracef0 ("display_sprite_info\n");
-  psprite_read_full_info (sprite, &info);
+  psprite_describe_sprite (&desc, sprite, TRUE);
 
   if ((d = dbox_new ("spriteInfo")) != 0)
-  { dbox_setfield   (d, d_Info_Name, info.name);
-    if ((unsigned) info.mode < 256u)
-    {
-      dbox_setnumeric (d, d_Info_Mode, info.mode);
-    }
-    else
-    {
-      sprintf(temp,"&%08x",info.mode);
-      dbox_setfield (d, d_Info_Mode, temp);
-    }
-
-    dbox_setnumeric (d, d_Info_Size,    info.size);
-
-    strcpy(temp,psprite_get_colours(info.mode));
-    /* Attempt to extract the mode flags manually, so that we can display
-       somewhat sensible information even if the kernel doesn't recognise the
-       format. E.g. prior to full CMYK support in the kernel+SpriteExtend,
-       RISC OS 5 will report CMYK sprites as being RGB */
-    int modeflags;
-    if(((unsigned) info.mode) < 256u)
-    {
-      /* Mode number - ask the OS, just in case something special */
-      modeflags = bbc_modevar(info.mode,bbc_ModeFlags);
-    }
-    else if(((info.mode>>27) & 15) == SpriteType_RISCOS5)
-    {
-      /* RISC OS 5 mode word */
-      modeflags = info.mode & 0xff00;
-    }
-    else
-    {
-      /* RISC OS 3.5 mode word */
-      if(((info.mode>>27) & 15) == SpriteType_CMYK)
-        modeflags = ModeFlag_DataFormatFamily_Misc;
-      else
-        modeflags = 0;
-    }
-    unsigned int colours = colours_count(sprite);
-    if((modeflags != -1) && ((colours > 256) || (modeflags & ModeFlag_DataFormat_Mask)))
-    {
-      switch(modeflags & ModeFlag_DataFormatFamily_Mask)
-      {
-      case ModeFlag_DataFormatFamily_RGB:
-        if(modeflags & ModeFlag_DataFormatSub_Alpha)
-          strcat(temp," A");
-        else
-          strcat(temp," ");
-        if(modeflags & ModeFlag_DataFormatSub_RGB)
-          strcat(temp,"RGB");
-        else
-          strcat(temp,"BGR");
-        break;
-      case ModeFlag_DataFormatFamily_Misc:
-        if(!(modeflags & ModeFlag_DataFormatSub_Mask))
-          strcat(temp," CMYK");
-        break;
-      case ModeFlag_DataFormatFamily_YCbCr:
-        strcat(temp," YCbCr"); /* Skip giving sub-format info */
-        break;
-      }
-    }
-    dbox_setfield (d, d_Info_Colours, temp);
-
-    if((((unsigned) info.mode) >= 256u) && (((info.mode >> 27) & 15) != 15))
-    {
-      /* Looks like RISC OS 3.5 mode word, extract DPI manually, in case there's something unusual there */
-      int xdpi = (info.mode >> 1) & 8191;
-      int ydpi = (info.mode >> 14) & 8191;
-      sprintf(temp,msgs_lookup("PntGF"),(float)xdpi,(float)ydpi);
-      dbox_setfield(d, d_Info_DPI, temp);
-    }
-    else
-    {
-      int xeig = bbc_modevar(info.mode,bbc_XEigFactor);
-      int yeig = bbc_modevar(info.mode,bbc_YEigFactor);
-
-      if((xeig == -1) || (yeig == -1))
-        dbox_setfield(d, d_Info_DPI, "?");
-      else
-      {
-        sprintf(temp,msgs_lookup("PntGF"),180.0f/(float)(1L<<xeig),180.0f/(float)(1L<<yeig));
-        dbox_setfield(d, d_Info_DPI, temp);
-      }
-    }
-
-    transparency_type transparency = psprite_transparency_type(sprite);
-
-    static char *masktypes[] =
-    {
-      "PntG2", "PntG4", // transparency_type_none
-      "PntG2", "PntG3", // transparency_type_onoffmask
-      "PntG2", "PntGI", // transparency_type_alphamask
-      "PntG7", "PntGE", // transparency_type_alphachannel
-    };
-    dbox_setfield (d, d_Info_MaskType, msgs_lookup(masktypes[transparency*2]));
-    int alphabits=8;
-    if(transparency == transparency_type_alphachannel)
-    {
-      switch(colours)
-      {
-      case 4096:
-        alphabits = 4;
-        break;
-      case 32768:
-        alphabits = 1;
-        break;
-      }
-    }
-    sprintf(temp,msgs_lookup(masktypes[transparency*2+1]),alphabits);
-    dbox_setfield (d, d_Info_MaskSize, temp);
-
-    if ((colours == 256) && info.palette)
-    {
-      if (info.truepalette)
-        dbox_setfield (d, d_Info_Palette, msgs_lookup("PntGH"));
-      else
-        dbox_setfield (d, d_Info_Palette, msgs_lookup("PntGD"));
-    }
-    else
-      dbox_setfield (d, d_Info_Palette, yesno(info.palette));
-
-    if (info.width == -1)
-      dbox_setfield (d, d_Info_Width, "?");
-    else
-      dbox_setnumeric (d, d_Info_Width, info.width);
-
-    if (info.height == -1)
-      dbox_setfield (d, d_Info_Height, "?");
-    else
-      dbox_setnumeric (d, d_Info_Height, info.height);
-
-    int type = (info.mode>>27) & 31;
-    if(type && !(info.mode & 1))
-      type = -1;
-    switch(type)
-    {
-    case SpriteType_Old:
-      /* Arc */
-      if(((unsigned) info.mode) >= 128u)
-        dbox_setfield(d, d_Info_Compat, "?"); /* Shadow bit set or not mode number */
-      else
-        dbox_setfield(d, d_Info_Compat, msgs_lookup("PntG8"));
-      break;
-    case SpriteType_New1bpp:
-    case SpriteType_New2bpp:
-    case SpriteType_New4bpp:
-    case SpriteType_New8bpp:
-    case SpriteType_New16bpp:
-    case SpriteType_New32bpp:
-      /* 3.5 or 3.6 (3.5 doesn't allow palettes) */
-      dbox_setfield(d, d_Info_Compat, msgs_lookup(info.palette ? "PntGJ" : "PntG9"));
-      break;
-    case SpriteType_CMYK:
-    case 16+SpriteType_CMYK:
-      /* CMYK -> Select */
-      dbox_setfield(d, d_Info_Compat, msgs_lookup("PntGC"));
-      break;
-    case 16+SpriteType_New1bpp:
-    case 16+SpriteType_New2bpp:
-    case 16+SpriteType_New4bpp:
-    case 16+SpriteType_New8bpp:
-    case 16+SpriteType_New16bpp:
-    case 16+SpriteType_New32bpp:
-      /* Alpha masks -> Select, 5.21 */
-      dbox_setfield(d, d_Info_Compat, msgs_lookup("PntGG"));
-      break;
-    case SpriteType_New64K:
-    case 16+SpriteType_New64K:
-      /* 64K -> RISC OS 5.21, 6 */
-      dbox_setfield(d, d_Info_Compat, msgs_lookup("PntGB"));
-      break;
-    case SpriteType_RISCOS5:
-    case 16+SpriteType_RISCOS5:
-      /* RISC OS 5 types */
-      /* However, only list types which are known to be fully supported */
-      type = (info.mode>>20) & 127;
-      if((info.mode & 0xf000f) != 1)
-        type = -1;
-      switch(type)
-      {
-      case SpriteType_New1bpp:
-      case SpriteType_New2bpp:
-      case SpriteType_New4bpp:
-      case SpriteType_New8bpp:
-        /* Nonstandard but valid: palettised sprite with RO 5 mode word */
-        if(!(info.mode & 0xff00)) /* Can't have any mode flags set */
-        {
-          dbox_setfield(d, d_Info_Compat, msgs_lookup("PntGA"));
-          break;
-        }
-        dbox_setfield(d, d_Info_Compat, "?");
-        break;
-      case SpriteType_New16bpp:
-      case SpriteType_New32bpp:
-      case SpriteType_New4K:
-        /* RGB flag possible. Alpha flag only possible if no mask. */
-        if(!(info.mode & 0x3f00)
-           && !((info.mode & ModeFlag_DataFormatSub_Alpha) && (info.mask || (info.mode & 0x80000000))))
-        {
-          dbox_setfield(d, d_Info_Compat, msgs_lookup("PntGA"));
-          break;
-        }
-        dbox_setfield(d, d_Info_Compat, "?");
-        break;
-      case SpriteType_New64K:
-        /* Only RGB flag possible */
-        if(!(info.mode & 0xbf00))
-        {
-          dbox_setfield(d, d_Info_Compat, msgs_lookup("PntGA"));
-          break;
-        }
-        dbox_setfield(d, d_Info_Compat, "?");
-        break;
-      case SpriteType_CMYK:
-        /* Nonstandard but valid. Make sure mode flags agree with colourspace. */       if((info.mode & 0xff00) == 0x1000)
-        {
-          dbox_setfield(d, d_Info_Compat, msgs_lookup("PntGA"));
-          break;
-        }
-        dbox_setfield(d, d_Info_Compat, "?");
-        break;
-      default:
-        /* Not defined or not fully supported yet */
-        dbox_setfield(d, d_Info_Compat, "?");
-        break;
-      }
-      break;
-    default:
-      /* Not defined or not fully supported yet */
-      dbox_setfield(d, d_Info_Compat, "?");
-      break;
-    }
+  { dbox_setfield (d, d_Info_Name, desc.name);
+    dbox_setfield (d, d_Info_Mode, desc.mode);
+    dbox_setfield (d, d_Info_Size, desc.bytesize);
+    dbox_setfield (d, d_Info_Colours, desc.colours);
+    dbox_setfield (d, d_Info_DPI, desc.dpi);
+    dbox_setfield (d, d_Info_MaskType, desc.masktype);
+    dbox_setfield (d, d_Info_MaskSize, desc.mask);
+    dbox_setfield (d, d_Info_Palette, desc.palette);
+    dbox_setfield (d, d_Info_Width, desc.width);
+    dbox_setfield (d, d_Info_Height, desc.height);
+    dbox_setfield (d, d_Info_Compat, desc.compat);
 
     dbox_show (d);
     dbox_raw_eventhandler (d, &help_dboxrawevents, (void *) "PntHA");
@@ -1067,6 +843,27 @@ finish:
   if (msg != NULL) werr (FALSE, msg);
 }
 
+/********************************************
+ * Fudge dbox position if opened by hotkey  *
+ ********************************************/
+
+static void nudge_dbox_caret_position (const wimp_mousestr *mouse)
+
+{ wimp_eventstr *last_event = wimpt_last_event ();
+  if (last_event && last_event->e == wimp_EKEY)
+  { /* We'll set the caret position near the mouse coordinates */
+    wimp_wstate s;
+    wimp_caretstr c;
+    wimp_get_caret_pos (&c);
+    if (c.w != (wimp_w) -1)
+    { wimpt_noerr (wimp_get_wind_state (c.w, &s));
+      c.x = mouse->x - (s.o.box.x0 - s.o.x) - 52;
+      c.y = mouse->y - (s.o.box.y1 - s.o.y) + 72;
+      wimpt_noerr (wimp_set_caret_pos (&c));
+    }
+  }
+}
+
 /***************************************
  * Graphical display of insert/delete  *
  ***************************************/
@@ -1263,7 +1060,7 @@ void menus_insdel_frig (void)
   insdel_pending = 0;
 }
 
-void menus_insdel (main_window *window, BOOL col, BOOL insert,
+BOOL menus_insdel (main_window *window, BOOL col, BOOL insert,
                    BOOL show_dbox, BOOL refetch_coords)
 
 { main_sprite *sprite = window->data->sprite.sprite;
@@ -1309,24 +1106,12 @@ void menus_insdel (main_window *window, BOOL col, BOOL insert,
         insdel_d = dbox_new ("deleterows");
     }
     if (insdel_d == 0)
-      return;
+      return FALSE;
     ftracef0 ("dbox made\n");
 
     /* If last event was a keypress, RISCOS_Lib will open the dbox near */
     /* the caret, which we need to reposition on the sprite window.     */
-    wimp_eventstr *last_event = wimpt_last_event ();
-    if (last_event && last_event->e == wimp_EKEY)
-    { /* We'll set the caret position near the mouse coordinates */
-      wimp_wstate s;
-      wimp_caretstr c;
-      wimp_get_caret_pos (&c);
-      if (c.w != (wimp_w) -1)
-      { wimpt_noerr (wimp_get_wind_state (c.w, &s));
-        c.x = mouse.x - (s.o.box.x0 - s.o.x) - 52;
-        c.y = mouse.y - (s.o.box.y1 - s.o.y) + 72;
-        wimpt_noerr (wimp_set_caret_pos (&c));
-      }
-    }
+    nudge_dbox_caret_position (&mouse);
 
     dbox_setnumeric (insdel_d, 0, 1);
     dbox_show (insdel_d);
@@ -1355,10 +1140,220 @@ void menus_insdel (main_window *window, BOOL col, BOOL insert,
   { if (!insert) number = -number;
     ftracef1 ("number %d\n", number);
     if (number != 0x80000000)
-      Change_Size (sarea, &sid, sprite, number, !col,
+    { Change_Size (sarea, &sid, sprite, number, !col,
           !col? MIN (Row, insdel_row): MIN (Column, insdel_col));
-    menus_ensure_size (sarea, 0);
+      menus_ensure_size (sarea, 0);
+      return TRUE; /* Modified */
+    }
   }
+  return FALSE; /* Not modified */
+}
+
+static BOOL edit_dpi_dboxrawevents (dbox d, void *event, void *handle)
+
+{ wimp_eventstr *e = wimpt_last_event();
+
+  if (
+       (e->e == wimp_ESEND || e->e == wimp_ESENDWANTACK)
+       &&
+       e->data.msg.hdr.action == wimp_MHELPREQUEST
+     )
+  { return help_dboxrawevents (d, event, (void *)"PntHL");
+  }
+  IGNORE(handle);
+  /* RISCOS_Lib still needs to handle the message */
+  return(FALSE);
+}
+
+BOOL menus_edit_dpi (main_sprite *sprite, sprite_id *sid)
+
+{ BOOL open, modified = FALSE;
+  int xeig, yeig, oldxeig, oldyeig;
+  dbox d;
+  main_sprite_window *sprw;
+  wimp_mousestr mouse;
+
+  ftracef0 ("edit dpi");
+
+  wimpt_noerr (wimp_get_point_info (&mouse));
+  ftracef2 ("x %d, y %d\n", mouse.x, mouse.y);
+
+  if ((d = dbox_new ("editdpi")) != 0)
+  { unsigned int mode_out, mode_in = psprite_address (sprite)->mode;
+    sprite_area **sarea = &sprite->file->spritearea;
+
+    oldxeig = bbc_modevar (mode_in, bbc_XEigFactor);
+    oldyeig = bbc_modevar (mode_in, bbc_YEigFactor);
+    dbox_setnumeric (d, d_EditDPI_XEIG_2, oldxeig == 2);
+    dbox_setnumeric (d, d_EditDPI_XEIG_1, oldxeig == 1);
+    dbox_setnumeric (d, d_EditDPI_XEIG_0, oldxeig == 0);
+    dbox_setnumeric (d, d_EditDPI_YEIG_2, oldyeig == 2);
+    dbox_setnumeric (d, d_EditDPI_YEIG_1, oldyeig == 1);
+    dbox_setnumeric (d, d_EditDPI_YEIG_0, oldyeig == 0);
+
+    /* If last event was a keypress, RISCOS_Lib will open the dbox near */
+    /* the caret, which we need to reposition on the sprite window.     */
+    nudge_dbox_caret_position (&mouse);
+
+    dbox_show (d);
+    dbox_raw_eventhandler (d, &edit_dpi_dboxrawevents, (void *) sprite);
+
+    open = TRUE;
+    while (open)
+    { wimp_which_block which_block;
+      wimp_i results [3];
+      wimp_i i = dbox_fillin (d);
+      sprite_header *header;
+
+      ftracef1 ("Got event on icon %d\n", i);
+
+      switch (i)
+      { case d_EditDPI_Ok:
+        { which_block.window   = dbox_syshandle (d);
+          which_block.bit_mask = wimp_ISELECTED | 31 << 16;
+
+          which_block.bit_set = wimp_ISELECTED | 3 << 16; /*x eig E S G is 3*/
+          wimpt_noerr (wimp_which_icon (&which_block, results));
+          ftracef1 ("x dpi icon %d\n", results [0]);
+          switch (results [0])
+          { case d_EditDPI_XEIG_0:          xeig = 0; break;
+            case d_EditDPI_XEIG_1: default: xeig = 1; break;
+            case d_EditDPI_XEIG_2:          xeig = 2; break;
+          }
+          ftracef1 ("x_eig %d\n", xeig);
+
+          which_block.bit_set = wimp_ISELECTED | 4 << 16; /*y eig E S G is 4*/
+          wimpt_noerr (wimp_which_icon (&which_block, results));
+          ftracef1 ("y dpi icon %d\n", results [0]);
+          switch (results [0])
+          { case d_EditDPI_YEIG_0:          yeig = 0; break;
+            case d_EditDPI_YEIG_1: default: yeig = 1; break;
+            case d_EditDPI_YEIG_2:          yeig = 2; break;
+          }
+          ftracef1 ("y_eig %d\n", yeig);
+
+          if (oldxeig != xeig || oldyeig != yeig)
+          { /* Compute the new mode word, reduced to the most compatible form */
+            if ((mode_in & 0x780F000F) == 0x78000001)
+              mode_out = (mode_in & ~0xF0u) | xeig << 4 | yeig << 6; /*RO5*/
+            else if (mode_in >= 256u)
+              mode_out = (mode_in & 0xF8000001) | (180 >> yeig) << 14
+                                                | (180 >> xeig) << 1; /*RO350+*/
+            else /* For numbered modes derive a RO350 equivalent */
+              mode_out = ((1 + bbc_modevar (mode_in, bbc_Log2BPP)) << 27) | 1 |
+                         (180 >> yeig) << 14 | (180 >> xeig) << 1;
+            mode_out = psprite_reduce_mode_word (mode_out);
+            header = psprite_address (sprite);
+
+            /* Leave the image data alone, only modify the resolution. This is 
+             * complicated by not all resolutions having a corresponding mode
+             * number and with that the mask data format changes. Wide masks are
+             * always wide, so the only cases to catch are:
+             *
+             * In \ Out | Numbered  RO350      RO5xx     
+             * ---------+--------------------------------
+             * Numbered | Mode      Mask/Mode  Mask/Mode 
+             * RO350    | Mask/Mode Mode       Mode      
+             * RO5xx    | Mask/Mode Mode       Mode      
+             */
+            if (((mode_in < 256u) != (mode_out < 256u)) &&
+                psprite_transparency_type (sprite) == transparency_type_onoffmask) 
+            { int slb_bpp = bbc_modevar (mode_in, bbc_Log2BPP), smasksz;
+              int dlb_bpp = bbc_modevar (mode_out, bbc_Log2BPP), dmasksz;
+              void *copymask, *realmask;
+
+              dmasksz = (header->width + 1); /* Image words per row */
+              smasksz = (((dmasksz << (5 - slb_bpp)) + 31) & ~31) >> 3; /* Mask bytes per row @ 1bpp */
+              dmasksz *= 4 * (header->height + 1); /* Image bytes per image */
+              smasksz *= (header->height + 1); /* Mask bytes per image @ 1bpp */
+              if (mode_out < 256u)
+              { /* Destination is numbered mode, source is 1bpp mask -> expand */
+                if (!menus_ensure_size (sarea, dmasksz - smasksz))
+                  goto dpi_nomem;
+                slb_bpp = 0;
+              }
+              else
+              { /* Destination is 1bpp mask, source mask has same bpp as the image -> contract */
+                int swap = smasksz;
+                smasksz = dmasksz, dmasksz = swap;
+                dlb_bpp = 0;
+              }
+              ftracef2 ("Need mask resample from %d bytes to %d bytes\n", smasksz, dmasksz);
+
+              /* Copy aside the current mask */
+              if (!flex_alloc ((flex_ptr) &copymask, smasksz))
+                goto dpi_nomem;
+              header = psprite_address (sprite); /* May have flex'd */
+              realmask = (char *) header + header->mask;
+              memcpy (copymask, realmask, smasksz);
+              if (mode_out >= 256u)
+                sprwindow_remove_wastage (sprite);
+
+              /* Delete old mask, create replacement and fill it */
+              sprite_remove_mask (*sarea, sid);
+              header->mode = mode_out;
+              ftracef1 ("Resolution changed to new mode %x, creating mask\n", mode_out);
+              sprite_create_mask (*sarea, sid);
+              psprite_resample_onoffmask (realmask, 1 << dlb_bpp,
+                                          copymask, 1 << slb_bpp, header);
+              flex_free ((flex_ptr) &copymask);
+            }
+            else
+            { /* Simple case which only needs the mode word replacing */
+              header->mode = mode_out;
+              ftracef1 ("Resolution changed to new mode %x\n", mode_out);
+            }
+            menus_ensure_size (sarea, 0);
+            psprite_recalculate_offsets (sprite->file);
+            modified = TRUE;
+
+            /* This is needed to update the scale values */
+            sprwindow_invalidate (sprite);
+            psprite_set_plot_info (sprite->file);
+            psprite_set_icon_scale (sprite);
+
+            for (sprw = sprite->windows; sprw != NULL; sprw = sprw->link)
+            { /* Reset offsets for zoom calculation */
+              sprw->resizestart.offsetx = -1;
+              sprw->resizestart.offsety = -1;
+              sprw->resizestart.window_width = 0;
+              sprw->resizestart.window_height = 0;
+              sprwindow_set_work_extent (sprw->window, TRUE);
+            }
+            sprwindow_redisplay (sprite, NULL);
+            mode_in = mode_out;
+            oldxeig = xeig;
+            oldyeig = yeig;
+          }
+        }
+        /*fall through*/
+
+        case d_EditDPI_Cancel:
+          open = dbox_persist ();
+          if (open)
+          { /* Reset values after right click */
+            dbox_setnumeric (d, d_EditDPI_XEIG_2, oldxeig == 2);
+            dbox_setnumeric (d, d_EditDPI_XEIG_1, oldxeig == 1);
+            dbox_setnumeric (d, d_EditDPI_XEIG_0, oldxeig == 0);
+            dbox_setnumeric (d, d_EditDPI_YEIG_2, oldyeig == 2);
+            dbox_setnumeric (d, d_EditDPI_YEIG_1, oldyeig == 1);
+            dbox_setnumeric (d, d_EditDPI_YEIG_0, oldyeig == 0);
+          }
+        break;
+
+        case dbox_CLOSE:
+          open = FALSE;
+        break;
+      }
+    }
+    dbox_dispose (&d);
+  }
+  return modified;
+
+dpi_nomem:
+  dbox_dispose (&d);
+  werr (FALSE, msgs_lookup ("PntEG"));
+  return FALSE;
 }
 
 void menus_zoom_savemouse (main_sprite_window *sprite, wimp_mousestr *mpos)
@@ -1667,8 +1662,6 @@ static void sprite_palette_has_changed (main_sprite *sprite)
   tools_delete_layer ();
 
   sprwindow_redisplay (sprite, NULL);
-  /*if (sprite->colourhandle != 0)
-    main_force_redraw (sprite->colourhandle);*/
 
   if (sprite->colourdialogue == 0) colours_set_extent (sprite);
   main_sprite_window *windows = sprite->windows;
@@ -1880,8 +1873,7 @@ void menus_select_colour (main_window *window, BOOL backgrnd_col, BOOL refetch_c
   colourpanel_redraw (window);
 
   /*Force a redraw of the colours window, if necessary.*/
-  if (sprite->colourhandle != NULL && sprite->colourdialogue == NULL)
-    main_force_redraw (sprite->colourhandle);
+  colours_redraw (sprite);
 
   if (psprite_hasmask (sprite))
     wimpt_noerr (sprite_readmask (sprite->file->spritearea, &sid,
@@ -2149,6 +2141,10 @@ void menus_sprite_handler (void *handle, char *hit)
           if (hit [2]) display_sprite_info (sprite);
         break;
 
+        case s_Misc_NewView:
+          sprwindow_new (sprite);
+        break;
+
         case s_Misc_Print:
           /*FIX G-RO-9923 JRC 15 Oct '91 Print on choosing Print.*/
           menus_print_sprite (sprite, /*ask?*/ hit [2] != 0);
@@ -2247,8 +2243,7 @@ void menus_sprite_handler (void *handle, char *hit)
         break;
 
         case s_Paint_Sel_Col:
-        { menus_select_colour (window, FALSE, FALSE);
-        }
+          menus_select_colour (window, FALSE, FALSE);
         break;
 
         case s_Paint_Show_Col:
@@ -2261,17 +2256,6 @@ void menus_sprite_handler (void *handle, char *hit)
           ftracef0 ("show tool menu\n");
           toolwindow_display (/*at pointer?*/ TRUE);
           main_current_options.tools.show_tools = TRUE;
-        break;
-
-        case s_Paint_Small:
-          ftracef0 ("Toggle colour size\n");
-          sprite->coloursize =
-              sprite->coloursize == colours_SIZE? colours_SIZE/2: colours_SIZE;
-
-          main_current_options.colours.small_colours =
-              sprite->coloursize != colours_SIZE;
-
-          colours_set_extent (sprite);
         break;
 
         case s_Paint_Edit_Pal:
@@ -2366,6 +2350,7 @@ void menus_sprite_handler (void *handle, char *hit)
     { sprite_area **sarea = &sprite->file->spritearea;
       sprite_id sid;
       char name [NAME_LIMIT + 1];
+      BOOL modified = TRUE;
 
       sid.tag = sprite_id_name;
       sid.s.name = COPY_N (name, psprite_address (sprite)->name, NAME_LIMIT);
@@ -2433,8 +2418,8 @@ void menus_sprite_handler (void *handle, char *hit)
           }
         break;
 
-        case s_Edit_Adjust:
-          menus_adjust_size (sprite);
+        case s_Edit_Size:
+          modified = menus_adjust_size (sprite);
         break;
 
         case s_Edit_InsCol:
@@ -2443,136 +2428,240 @@ void menus_sprite_handler (void *handle, char *hit)
         case s_Edit_DelRow:
         { BOOL col = hit [1] == s_Edit_InsCol || hit [1] == s_Edit_DelCol,
             insert = hit [1] == s_Edit_InsCol || hit [1] == s_Edit_InsRow;
-          menus_insdel (window, col, insert, hit [2], FALSE);
+          modified = menus_insdel (window, col, insert, hit [2], FALSE);
         }
         break;
 
+        case s_Edit_DPI:
+          modified = menus_edit_dpi (sprite, &sid);
+        break;
+
         case s_Edit_Mask:
-        { int create = !psprite_hasmask (sprite);
-          char *msg = NULL;
+        { char *msg = NULL;
           os_error *error;
 
-          if (sprite == tools_brushsprite_ptr && toolwindow_current_tool == &tools_brushpaint)
-            toolwindow_stop_all_tools ();
+          if (hit[2])
+          { int bgnd, bytesneeded;
+            sprite_header *header = psprite_address (sprite);
+            transparency_type current = psprite_transparency_type (sprite);
+            transparency_type choice = (transparency_type)(hit[2] - 1);
 
-          ftracef1 ("%s mask\n", create? "Create" : "Delete");
-          if (create)
-          { int bytesneeded;
-            psprite_info sinfo;
-            psprite_read_full_info (sprite, &sinfo);
-            /* If a wide mask will be created, simply doubling the sprite size may not be enough */
-            if (sinfo.mode & 0x80000000)
-              bytesneeded = psprite_size (sinfo.width, sinfo.height, sinfo.mode, 1, 0) -
-                            psprite_size (sinfo.width, sinfo.height, sinfo.mode, 0, 0);
-            else
-              bytesneeded = psprite_address (sprite)->next;
-            if (!menus_ensure_size (sarea, bytesneeded))
-            { msg = msgs_lookup ("PntEG");
-              goto masked;
+            if (current == choice)
+            { modified = FALSE;
+              break;
             }
-          }
+            ftracef2 ("mask type changing from %d to %d\n", current, choice);
 
-          if ((error = (create? sprite_create_mask: sprite_remove_mask)
-              (*sarea, &sid)) != NULL)
-          { msg = error->errmess;
-            goto masked;
-          }
+            /* Stop brush */
+            if (sprite == tools_brushsprite_ptr && toolwindow_current_tool == &tools_brushpaint)
+              toolwindow_stop_all_tools ();
 
-          if (!create && (psprite_address (sprite)->mode & 0x80000000))
-          { /* Unset wide mask flag as it can cause maskless sprites not to render correctly */
-            psprite_address (sprite)->mode &= ~0x80000000;
-          }
-
-          if (sprite->colourdialogue == 0) colours_set_extent (sprite);
-          menus_ensure_size (sarea, 0);
-          sprwindow_invalidate (sprite);
-
-          if (sprite == tools_brushsprite_ptr && toolwindow_current_tool == &tools_brushpaint)
-            menus_restart_tool ();
-
-          for (int backgrnd_col = 0; backgrnd_col <= 1; backgrnd_col++)
-          { if ((!backgrnd_col && sprite->colourdialogue != 0) ||
-                (backgrnd_col && sprite->bgcolourdialogue != 0))
-            { colourpicker_dialogue dialogue;
-
-              if (!create)
-              { /*Unset transparent if it is currently selected.*/
-                dialogue.flags = 0;
-                ftracef0 ("ColourPicker_UpdateDialogue: setting "
-                    "'transparent'\n");
-                if ((error = os_swix3 (ColourPicker_UpdateDialogue,
-                    colourpicker_UPDATE_TRANSPARENT, backgrnd_col ?
-                      sprite->bgcolourdialogue : sprite->colourdialogue,
-                    &dialogue)) != NULL)
-                { msg = error->errmess;
-                  goto masked;
-                }
+            if (choice == transparency_type_none)
+            { /* Removing a mask/alpha/alpha channel */
+              error = sprite_remove_mask (*sarea, &sid);
+              if (error != NULL)
+              { msg = error->errmess;
+                goto masked;
               }
 
-              /*If creating a mask, set to offering transparent, otherwise to
-                  not.*/
-              dialogue.flags = create?
-                  colourpicker_DIALOGUE_OFFERS_TRANSPARENT: 0;
-              ftracef0 ("ColourPicker_UpdateDialogue: setting 'offers transparent'\n");
-              if ((error = os_swix3 (ColourPicker_UpdateDialogue,
-                  colourpicker_UPDATE_OFFERS_TRANSPARENT, backgrnd_col ?
-                    sprite->bgcolourdialogue : sprite->colourdialogue,
-                    &dialogue)) != NULL)
+              if (header->mode & 0x80000000)
+              { /* Unset wide mask flag as it can cause maskless sprites not to render correctly */
+                header->mode &= ~0x80000000;
+              }
+              if ((bbc_modevar (header->mode, bbc_ModeFlags) & 0xB000) == 0x8000)
+              { /* RGB family with alpha channel has no "mask" to remove, this requires a mode word change */
+                header->mode &= ~0x8000;
+              }
+
+              /* Ensure opaque colour selection */
+              sprite->gcol.alpha = 255;
+              sprite->gcol2.alpha = 255;
+            }
+            else if (current == transparency_type_none && choice == transparency_type_onoffmask)
+            { /* Adding a mask */
+              bytesneeded = psprite_address (sprite)->next; /* Allow for mask being as large as the sprite */
+              if (!menus_ensure_size (sarea, bytesneeded))
+              { msg = msgs_lookup ("PntEG");
+                goto masked;
+              }
+              error = sprite_create_mask(*sarea, &sid);
+              if (error != NULL)
               { msg = error->errmess;
                 goto masked;
               }
             }
+            else
+            { int op, try;
+              unsigned int newmode;
+
+              /* Addition or format change involving alpha or alpha channel */
+              if ((unsigned int) header->mode < 256)
+              { /* Numbered modes not allowed by CreateRemoveAlpha */
+                sprwindow_remove_wastage (sprite);
+                newmode = ((180 >> bbc_modevar (header->mode, bbc_XEigFactor)) << 1) |
+                          ((180 >> bbc_modevar (header->mode, bbc_YEigFactor)) << 14) |
+                          ((1 + bbc_modevar (header->mode, bbc_Log2BPP)) << 27) | 1;
+                if (current == transparency_type_onoffmask)
+                { void *copymask, *realmask;
+                  int slb_bpp = bbc_modevar (header->mode, bbc_Log2BPP), smasksz;
+
+                  /* Hmph, also need to reduce mask to 1bpp */
+                  ftracef1 ("reducing mask to 1bpp from %dbpp\n", 1<<slb_bpp);
+                  smasksz = 4 * (header->width + 1) * (header->height + 1);
+                  if (!flex_alloc ((flex_ptr) &copymask, smasksz))
+                  { msg = msgs_lookup ("PntEG");
+                    goto masked;
+                  }
+                  header = psprite_address (sprite); /* May have flex'd */
+                  realmask = (char *) header + header->mask;
+                  memcpy (copymask, realmask, smasksz);
+
+                  /* Delete old mask, create replacement and fill it */
+                  sprite_remove_mask (*sarea, &sid);
+                  header->mode = newmode;
+                  sprite_create_mask (*sarea, &sid);
+                  psprite_resample_onoffmask (realmask, 1 /* bpp */,
+                                              copymask, 1 << slb_bpp, header);
+                  flex_free ((flex_ptr) &copymask);
+                }
+                else
+                { /* No mask to worry about */
+                  header->mode = newmode;
+                }
+              }
+              for (try = 0; try <= 1; try++)
+              { static_assert(transparency_type_alphamask == 2, "Op wrong");
+                static_assert(transparency_type_alphachannel == 3, "Op wrong");
+                op = (choice == transparency_type_onoffmask) ? 0x80 : (choice << 30);
+                ftracef3 ("alpha op %x on '%s', try %d\n", op, name, try);
+                error = os_swix4r (OS_SpriteOp, SpriteReason_CreateRemoveAlpha | 0x100, *sarea, name, op,
+                                                NULL, NULL, NULL, &bytesneeded);
+                if (error != NULL)
+                { if (error->errnum == ErrorNumber_Sprite_NotEnoughRoom)
+                  { if (!menus_ensure_size (sarea, bytesneeded))
+                    { msg = msgs_lookup ("PntEG");
+                      goto masked;
+                    }
+                    continue; /* Retry with more memory */
+                  }
+                  msg = error->errmess;
+                  goto masked;
+                }
+                break; /* No error, no retry */
+              }
+            }
+
+            /* Restart brush */
+            if (sprite == tools_brushsprite_ptr && toolwindow_current_tool == &tools_brushpaint)
+              menus_restart_tool ();
+
+            menus_ensure_size (sarea, 0);
+            sprwindow_invalidate (sprite);
+
+            /* Fix up colour window dialogue */
+            if (sprite->colourdialogue == 0) colours_set_extent (sprite);
+
+            /* Fix up fore/background colour picker dialogues */
+            for (bgnd = 0; bgnd <= 1; bgnd++)
+            { if ((!bgnd && sprite->colourdialogue) || (bgnd && sprite->bgcolourdialogue))
+              { colourpicker_dialogue settings;
+                colourpicker_d dialogue = bgnd ? sprite->bgcolourdialogue
+                                               : sprite->colourdialogue;
+                if (choice == transparency_type_none)
+                { /* Unset transparent if it is currently selected */
+                  settings.flags = 0;
+                  ftracef0 ("ColourPicker_UpdateDialogue: unsetting 'transparent'\n");
+                  error = os_swix3 (ColourPicker_UpdateDialogue, colourpicker_UPDATE_TRANSPARENT,
+                                    dialogue, &settings);
+                  if (error != NULL)
+                  { msg = error->errmess;
+                    goto masked;
+                  }
+                }
+
+                /* Offering transparent if there's mask/alpha/alpha channel */
+                settings.flags = (choice == transparency_type_none) ? 0
+                                                                    : colourpicker_DIALOGUE_OFFERS_TRANSPARENT;
+                ftracef1 ("ColourPicker_UpdateDialogue: offers transparent = %d\n", settings.flags);
+                error = os_swix3 (ColourPicker_UpdateDialogue, colourpicker_UPDATE_OFFERS_TRANSPARENT,
+                                  dialogue, &settings);
+                if (error != NULL)
+                { msg = error->errmess;
+                  goto masked;
+                }
+              }
+            }
+
+            /* Reflect changes in the colour panel swatch */
+            colourpanel_redraw (window);
           }
-
-          /*Fix MED-xxx J R C 21st Jul 1994*/
-          if (!create)
-          {
-            sprite->gcol.alpha = 255;
-            sprite->gcol2.alpha = 255;
-          }
-
-          colourpanel_redraw (window);
-
-        masked:
+masked:
           if (msg != NULL) werr (FALSE, msg);
         }
         break;
 
         case s_Edit_Palette:
-        { int entries;
+          if (hit[2])
+          { sprite_header *header = psprite_address (sprite);
+            int lb_bpp = bbc_modevar (header->mode, bbc_Log2BPP);
+            int i, entries = ENTRIES (lb_bpp);
+            int *palette;
+            palette_type current = psprite_palette_type (sprite);
+            palette_type choice = (palette_type)(hit[2] - 1);
 
-          /*When deleting the palette, see if it was previously remapped
-            to the artist-friendly layout. If that's detected, the pixel
-            remap will be reversed to the default colours.*/
-          if (psprite_haspal (sprite))
-          { if (colours_try_remap_from_artist_friendly (sprite))
-            { sprite->gcol.colour = colours_get_artist_friendly_colour (sprite->gcol.colour, NULL);
-              sprite->gcol2.colour = colours_get_artist_friendly_colour (sprite->gcol2.colour, NULL);
+            if (current == choice)
+            { modified = FALSE;
+              break;
             }
-          }
+            ftracef2 ("palette type changing from %d to %d\n", current, choice);
 
-          int lb_bpp =
-              bbc_modevar (psprite_address (sprite)->mode, bbc_Log2BPP);
+            if (lb_bpp == 3)
+            { /* Special handling of 8bpp sprites */
+              if (current == palette_type_colour && choice == palette_type_none)
+              { /* When deleting the palette, see if it was previously remapped
+                 * to the artist-friendly layout. If that's detected, the pixel
+                 * remap will be reversed to the default colours.
+                 */
+                if (colours_try_remap_from_artist_friendly (sprite))
+                { sprite->gcol.colour = colours_get_artist_friendly_colour (sprite->gcol.colour, NULL);
+                  sprite->gcol2.colour = colours_get_artist_friendly_colour (sprite->gcol2.colour, NULL);
+                }
+              }
+              if (choice == palette_type_64fixed) entries = 64;
+              else if (choice == palette_type_16fixed) entries = 16;
+              else entries = -256; /* Full colour or greys */
 
-          if (lb_bpp == 3 &&
-              bbc_modevar (SpriteType_New32bpp << 27 | 1, bbc_Log2BPP) != -1)
-          { /*It's a 256 colour sprite on a Risc PC or later,
-              so we'll add a full, 256 entry palette.*/
-            entries = -256;
-          }
-          else
-          { /*Otherwise stick with the historic behaviour*/
-            entries = ENTRIES (lb_bpp);
-          }
+              /* Be careful with 256 grey -> 256 colour as CreateRemovePalette skips writing
+               * out the palette entries since it sees a 256 entry palette already exists.
+               * Delete it to get the defaults (256 colour -> 256 grey is handled below manually).
+               */
+              if (current == palette_type_greyscale && choice == palette_type_colour)
+                menus_set_palette (sprite, entries, NULL);
+            }
+            if (choice == palette_type_none)
+              palette = NULL;
+            else
+              palette = psprite_std_palettes [sprite->file->use_current_palette ? 0 : 1][lb_bpp];
 
-          menus_set_palette (sprite, entries,
-              psprite_haspal (sprite)? NULL:
-              psprite_std_palettes [sprite->file->use_current_palette? 0: 1]
-                [lb_bpp]);
-        }
+            /* Leave the image data alone, this might result in a strangely coloured outcome! */
+            menus_set_palette (sprite, entries, palette);
+
+            /* Go back and replace the colour palette if greys chosen */
+            if (choice == palette_type_greyscale)
+            { static const int N [] = { 0xFFFFFF, 0x555555, 0x111111, 0x010101 };
+
+              header = psprite_address (sprite);
+              entries = 1 << (1 << lb_bpp);
+              palette = (int *) (&header->mode + 1);
+              ftracef2 ("greying %d entry palette at %p", entries, (void *) palette);
+              for (i = 0; i < entries; i++)
+                palette [2*i] = palette [2*i + 1] = i*N [lb_bpp] << 8;
+            }
+            sprite_palette_has_changed (sprite);
+          }
         break;
       }
-      psprite_recalculate_offsets (sprite->file);
+      if (modified) psprite_recalculate_offsets (sprite->file);
       sprwindow_redisplay (sprite, NULL);
     }
     break;
@@ -2608,7 +2697,6 @@ void menus_sprite_handler (void *handle, char *hit)
 void menus_transform_dbox (main_window *window, int which)
 
 { main_sprite *sprite = window->data->sprite.sprite;
-  int mx, my;
   int number = 0;
   double factor = 0.0;
   char buffer[13];
@@ -2620,8 +2708,6 @@ void menus_transform_dbox (main_window *window, int which)
 
   wimpt_noerr (wimp_get_point_info (&mouse));
   ftracef2 ("x %d, y %d\n", mouse.x, mouse.y);
-  mx = mouse.x;
-  my = mouse.y;
 
   wimp_i i;
   char *initvalue = NULL;
@@ -2652,19 +2738,7 @@ void menus_transform_dbox (main_window *window, int which)
 
   /* If last event was a keypress, RISCOS_Lib will open the dbox near */
   /* the caret, which we need to reposition on the sprite window.     */
-  wimp_eventstr *last_event = wimpt_last_event ();
-  if (last_event && last_event->e == wimp_EKEY)
-  { /* We'll set the caret position to the mouse coordinates */
-    wimp_wstate s;
-    wimp_caretstr c;
-    wimp_get_caret_pos (&c);
-    if (c.w != (wimp_w) -1)
-    { wimpt_noerr (wimp_get_wind_state (c.w, &s));
-      c.x = mx - (s.o.box.x0 - s.o.x) - 52;
-      c.y = my - (s.o.box.y1 - s.o.y) + 72;
-      wimpt_noerr (wimp_set_caret_pos (&c));
-    }
-  }
+  nudge_dbox_caret_position (&mouse);
 
   dbox_setfield (transform_d, 0, initvalue);
   dbox_show (transform_d);
@@ -2727,9 +2801,9 @@ void menus_transform_dbox (main_window *window, int which)
   }
 }
 
-void menus_adjust_size (main_sprite *sprite)
+BOOL menus_adjust_size (main_sprite *sprite)
 
-{ BOOL open;
+{ BOOL open, modified = FALSE;
   int rows, columns, old_width, old_height;
   int left, right, top, bottom;
   psprite_info info;
@@ -2903,28 +2977,14 @@ void menus_adjust_size (main_sprite *sprite)
           menus_ensure_size (sarea, 0);
           psprite_recalculate_offsets (sprite->file);
           sprwindow_redisplay (sprite, NULL);
-
-          open = dbox_persist ();
-          if (open)
-          { /* Reset values after right click on Adjust */
-            psprite_read_full_info (sprite, &info);
-            old_height = rows = info.height;
-            old_width = columns = info.width;
-
-            dbox_setnumeric (d, d_Adjust_Cols, columns);
-            dbox_setnumeric (d, d_Adjust_Rows, rows);
-            dbox_setnumeric (d, d_Adjust_Left, 0);
-            dbox_setnumeric (d, d_Adjust_Right, 0);
-            dbox_setnumeric (d, d_Adjust_Top, 0);
-            dbox_setnumeric (d, d_Adjust_Bottom, 0);
-          }
+          modified = TRUE;
         }
-        break;
+        /*fall through*/
 
         case d_Adjust_Cancel:
           open = dbox_persist ();
           if (open)
-          { /* Reset values on right click on Cancel */
+          { /* Reset values after right click */
             psprite_read_full_info (sprite, &info);
             old_height = rows = info.height;
             old_width = columns = info.width;
@@ -3064,6 +3124,7 @@ void menus_adjust_size (main_sprite *sprite)
     }
     dbox_dispose (&d);
   }
+  return modified;
 }
 
 static void print_setcorner (dbox d)
@@ -3522,7 +3583,7 @@ void menus_file_handler (void *handle, char *hit)
               dbox_setnumeric (d, d_File_Number, sarea->number);
               os_swix3 (OS_ConvertFileSize, sarea->size, &sizestring, 32);
               dbox_setfield (d, d_File_Size, sizestring);
-              dbox_setfield (d, d_File_Mod,  yesno (window->data->file.modified));
+              dbox_setfield (d, d_File_Mod, msgs_lookup (window->data->file.modified ? "PntG3": "PntG4"));
               dbox_show (d);
               dbox_raw_eventhandler (d, sprite_file_info_events, NULL);
             }
@@ -3781,53 +3842,8 @@ void menus_file_handler (void *handle, char *hit)
                 break;
               menus_file_has_changed (window);
               sprwindow_set_window_titles (hit_sprite);
+              colours_set_window_titles (hit_sprite);
 
-              /* rename must reset the titles of all the windows open on
-                the sprite */
-              if (hit_sprite->colourdialogue != NULL)
-              { char new_title [128];
-                colourpicker_dialogue dialogue;
-
-                dialogue.title = new_title;
-                sprintf (new_title, msgs_lookup ("PntW7"), spritenamebuffer);
-                ftracef0 ("ColourPicker_UpdateDialogue: setting new title");
-                os_swix3 (ColourPicker_UpdateDialogue,
-                    colourpicker_UPDATE_TITLE, hit_sprite->colourdialogue,
-                    &dialogue);
-              }
-              else if (hit_sprite->colourhandle != NULL)
-              { wimp_winfo winfo;
-                wimp_redrawstr redraw_str;
-                wimp_wstate wstate;
-
-                winfo.w = hit_sprite->colourhandle;
-                wimpt_noerr (paintlib_get_wind_info (&winfo));
-
-                sprintf (winfo.info.title.indirecttext.buffer,
-                    msgs_lookup ("PntW7"), spritenamebuffer);
-
-                /*Force redraw of the title bar.*/
-                wimpt_noerr (wimp_get_wind_state
-                    (hit_sprite->colourhandle, &wstate));
-
-                redraw_str.w = hit_sprite->colourhandle;
-                wimpt_noerr (wimp_getwindowoutline (&redraw_str));
-
-                redraw_str.w = -1;
-                redraw_str.box.y0 = wstate.o.box.y1;
-                wimpt_noerr (wimp_force_redraw (&redraw_str));
-              }
-              if (hit_sprite->bgcolourdialogue != NULL)
-              { char new_title [128];
-                colourpicker_dialogue dialogue;
-
-                dialogue.title = new_title;
-                sprintf (new_title, msgs_lookup ("PntWF"), spritenamebuffer);
-                ftracef0 ("ColourPicker_UpdateDialogue: setting new bgcolour title");
-                os_swix3 (ColourPicker_UpdateDialogue,
-                    colourpicker_UPDATE_TITLE, hit_sprite->bgcolourdialogue,
-                    &dialogue);
-              }
               /*Check if we just renamed a brush sprite as well*/
               toolwindow_brush_check_rename (hit_sprite, spritenamebuffer);
             }
@@ -3918,8 +3934,7 @@ void menus_file_handler (void *handle, char *hit)
             for (sprite = file->sprites; sprite != NULL;
                 sprite = sprite->link)
             { sprwindow_redisplay (sprite, NULL);
-              if (sprite->colourhandle != 0 && sprite->colourdialogue == 0)
-                main_force_redraw (sprite->colourhandle);
+              colours_redraw (sprite);
               main_sprite_window *windows;
               if ((windows = sprite->windows) != NULL)
                 colourpanel_redraw (windows->window);
@@ -4001,12 +4016,6 @@ void menus_icon_proc (void *handle, char *hit)
   }
 }
 
-/*********************************************
- *                                           *
- *  Return updated spritefile menu structure *
- *                                           *
- *********************************************/
-
 static void hack_entry (menu menyoo, int entryno, char *name)
 
 { int TextWidth = main_FILER_TextWidth;
@@ -4028,10 +4037,33 @@ static void hack_entry (menu menyoo, int entryno, char *name)
  entry->iconflags = (wimp_iconflags) (entry->iconflags | wimp_INDIRECT);
 }
 
+static BOOL hack_edit_pal_entry (menu menyoo, int entryno, main_sprite *sprite)
+
+{ BOOL editable, masked;
+  char number[4] = '\0';
+
+  /* Modify the 'Edit colour' menu entry */
+  masked = psprite_hasmask (sprite) && sprite->gcol.colour == 0 && sprite->gcol.alpha == 0;
+  editable = !masked && !sprite->gcol.ecf && psprite_haspal (sprite);
+  if (editable) 
+  { /* Can be specific which colour number will be edited */
+    sprintf (number, "%u", sprite->gcol.colour);
+  }
+  sprintf (Editnumber, msgs_lookup ("PntMR"), number);
+  hack_entry (menyoo, entryno, Editnumber);
+
+  return editable;
+}
+
+/*********************************************
+ *                                           *
+ *  Return updated spritefile menu structure *
+ *                                           *
+ *********************************************/
+
 menu menus_file_maker (void *handle)
 
-{
-  main_window *window =(main_window *) handle;
+{ main_window *window =(main_window *) handle;
   main_file *file = &window->data->file;
   BOOL got_zlib, got_compresspng, got_compressjpeg;
   int len;
@@ -4125,7 +4157,7 @@ menu menus_sprite_maker (void *handle)
 
 { main_window *window = (main_window *) handle;
   main_sprite_window *sprw = &window->data->sprite;
-  BOOL read_only = sprw->read_only;
+  BOOL gcol_editable, read_only = sprw->read_only;
   main_sprite *sprite = sprw->sprite;
   BOOL got_zlib, got_compresspng, got_compressjpeg;
   int i, no_colours = colours_count (sprite);
@@ -4149,6 +4181,9 @@ menu menus_sprite_maker (void *handle)
           1995*/
   menu_setflags (sprite_paint_menu, s_Paint_Sel_Col,
       /*tick?*/ FALSE, /*grey?*/ read_only);
+  gcol_editable = hack_edit_pal_entry (sprite_paint_menu, s_Paint_Edit_Pal, sprite);
+  menu_setflags (sprite_paint_menu, s_Paint_Edit_Pal,
+      /*tick?*/ FALSE, /*grey?*/ !gcol_editable);
 
   menu_setflags (sprite_edit_menu, s_Edit_FlipV,
       /*tick?*/ FALSE, /*grey?*/ read_only);
@@ -4162,8 +4197,6 @@ menu menus_sprite_maker (void *handle)
       /*tick?*/ FALSE, /*grey?*/ read_only);
   menu_setflags (sprite_edit_menu, s_Edit_Shear,
       /*tick?*/ FALSE, /*grey?*/ read_only);
-  menu_setflags (sprite_edit_menu, s_Edit_Adjust,
-      /*tick?*/ FALSE, /*grey?*/ read_only);
   menu_setflags (sprite_edit_menu, s_Edit_InsCol,
       /*tick?*/ FALSE, /*grey?*/ read_only);
   menu_setflags (sprite_edit_menu, s_Edit_InsRow,
@@ -4172,11 +4205,28 @@ menu menus_sprite_maker (void *handle)
       /*tick?*/ FALSE, /*grey?*/ read_only);
   menu_setflags (sprite_edit_menu, s_Edit_DelRow,
       /*tick?*/ FALSE, /*grey?*/ read_only);
+  menu_setflags (sprite_edit_menu, s_Edit_Size,
+      /*tick?*/ FALSE, /*grey?*/ read_only);
+  menu_setflags (sprite_edit_menu, s_Edit_DPI,
+      /*tick?*/ FALSE, /*grey?*/ read_only);
   menu_setflags (sprite_edit_menu, s_Edit_Mask,
-      /*tick?*/ psprite_hasmask (sprite), /*grey?*/ psprite_transparency_type(sprite) == transparency_type_alphachannel);
+      /*tick?*/ FALSE, /*grey?*/ read_only);
   menu_setflags (sprite_edit_menu, s_Edit_Palette,
-      /*tick?*/ psprite_haspal (sprite),
-      /*grey?*/ no_colours > 256 /*was (unsigned) saddr->mode > 255 J R C 6th Oct 1994*/);
+      /*tick?*/ FALSE, /*grey?*/ no_colours > 256);
+
+  /* Tick the palette menu */
+  palette_type ptype = psprite_palette_type (sprite);
+  for (i=0; i<5; i++)
+    menu_setflags (sprite_palette_menu, i + 1,
+        /*tick?*/ ptype == i, /*grey?*/ (i >= 3 && no_colours != 256));
+
+  /* Tick the transparency menu */
+  transparency_type ttype = psprite_transparency_type (sprite);
+  BOOL acposs = psprite_havealphachannels () && no_colours >= 4096 && no_colours != 65536;
+  BOOL amposs = psprite_havealphamasks ();
+  for (i=0; i<4; i++)
+    menu_setflags (sprite_mask_menu, i + 1,
+        /*tick?*/ ttype == i, /*grey?*/ (i == 2 && !amposs) || (i == 3 && !acposs));
 
   menu_setflags (sprite_main_menu, s_Grid,
       /*tick?*/ sprw->gridcol != 255, FALSE);
@@ -4197,25 +4247,117 @@ menu menus_sprite_maker (void *handle)
   menu_setflags (sprite_paint_menu, s_Paint_Show_Col,
       /*tick?*/ FALSE,
       /*grey?*/ read_only);
-  menu_setflags (sprite_paint_menu, s_Paint_Small,
-      /*tick?*/ sprite->coloursize == colours_SIZE/2,
-      /*grey?*/ no_colours > 256);
-  menu_setflags (sprite_paint_menu, s_Paint_Edit_Pal,
-      /*tick?*/ FALSE, /*grey?*/ !(psprite_hastruecolpal (sprite) &&
-      !sprite->gcol.ecf && sprite->gcol.colour < no_colours));
-
-  /*strcpy (rotatebuffer, "90");
-  strcpy (scalebuffer, "1");
-  strcpy (shearbuffer, "0")*/
 
   help_register_handler (&help_simplehandler, (void *) "EDIT");
 
   return sprite_main_menu;
 }
 
+/*********************************************
+ *                                           *
+ *  Return updated colours menu structure    *
+ *                                           *
+ *********************************************/
+
+menu menus_colours_maker (void *handle)
+
+{ main_sprite *sprite = (main_sprite *) handle;
+  BOOL gcol_editable;
+
+  gcol_editable = hack_edit_pal_entry (colours_main_menu, s_Colours_Edit_Pal, sprite);
+  menu_setflags (colours_main_menu, s_Colours_Edit_Pal,
+      /*tick?*/ FALSE,
+      /*grey?*/ !gcol_editable);
+
+  menu_setflags (colours_main_menu, s_Colours_Small,
+      /*tick?*/ sprite->coloursize == colours_SIZE/2,
+      /*grey?*/ FALSE);
+
+  help_register_handler (&help_simplehandler, (void *) "COLM");
+
+  return colours_main_menu;
+}
+
+/***************************************************************************
+ *                                                                         *
+ *  Colours window menu handler.                                           *
+ *                                                                         *
+ ***************************************************************************/
+
+void menus_colours_handler (void *handle, char *hit)
+
+{ main_sprite *sprite = (main_sprite *) handle;
+
+  ftracef0 ("menus_colours_handler\n");
+
+  switch (hit [0])
+  { case s_Colours_Small:
+      ftracef0 ("Toggle colour size\n");
+      sprite->coloursize =
+          sprite->coloursize == colours_SIZE? colours_SIZE/2: colours_SIZE;
+
+      main_current_options.colours.small_colours =
+          sprite->coloursize != colours_SIZE;
+
+      colours_set_extent (sprite);
+    break;
+
+    case s_Colours_Edit_Pal:
+      if (hit [1])
+      { sprite_header *spr = psprite_address (sprite);
+        int colour = (&spr->mode + 1) [sprite->gcol.colour*2];
+        wimp_emask emask;
+
+        ftracef0 ("Edit colour\n");
+        /* Enable nulls, so slider drags work */
+        event_setmask ((wimp_emask) (((emask = event_getmask ()) & ~wimp_EMNULL)));
+
+        dboxtcol (&colour, /*allow transparent?*/ FALSE,
+            msgs_lookup ("PntW8"), &Apply_Colour, (void *) sprite);
+
+        event_setmask (emask);
+      }
+    break;
+  }
+}
+
 /******************************************
  * Initialise the static menu structures  *
  ******************************************/
+
+BOOL make_menustring_from_msgs (const char *bodytag, char *buf, size_t bufsz)
+
+{ char  *msg;
+  size_t i = 0, len = 0;
+
+  if ((strlen (bodytag) > 9) || bufsz == 0)
+    return TRUE; /* Buffer overflow */
+
+  buf[0] = '\0';
+  while (i < 100)
+  { char tag[12];
+    sprintf (tag, "%s%zu", bodytag, i);
+    msg = msgs_lookup (tag);
+    if (!msg || strcmp (msg, tag) == 0)
+      break;
+    /* Allow a | separator mid way through the menu */
+    if (msg[0] == '|' && len > 0)
+    { buf[len - 1] = '\0'; /* Overwrite the comma */
+      len--;
+    }
+    len += strlen (msg) + 1;
+    if (len >= bufsz)
+      return TRUE; /* Buffer overflow */
+    strcat (buf, msg);
+    strcat (buf, ",");
+    i++;
+  }
+  /* Remove the trailing comma */
+  if (len > 0)
+    buf[len - 1] = '\0';
+
+  return FALSE;
+}
 
 static menu make_menu2 (char *titletag, char *bodytag)
 
@@ -4234,6 +4376,7 @@ static menu make_menu1 (char *titletag, char *body)
 void menus_init (void)
 
 { menu temp2, temp3, temp4, temp5;
+  char definition[128];
 
   ftracef0 ("init_menus_init\n");
 
@@ -4247,6 +4390,8 @@ void menus_init (void)
   menu_make_writeable (temp2, 1, spritenamebuffer, 13, "A~ ");
   menu_submenu (sprite_selection_menu, m_Sprite_Rename, temp2);
   menu_submenu (spritefile_main_menu, m_Sprite, sprite_selection_menu);
+
+  colours_main_menu = make_menu2 ("PntMP", "PntMQ");
 
   filedisplay_menu = make_menu2 ("PntM8", "PntM9");
   menu_submenu (spritefile_main_menu, m_Display, filedisplay_menu);
@@ -4284,6 +4429,16 @@ void menus_init (void)
   temp5 = make_menu1 ("PntMJ", "?");
   menu_make_writeable (temp5, 1, shearbuffer, 12, "A0-9\\-.eE");
   menu_submenu (sprite_edit_menu, s_Edit_Shear, temp5);
+
+  if (!make_menustring_from_msgs ("NEWPAL", definition, sizeof (definition)))
+  { sprite_palette_menu = make_menu1 ("PntG5", definition);
+    menu_submenu (sprite_edit_menu, s_Edit_Palette, sprite_palette_menu);
+  }
+
+  if (!make_menustring_from_msgs ("NEWTRA", definition, sizeof (definition)))
+  { sprite_mask_menu = make_menu1 ("PntG2", definition);
+    menu_submenu (sprite_edit_menu, s_Edit_Mask, sprite_mask_menu);
+  }
 
   menu_submenu (sprite_main_menu, s_Edit, sprite_edit_menu);
 

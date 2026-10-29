@@ -43,10 +43,10 @@
 #include "kernel.h"
 #include "swis.h"
 
-#include "macros.h"
-#include "messages.h"
-#include "twimp.h"
-#include "objects/gadgets.h"
+#include "tboxlibint/macros.h"
+#include "tboxlibint/messages.h"
+#include "tboxlibint/twimp.h"
+#include "tboxlibint/objects/gadgets.h"
 
 #include "glib.h"
 #include "riscos_uti.h"
@@ -464,8 +464,8 @@ _kernel_oserror *textarea_plot(TextArea *tdata)
 
     box.xmin = tdata->hdr.xmin;
     box.ymin = tdata->hdr.ymin;
-    box.xmax = tdata->hdr.xmax;
-    box.ymax = tdata->hdr.ymax;
+    box.xmax = tdata->hdr.xmax - 1; /* Make inclusive for OS_Plot */
+    box.ymax = tdata->hdr.ymax - 1; /* Make inclusive for OS_Plot */
     label.bbox = box;
     work_to_screen(&box, &state);
 

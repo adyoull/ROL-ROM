@@ -51,7 +51,7 @@
 /***   Function definitions                                                            ***/
 /***                                                                                   ***/
 /*****************************************************************************************/
-int                     PCCardFS_MiscOp(_kernel_swi_regs *);
+int                     Do_MiscOp(_kernel_swi_regs *);
 
 int                     MiscOp__Mount(_kernel_swi_regs *);
 void                    MiscOp__PollChanged(_kernel_swi_regs *);

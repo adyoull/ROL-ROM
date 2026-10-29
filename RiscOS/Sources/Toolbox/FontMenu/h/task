@@ -23,11 +23,11 @@
 #define __task_h
 
 #ifndef __toolbox_h
-#include "objects.toolbox.h"
+#include "tboxlibint/objects/toolbox.h"
 #endif
 
 #ifndef __fontmenu_h
-#include "objects.fontmenu.h"
+#include "tboxlibint/objects/fontmenu.h"
 #endif
 
 #ifndef __object_h

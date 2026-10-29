@@ -421,7 +421,7 @@ LenTextCapacityUnknown  EQU (.-TextCapacityUnknown)
 
         ALIGN
 
-AliasFrom       DCB "Alias$Devices", 0
+AliasFrom       DCB "Alias$$Devices", 0
 AliasTo         DCB "%SCSIDevices"
 
         ALIGN
@@ -492,7 +492,7 @@ ModIn_10
         BICVC   R11,R3,R14              ; Zap the CMOS RAM base
         MOVVS   R11,#0                  ; R11 now holds the podule base address (for sync access)
 ModIn_20
-        BIC     R11,R11,#PoduleSpeedMask  ; Reduce to slow access address from sync.
+        SUB     R11,R11,#PoduleSyncSlowDelta ; Reduce to slow access address from sync.
 
         SWI     XSCSI_LogList           ; Ask ScsiLog for a list of Podule base
         MOVVS   R0,#0                   ; addresses
@@ -2627,7 +2627,7 @@ SoftResetCard
         MOV     R3,R5,LSR #14
         AND     R3,R3,#3                ; Deduce podule number
       |
-        ADD     R3,R5,#PoduleSpeedMask  ; Bug in Iyonix - only Sync base accepted
+        ADD     R3,R5,#PoduleSyncSlowDelta ; Bug in Podule Manager 1.60-1.69 - only Sync base accepted
       ]
         SWI     XPodule_CallLoader
 
@@ -2915,7 +2915,7 @@ FreezeHardware
         MOV     R3,R5,LSR #14           ;
         AND     R3,R3,#3                ; Podule number
       |
-        ADD     R3,R5,#PoduleSpeedMask  ; Bug in Iyonix - only Sync base accepted
+        ADD     R3,R5,#PoduleSyncSlowDelta ; Bug in Podule Manager 1.60-1.69 - only Sync base accepted
       ]
         SWI     XPodule_CallLoader
 

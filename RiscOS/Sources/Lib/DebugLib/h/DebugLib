@@ -136,7 +136,7 @@
     extern void _dprintf(const char *, const char * /*format*/, ...);
     extern void _dprintf_raw(void *, const char * /*format*/, ...);
     extern void _dfprintf(const char *, debug_device stream, const char * /*format*/, ...);
-    extern void _dvprintf(const char *area_level, const char *format, const va_list arg);
+    extern void _dvprintf(const char *area_level, const char *format, va_list arg);
 #    pragma -v0 /* back to the default */
 
     extern void ddumpbuf(const char *area_level, const void *buffer, size_t size, size_t offset);

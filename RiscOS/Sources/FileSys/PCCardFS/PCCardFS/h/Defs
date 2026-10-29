@@ -103,8 +103,6 @@
 /***   PCCardFS Implementation Configuratuions                                         ***/
 /***                                                                                   ***/
 /*****************************************************************************************/
-#define  PCCARDFS_VERSION               (1.00 *100)     /* ie   1.00                     */
-
 #define  HARD_DISC_USES_FIQ             FALSE
 #define  FLOPPY_USES_FIQ                FALSE
 #define  USE_SCRATCH_SPACE_ONLY         FALSE
@@ -152,49 +150,10 @@
 
 /*****************************************************************************************/
 /***                                                                                   ***/
-/***   SWIs used by PCMCIA Driver code                                                 ***/
+/***   SWIs provided by PCMCIA Driver code                                             ***/
 /***                                                                                   ***/
 /*****************************************************************************************/
-#define  OS_CLI                         0x00000005
-#define  OS_Byte                        0x00000006
-#define  OS_Word                        0x00000007
-#define  OS_File                        0x00000008
-         #define  FileType__TEXT                0xFFF
-
-#define  OS_Find                        0x0000000D
-
-#define  OS_Module                      0x0000001E
-         #define  DELETE                        0x04
-         #define  CLAIM_RMA_SPACE               0x06
-         #define  FREE_RMA_SPACE                0x07
-
-#define  OS_FSControl                   0x00000029
-         #define  FS_CONTROL__SELECT_FS         0x00E
-         #define  FS_CONTROL__REMOVE_FS         0x010
-
-#define  OS_CallEvery                   0x0000003C
-#define  OS_RemoveTickerEvent           0x0000003D
-#define  OS_ClaimDeviceVector           0x0000004B
-#define  OS_ReleaseDeviceVector         0x0000004C
-#define  OS_AddCallBack                 0x00000054
-#define  OS_Confirm                     0x00000059
-
-#define  FileCore_DiscOp                0x00040540
-#define  FileCore_Create                0x00040541
-#define  FileCore_Drives                0x00040542
-#define  FileCore_FreeSpace             0x00040543
-#define  FileCore_DescribeDisc          0x00040545
-#define  FileCore_LayoutStructure       0x00040548
-#define  FileCore_MiscOp                0x00040549
-
-#define  DOSFS_LayoutStructure          0x00044B01
-
 #define  PCMCIA_CIS                     0x00047502
 #define  PCMCIA_Read                    0x00047503
 #define  PCMCIA_Write                   0x00047504
 #define  PCMCIA_FSOp                    0x00047507
-
-#define  MessageTrans_FileInfo          0x00041500
-#define  MessageTrans_OpenFile          0x00041501
-#define  MessageTrans_CloseFile         0x00041504
-#define  MessageTrans_ErrorLookup       0x00041506

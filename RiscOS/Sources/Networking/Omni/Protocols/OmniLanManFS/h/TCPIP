@@ -29,7 +29,7 @@
 /* Event routine is called with: */
 /* r[0] = 19 */
 /* r[1] = reason code */
-#define Socket_Async_Event 1    /* input/accept waiting - SIGIO */
-#define Socket_Urgent_Event 2   /* Out of Band data - SIGURG */
-#define Socket_Broken_Event 3   /* Broken connection - SIGPIPE */
+#define Socket_Async_Event  1 /* input/accept waiting - SIGIO */
+#define Socket_Urgent_Event 2 /* Out of Band data - SIGURG */
+#define Socket_Broken_Event 3 /* Broken connection - SIGPIPE */
 /* r[2] = socket */

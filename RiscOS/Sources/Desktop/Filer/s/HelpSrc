@@ -14,7 +14,7 @@
 ;
         SUBT    > <wini>arm.Filer.HelpSrc
 
-        [ International_Help = 0
+        [ :LNOT: international_help
 
 Filer_OpenDir_Help
         =       "*", TokenEscapeChar,Token0
@@ -114,6 +114,15 @@ Filer_DClickHold_Syntax
         =       TokenEscapeChar,Token0
         =       " delay in cs", 0
 
+Filer_Visibility_Help
+        =       "*", TokenEscapeChar,Token0
+        =       " sets the visibility of special directories.", 13
+
+Filer_Visibility_Syntax
+        =       "Syntax: *"
+        =       TokenEscapeChar,Token0
+        =       " [-IncludeOS|-ExcludeOS]", 0
+
 Desktop_Filer_Help
         =       "The Filer is the Desktop file management tool.",13
         =       "Do not use *",TokenEscapeChar,Token0,","
@@ -150,6 +159,9 @@ Filer_Layout_Syntax     DCB "SFLRLAY",0
 
 Filer_DClickHold_Help   DCB "HFLRDCH",0
 Filer_DClickHold_Syntax DCB "SFLRDCH",0
+
+Filer_Visibility_Help   DCB "HFLRVIS",0
+Filer_Visibility_Syntax DCB "SFLRVIS",0
 
 Desktop_Filer_Help      DCB "HFLRDFL",0
 Desktop_Filer_Syntax    DCB "SFLRDFL",0

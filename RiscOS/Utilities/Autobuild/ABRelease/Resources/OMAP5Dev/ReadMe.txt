@@ -1,13 +1,25 @@
 RISC OS Open Release Archive
 ============================
 
-This is the OMAP5 (OMAP543x, ISEE IGEPv2) development ROM image. It is a 
+This is the OMAP5 (OMAP5432EVM, ISEE IGEPv5) development ROM image. It is a 
 bleeding-edge build which comes from the latest revisions of all the 
 relevant sources in our source code repository and is completely untested.
 
 Using this ROM image in your board should only be done if you are confident
 that you know what you are doing! It is likely to be functionally incomplete
 and probably unstable in various ways.
+
+
+How to install the ROM image
+============================
+
+The easiest way to install the ROM image onto an SD card is to use the
+included !SDCreate application. If you have the RISC OS 5 USB mass storage
+drivers then !SDCreate can write the image straight to an SD card.
+
+Alternatively you can create a disc image file which can then be written to a
+card using any ordinary Windows/Linux/Mac PC. For more information, including
+a description of the SD card structure, see the !SDCreate help file.
 
 
 The 'InstallHD4' script, and setting up a !Boot sequence
@@ -17,7 +29,7 @@ For details of how to setup up a !Boot sequence for your OMAP5 machine, please
 see the 'Putting the HardDisc4 image onto a USB drive' section of this wiki
 page:
 
-  http://www.riscosopen.org/wiki/documentation/show/Generic%20OMAP%20port%20setup%20information
+  https://www.riscosopen.org/wiki/documentation/show/Generic%20OMAP%20port%20setup%20information
 
 The 'InstallHD4' script supplied with this archive is intended to be used in
 conjunction with the installation steps given on the above page.
@@ -31,7 +43,7 @@ memory chip so that they are kept when the power is turned off. This
 requires a small carrier board to be plugged in, which you can obtain for
 a few pounds from
 
-  http://www.riscosopen.org/content/sales/cmos-widgets
+  https://www.riscosopen.org/content/sales/cmos-widgets
 
 or your RISC OS dealer.
 

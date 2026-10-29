@@ -226,6 +226,8 @@ KeyNo_DollarSign                * &20E ; 3599
 KeyNo_EuroSign                  * &20F ; 3855
 KeyNo_LidClosed                 * &210 ; 4111
 KeyNo_Power                     * &211 ; 4367
+KeyNo_Sleep                     * &212 ; 4623
+KeyNo_WakeUp                    * &213 ; 4879
 
 ; Internal key numbers (OS_Byte 121, 122, 129, BASIC negative INKEY)
 ; Note that the symbol names have been assigned based upon the interpretation
@@ -379,6 +381,8 @@ KeyScan_DollarSign              * 3599 ; -3600  &20E
 KeyScan_EuroSign                * 3855 ; -3856  &20F
 KeyScan_LidClosed               * 4111 ; -4112  &210
 KeyScan_Power                   * 4367 ; -4368  &211
+KeyScan_Sleep                   * 4623 ; -4624  &212
+KeyScan_WakeUp                  * 4879 ; -4880  &213
 
 
         OPT     OldOpt

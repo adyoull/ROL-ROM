@@ -24,7 +24,7 @@
 #define __object_h
 
 #ifndef __wimp_h
-#include "twimp.h"
+#include "tboxlibint/twimp.h"
 #endif
 
 typedef struct _coords {

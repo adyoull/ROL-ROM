@@ -41,7 +41,7 @@ struct fwtype
 {
     struct fwtype    *fw_next;
     int		      fw_number;
-    char	      fw_name[16];	/* CE - 25/11/96 ; added (description) */
+    char	      fw_name[IFNAMSIZ];	/* CE - 25/11/96 ; added (description) */
     int		      fw_refcount;
     int		      fw_validate;
     int		      fw_dovalidate;
@@ -63,7 +63,7 @@ struct fw
     int		     fw_rssock;
     int		     fw_rssock1;
     int		     fw_ifcnt;
-    char	     fw_ifunit[16][16];
+    char	     fw_ifunit[16][IFNAMSIZ];
     u_long	     fw_ifaddrs[16];
     u_long	     fw_ifbcast[16];
     struct address_q *fw_netadrs;
@@ -74,7 +74,7 @@ struct serial_if
 {
   int		serial_if_request;	/* 1=> bring up interface */
   int		serial_if_action;	/* reason code for interface state change */
-  char		serial_if_name[16];	/* name of interface to use */
+  char		serial_if_name[IFNAMSIZ];	/* name of interface to use */
 };
 
 struct rs_msg

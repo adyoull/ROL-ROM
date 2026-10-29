@@ -12,7 +12,7 @@
 | See the License for the specific language governing permissions and
 | limitations under the License.
 |
-WimpSlot -min 2048k
 Dir <Obey$Dir>
+Echo Exporting toolboxlib from <Obey$Dir> ...
 amu_machine export_hdrs
 amu_machine export_libs

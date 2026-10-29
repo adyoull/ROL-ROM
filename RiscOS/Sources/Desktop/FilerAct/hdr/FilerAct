@@ -69,6 +69,8 @@ Action_OptionNewer      *       &08
 Action_OptionRecurse    *       &10
 Action_OptionConfirmDeletes *   &20
 Action_OptionFaster     *       &40
+Action_OptionNeverProxy *       &80 ; RISC OS Select
+Action_OptionExcludeOS  *      &100
 
 ;
 ; Details of Message_FilerControlAction
@@ -76,6 +78,9 @@ Action_OptionFaster     *       &40
 ; Control       Meaning
 ; 0             Just acknowledge this if you are an action window
 ; 1             Show your action window at the top of the window stack
+; 2             Hide the action window (verbose off)
+; 3             Showing OS application dirs (not hidden)
+; 4             Hiding OS application dirs
 ;
 
 Filer_Action_Memory_CopyRename  *       98304

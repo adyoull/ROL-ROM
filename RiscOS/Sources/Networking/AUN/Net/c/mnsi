@@ -536,7 +536,7 @@ static void mns_showports(int argc, char **argv)
 /******************************************************************************/
 
 
-int tick_handler(_kernel_swi_regs *r, void *pw)
+_kernel_oserror *tick_handler(_kernel_swi_regs *r, void *pw)
 {
 /*
  * cmhg ticker interrupt handler
@@ -557,7 +557,7 @@ int tick_handler(_kernel_swi_regs *r, void *pw)
    check_rxcbs();
    check_txcbs();
 
-   return 1;
+   return NULL;
 
 } /* tick_handler() */
 
@@ -615,10 +615,10 @@ static void read_ifs(int print, int all)
  *    None
  */
 
-   int s, n, eco, no_econet_clock;
+   int s, eco, no_econet_clock;
    char buf[512], name[12];
    struct ifconf ifc;
-   struct ifreq ifreq, *ifr;
+   struct ifreq ifreq, *ifr, *end;
    struct sockaddr_in *sin;
    u_long addr;
    int inmap, net, station, first = 1;
@@ -633,7 +633,7 @@ static void read_ifs(int print, int all)
    ifc.ifc_buf = buf;
 
    /* get the interface info list from the Internet module */
-   if (socketioctl(s, OSIOCGIFCONF, (char *)&ifc) < 0)
+   if (socketioctl(s, SIOCGIFCONF, (char *)&ifc) < 0)
    {
       socketclose(s);
       return;
@@ -653,18 +653,19 @@ static void read_ifs(int print, int all)
    mns.mns_ifcnt = 0;
    mns.mns_econetipadr = 0;
    ifr = ifc.ifc_req;
+   end = (struct ifreq *) (ifc.ifc_buf + ifc.ifc_len);
 
    /* step forwards through interface info list */
-   for (n = ifc.ifc_len / sizeof (struct ifreq); n > 0; n--, ifr++)
+   while (ifr < end)
    {
-      if (((struct osockaddr *)&ifr->ifr_addr)->sa_family != AF_INET)
-         continue;
+      if (((struct sockaddr *)&ifr->ifr_addr)->sa_family != AF_INET)
+         goto nextifr;
 
       ifreq = *ifr;
       /* Ignore the loopback interface */
       if (socketioctl(s, SIOCGIFFLAGS, (char *)&ifreq) < 0 ||
                                                  ifreq.ifr_flags & IFF_LOOPBACK)
-         continue;
+         goto nextifr;
 
       if (print)
       {
@@ -726,11 +727,19 @@ static void read_ifs(int print, int all)
       mns.mns_ifaddrs[(mns.mns_ifcnt)++] = sin->sin_addr.s_addr;
 next:
       first = 0;
+nextifr:
+#ifndef COMPAT_INET4
+      if (ifr->ifr_addr.sa_len)
+      {
+         /* Interface has a variable sized address, adjust the pointer to skip */
+         ifr = (struct ifreq *)((caddr_t)ifr + ifr->ifr_addr.sa_len - sizeof(struct sockaddr));
+      }
+#endif
+      ifr++;
    }
 
+   /* close the socket: we only opened it to get the info */
    socketclose(s);
-   return;
-
 } /* read_ifs() */
 
 /******************************************************************************/

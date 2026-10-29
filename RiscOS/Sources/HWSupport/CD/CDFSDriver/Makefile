@@ -13,26 +13,15 @@
 # limitations under the License.
 #
 # Makefile for CDFS Driver
-#
-# ***********************************
-# ***    C h a n g e   L i s t    ***
-# ***********************************
-# Date       Name   Description
-# ----       ----   -----------
-# 25-May-94  AMcC   Created.
-# 23-Feb-95  AMcC   Resources now copied to CDFSRes
-# 29-Nov-95  RWB    Added install: option
-# 05-Nov-02  BJGA   Now uses shared makefiles
 
 COMPONENT  = CDFSDriver
 HEADER1    = CDROM
 HEADER2    = CDErrors
 ASMCHEADER1 = CDErrors
-EXPORTS    = ${C_EXP_HDR}.${ASMCHEADER1}
-RESFSDIR   = ${RESDIR}.CDFSDriver.${TARGET}
+EXPORTS    = ${C_EXP_HDR}${SEP}${ASMCHEADER1}${SUFFIX_HEADER}
+RESFSDIR   = ${RESDIR}${SEP}CDFSDriver${SEP}${TARGET}
 ROM_SOURCE = Main.s
 
-include StdTools
 include AAsmModule
 
 # Dynamic dependencies:

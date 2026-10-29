@@ -38,6 +38,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "kernel.h"
+#include "swis.h"
 
 #include "Defs.h"
 #include "Structs.h"
@@ -53,7 +54,7 @@
 /***  Static variables defined for this code module.                                   ***/
 /***                                                                                   ***/
 /*****************************************************************************************/
-static char             Messages[] = "Resources:$.Resources.PCCardFS.Messages";
+static const char Messages[] = "Resources:$.Resources.PCCardFS.Messages";
 
 
 /*****************************************************************************************/

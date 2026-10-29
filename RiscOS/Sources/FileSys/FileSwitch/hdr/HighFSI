@@ -180,6 +180,11 @@ OSFile_ReadWithTypePath *       21      ; Uses supplied path
 OSFile_ReadWithTypePathVar *    22      ; Uses supplied path var
 OSFile_ReadWithTypeNoPath *     23      ; Uses no path
 OSFile_ReadBlockSize    *       24      ; natural block size of a file
+OSFile_WriteGUID        *       25      ;              --+
+OSFile_ReadGUID         *       26      ; Uses File$Path |
+OSFile_ReadGUIDPath     *       27      ;                } Cerilica
+OSFile_ReadGUIDPathVar  *       28      ;                |
+OSFile_ReadGUIDNoPath   *       29      ;              --+
 
 ; Skip 36 when we get there. It is used by a virus which relies on getting
 ; VS back when it's not active, and VC when it is.
@@ -189,11 +194,11 @@ load_at_own     *       -1      ; Load at file's own address
 
 
 ; Object type (r0 in OSFile)
-; Must not collide with object_image in FileSwBody
 
 object_nothing   *      0
 object_file      *      1
 object_directory *      2
+object_image     *      (object_file :OR: object_directory)
 
 
 ; Attribute bits (r5 in OSFile)
@@ -365,17 +370,6 @@ RDE_attr        #       4
 RDE_type        #       4
 RDE_name        #       0
 
-
-; File type definitions (real defs in Documents.Allocation.DateDoc)
-; =====================
-
-Absolute_LoadAddr  * &FFFFF800
-Sprite_LoadAddr    * &FFFFF900
-BASIC_LoadAddr     * &FFFFFB00
-Transient_LoadAddr * &FFFFFC00
-Data_LoadAddr      * &FFFFFD00
-Command_LoadAddr   * &FFFFFE00
-Text_LoadAddr      * &FFFFFF00
 
 EOF_char * &FE                  ; Unfortunately, &1FE isn't an immediate value
 

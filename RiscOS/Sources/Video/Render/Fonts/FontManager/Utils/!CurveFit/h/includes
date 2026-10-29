@@ -18,11 +18,14 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "riscoslib:h.os"
-#include "riscoslib:h.bbc"
-#include "riscoslib:h.flex"
-#include "riscoslib:h.sprite"
-#include "riscoslib:h.trace"
-#include "riscoslib:h.wimp"
-#include "riscoslib:h.wimpt"
+#include "os.h"
+#include "bbc.h"
+#include "flex.h"
+#include "sprite.h"
+#include "trace.h"
+#include "wimp.h"
+#include "wimpt.h"
 
+/* Hidden exports from alloc.h */
+extern void __heap_checking_on_all_deallocates(BOOL);
+extern void __heap_checking_on_all_allocates(BOOL);

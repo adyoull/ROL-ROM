@@ -19,7 +19,6 @@ COMPONENT  = PDriver
 ROM_SOURCE = PDriver.s
 HEADER1    = PDriver
 
-include StdTools
 include AAsmModule
 
 # Dynamic dependencies:

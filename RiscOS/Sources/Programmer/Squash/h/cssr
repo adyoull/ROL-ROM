@@ -38,9 +38,14 @@
 
 #include "defs.h"
 
+/*
+ * Required work space size
+ */
+#define COMP_WORKSZ     (31 * 1024)
+
 typedef struct {
-        int     starting:1,             /* A flag to say if we've just started */
-                output_caller:3;        /* Where output_code was called from */
+        int     starting:1;             /* A flag to say if we've just started */
+        unsigned output_caller:3;       /* Where output_code was called from */
         int     offset;                 /* The bit position in the output mini buffer */
         char    buf[BITS + 1];          /* The output buffer */
         /* State for the compress itself */
@@ -57,9 +62,11 @@ typedef struct {
         short   code_table[HASH_RETRY];
 } compress_state;                       /* The state to be maintained between calls to compress */
 
+size_t compress_maximum_output_size(size_t input_size);
+
 extern output_result compress_store_store
 (
-        char **input,                   /* Updated to show first byte unused */
+        unsigned char **input,          /* Updated to show first byte unused */
         unsigned int input_length,
         char *output,
         unsigned int *output_length,    /* Updated to show amount of output used */

@@ -2286,7 +2286,7 @@ CALL2REAL                              ; Return after CALL and USR
         MOVVC   PC,R14
         MOV     R14,R0
         B       MSGERR
-        DCD     &BA51C005
+BASICID DCD     &BA51C005
 CALL2   B       CALL2REAL              ;0th entry in table is return address
 ;words offset from ARGP
         &       STRACC

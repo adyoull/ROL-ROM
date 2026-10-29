@@ -966,12 +966,14 @@ MESSAGE_HELPREQUEST%=&502                 :REM Message constants
 MESSAGE_HELPREPLY%=&503                   :REM Message constants
 MESSAGE_MODECHANGE%=&400C1                :REM Message constants
 MESSAGE_SAVEDESKTOP%=&A                   :REM Message constants
+MESSAGE_WINDOWINFO%=&400CC                :REM Message constants
 
 REM Initialise application
 Block%!0=MESSAGE_SAVEDESKTOP%
 Block%!4=MESSAGE_HELPREQUEST%
 Block%!8=MESSAGE_MODECHANGE%
-Block%!12=MESSAGE_QUIT%
+Block%!12=MESSAGE_WINDOWINFO%
+Block%!16=MESSAGE_QUIT%
 SYS "Wimp_Initialise",310,&4B534154,FNmsg_get("_TaskName"),Block% TO WimpVersion%,TaskHandle%
 
 REM Wimp-based Error handling
@@ -1235,6 +1237,8 @@ CASE Block%!16 OF
   BPUT#file%,"Run "+$(Block%)
  WHEN MESSAGE_MODECHANGE%:
   PROCwimp_getmodeinfo
+ WHEN MESSAGE_WINDOWINFO%:
+  PROCwimp_sendwindowinfo(Block%)
  WHEN MESSAGE_HELPREQUEST%:
   text$="":handle%=Block%!4:ref%=Block%!8
   CASE Block%!32 OF
@@ -1260,6 +1264,24 @@ CASE Block%!16 OF
    SYS "Wimp_SendMessage",17,Block%,handle%
   ENDIF
 ENDCASE
+ENDPROC
+
+DEF PROCwimp_sendwindowinfo (Block%)
+REM Reply to the WindowInfo message if required sprite exists
+LOCAL sprite$,flags%,msgsize%,maxtextlen%
+sprite$="chars"
+SYS "XWimp_SpriteOp",24,,"ic_"+sprite$ TO;flags%
+IF (flags% AND 1)=0 THEN
+ msgsize%=56
+ maxtextlen%=msgsize%-36       :REM +36 is start of text in Block%
+ Block%!0=msgsize%
+ Block%!12=Block%!8
+ Block%!16=MESSAGE_WINDOWINFO%
+ Block%!24=0
+ $(Block%+28)=LEFT$(sprite$+CHR$(0),8)
+ $(Block%+36)=LEFT$(FNmsg_get("_TaskName")+CHR$(0),maxtextlen%)
+ SYS "Wimp_SendMessage",17,Block%,Block%!4
+ENDIF
 ENDPROC
 
 DEF PROCwimp_seticontext (window%,icon%,text$)

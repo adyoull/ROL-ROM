@@ -35,6 +35,7 @@
 #include <time.h>                               /* for clock             */
 #include <errno.h>
 #include <stdbool.h>
+#include <stddef.h>
 
 /* IMPORTS */
 extern int main(int argc, char **argv);         /* the point of it all   */
@@ -132,6 +133,14 @@ time_t time(time_t *timer)
 }
 
 /* system dependent I/O routines ... */
+
+char *decimal_point = ".";
+
+static struct _init_flags {
+    char alloc_finalised;
+    char getenv_finalised;
+    char error_recursion;
+} _init_flags;
 
 /* Riscos has a second distinguished FILEHANDLE value, to indicate that  */
 /* a file is a keyboard and/or vdu, which can't be read or written using */
@@ -253,7 +262,8 @@ bool _sys__assert(const char *s, const char *expr, const char *func, const char 
         if (funclen < 0) funclen = 0;
         exprlen = min(exprlen, 251-len-funclen-filelen);
         memcpy(expr2, expr, exprlen);
-        memcpy(func2, func, funclen);
+        if (func) /* Is NULL when called from _assert() */
+            memcpy(func2, func, funclen);
         memcpy(file2, file, filelen);
         expr2[exprlen]='\0';
         func2[funclen]='\0';
@@ -264,7 +274,6 @@ bool _sys__assert(const char *s, const char *expr, const char *func, const char 
     return _desktop_report(buffer, NULL);
 }
 
-static int _error_recursion;
 int _sys_msg_1(const char *s, const char *but)
 {
     if (istty(stderr->__file))
@@ -274,14 +283,14 @@ int _sys_msg_1(const char *s, const char *but)
     }
 
     /* write out s carefully for intimate system use.                      */
-    if ((stderr->__flag & _IOWRITE) && !_error_recursion)
+    if ((stderr->__flag & _IOWRITE) && !_init_flags.error_recursion)
     {
-        _error_recursion = 1;
+        _init_flags.error_recursion = 1;
         fputc('\n', stderr);
         while (*s >= ' ')
             fputc(*s++, stderr);
         fputc('\n', stderr);
-        _error_recursion = 0;
+        _init_flags.error_recursion = 0;
     }
     else
     {   _ttywrite((unsigned char *)"\n", 1, 0);
@@ -656,7 +665,7 @@ int system(const char *string)
 #ifdef DDE
           type = CHAIN;
 #else
-          _lib_shutdown();
+          _armsys_lib_shutdown();
           _kernel_system(string, CHAIN);
           /* which never returns */
 #endif
@@ -685,14 +694,24 @@ int system(const char *string)
                 }
             }
         }
-    } else {
+    }
+    if (!cmd_string) {
+        /* Either we don't think DDEUtils is needed, or something went wrong
+           with our attempt to use it. Flush any partial/old CL that may be
+           lingering and may confuse the child program */
         _kernel_swi(DDEUtils_FlushCL, &r, &r);
     }
     if (type == CHAIN)
-        _lib_shutdown();
+        _armsys_lib_shutdown();
     rc = _kernel_system(string, type);
-    if (cmd_string != NULL)
+    if (cmd_string != NULL) {
         free(cmd_string);
+        /* If the child doesn't understand DDEUtils command lines (or failed to
+           start), the command line we set will still be buffered. Clear it so
+           that the next task to start won't get confused (e.g. if we exit, and
+           then the OS/user runs another DDEUtils-aware program) */
+        _swix(DDEUtils_FlushCL, 0); /* Using _swix here to avoid overwriting _kernel_last_oserror */
+    }
 #else
     rc = _kernel_system(string, CALL);
 #endif
@@ -708,14 +727,45 @@ int system(const char *string)
 #undef CHAIN
 }
 
-char *decimal_point = ".";
+extern const _kernel_languagedescription *const __c_language_desc;
+
+static void _call_ctors(void)
+{
+    if (__c_language_desc &&
+        __c_language_desc->size > offsetof(_kernel_languagedescription, ctorvecend)) {
+        void (**f)(void) = __c_language_desc->ctorvecstart;
+        while (f < __c_language_desc->ctorvecend)
+            (*f++)();
+    }
+}
+
+static void _call_dtors(void)
+{
+    if (__c_language_desc &&
+        __c_language_desc->size > offsetof(_kernel_languagedescription, dtorvecend)) {
+        void (**f)(void) = __c_language_desc->dtorvecend;
+        while (f > __c_language_desc->dtorvecstart)
+            (*--f)();
+    }
+}
+
+/* Library clean up that should be skipped under the same conditions as  */
+/* routines registered using atexit()                                    */
+static void _clean_up(void)
+{   if (!_kernel_client_is_module())
+        _call_dtors();
+    _terminate_user_alloc();
+    _terminateio();
+}
 
 void _armsys_lib_init(void)
 {   char *stdinfile  = TTYFILENAME,
          *stdoutfile = TTYFILENAME,
          *stderrfile = TTYFILENAME;
     _getenv_value = NULL;
-    _error_recursion = 0;
+    _init_flags.alloc_finalised = 0;
+    _init_flags.getenv_finalised = 0;
+    _init_flags.error_recursion = 0;
 #ifdef DDE
     if ((_kernel_osbyte(129, 0, 255) & 0xFF) >= 0xA8)
         _cli_limit = 1024; /* Ursula long command lines */
@@ -724,13 +774,33 @@ void _armsys_lib_init(void)
 #endif
     _ctype_init();          /* C locale */
     _exit_init();           /* must happen before exit() can be called   */
+    atexit(_clean_up);
     _signal_init();         /* had better be done pretty early           */
     _clock_init();          /* set Cpu time zero point                   */
     _init_alloc();          /* as had the allocator                      */
 /* SIGINT events are not safe until about now.                           */
     _raise_stacked_interrupts();       /* enable SIGINT                  */
     if (!_kernel_client_is_module())
-        _initio(stdinfile, stdoutfile, stderrfile);
+    {   _initio(stdinfile, stdoutfile, stderrfile);
+        _call_ctors();      /* Constructors (optional)                   */
+    }
+}
+
+void _armsys_lib_shutdown(void)
+{   int ismodule = _kernel_client_is_module(); /* ie is module app, so not */
+                                               /* total shutdown           */
+    /* despatch any user registered exits */
+    _exit_call_exit_fns();
+
+    /* ensure no recursion if finalisation fails */
+    if (!_init_flags.getenv_finalised && !ismodule)
+    { _init_flags.getenv_finalised = 1;
+      _terminate_getenv();
+    }
+    if (!_init_flags.alloc_finalised)
+    { _init_flags.alloc_finalised = 1;
+      _terminate_user_alloc();
+    }
 }
 
 void _main(char *s, int (*main)(int, char **))
@@ -919,12 +989,18 @@ void _backtrace(int why, int *address, _kernel_unwindblock *uwb)
 /* Now unwind the stack. I keep track of sp here (as well as fp), but for */
 /* the moment I make no use of it.                                       */
     while (uwb->fp!=0)
-    {   int *z, i, nargs, *argp;
-        char *name = 0;
-        int *fp = (int *) uwb->fp;
-        _kernel_swi_regs r;
+    {
+/* Bit 0 of FP is used to mark stack extenison. Bit 1 should always be clear. */
+        if (uwb->fp & 2)
+            goto bad_frame;
         if (lang && (lang[0]=='C') && (lang[1]==0)) {
+            int *z, i, nargs, *argp;
+            char *name = 0;
+            int *fp = (int *) (uwb->fp & ~1);
             z = (int *)(fp[0] &~ psr_mask);
+/* Do some basic validity checks on the PC, as per default_unwind_handler */
+            if ((((int) z) & 3) || (((unsigned) z) < 0x8000))
+                goto bad_frame;
 /* Check that when I save pc in a STM instruction it could save PC+8 or  */
 /* PC+12 beyond the instruction.                                         */
             r.r[0] = 0;
@@ -992,6 +1068,7 @@ void _backtrace(int why, int *address, _kernel_unwindblock *uwb)
             else
                 _fprintf_lf(err, _kernel_getmessage("function %s", "C28"), name);
         } else {
+bad_frame:
             p_in(uwb->pc & ~psr_mask);
             if (lang==NULL) {
                 _fprintf_lf(err, _kernel_getmessage("unknown procedure", "C29"));

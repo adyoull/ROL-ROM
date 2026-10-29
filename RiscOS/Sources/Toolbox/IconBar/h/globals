@@ -24,7 +24,7 @@
 
 
 #ifndef __toolbox_h
-#include "objects.toolbox.h"
+#include "tboxlibint/objects/toolbox.h"
 #endif
 
 extern EventInterest   messages_of_interest[];

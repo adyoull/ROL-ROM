@@ -44,6 +44,7 @@
 
 /* VDU commands. */
 
+#define  bbc_NoOperation     0
 #define  bbc_CharToPrinter   1
 #define  bbc_EnablePrinter   2
 #define  bbc_DisablePrinter  3

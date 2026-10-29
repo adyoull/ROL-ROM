@@ -97,7 +97,7 @@ SimpleReadDir Entry    "r0-r8", 512
         SUB     r2, r2, #1      ; leave room for nul terminator
         MOV     r3, #0          ; We know what the name is
         MOV     r4, #VarType_Expanded ; Expand macros in variable
-        fvSWI   XOS_ReadVarVal
+        SWI     XOS_ReadVarVal
         MOV     sp, r8
 
         MOVVS   r1, #0
@@ -423,6 +423,7 @@ ReadDir Entry   "r0-r9,fscb", ReadDir_LocalSize
         MOV     r3, #0                  ; @-relativity
         ADR     r6, ReadDir_Special
         LDR     fscb, [sp, #Proc_LocalStack + 10*4]
+        MOV     r7, #fsfile_ReadInfoNoLen
         BL      EnsureObjectCommon
         BVS     %FT90
 
@@ -710,7 +711,7 @@ ChangeDirectory Entry "r0-r6"
         MOV     r2, #NULL
         addr    r3, anull
         ADR     r4, FullFilename
-        MOV     r5, #0
+        MOV     r5, #TopPath_NoLen
         ADR     r6, SpecialField
         BL      TopPath_DoBusinessToPathFSPrefix
         EXIT    VS
@@ -957,7 +958,7 @@ AlterMatchingDirs EntryS "r0-r9"
         MOV     r2, #-1         ; destroy
         MOV     r3, #0
         MOV     r4, #VarType_String
-        fvSWI   XOS_SetVarVal
+        SWI     XOS_SetVarVal
 
         ; ignore errors back...
         B       %FT70
@@ -987,7 +988,7 @@ AlterMatchingDirs EntryS "r0-r9"
         MOV     r2, #0
         MOV     r3, #0
         MOV     r4, #VarType_String
-        fvSWI   XOS_SetVarVal
+        SWI     XOS_SetVarVal
 
         ; ignore errors back...
 

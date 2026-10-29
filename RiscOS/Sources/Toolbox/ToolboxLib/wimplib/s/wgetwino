@@ -29,7 +29,7 @@ XWimp_getwindow_outline        * &600e0
 
         AREA    |C$$Code|, CODE, READONLY
 
-        GET     hdr.apcs
+        GET     apcs.hdr
 
 
 ; returns kernel_oserror

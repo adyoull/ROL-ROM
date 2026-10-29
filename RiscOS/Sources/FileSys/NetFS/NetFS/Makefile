@@ -19,8 +19,8 @@ COMPONENT  = NetFS
 ROM_SOURCE = Module.s
 TOKHELPSRC = ${TOKENSOURCE}
 HELPSRC    = HelpTexts
+SOURCES_TO_SYMLINK = HelpTexts
 
-include StdTools
 include AAsmModule
 
 # Dynamic dependencies:

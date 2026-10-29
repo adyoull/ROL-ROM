@@ -16,9 +16,6 @@
 
 OBJS = keyconvert unicdata
 
-include HostTools
-include StdRules
-include AppLibs
-include CApp
+include HostApp
 
 # Dynamic dependencies:

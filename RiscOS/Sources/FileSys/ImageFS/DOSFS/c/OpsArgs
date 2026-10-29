@@ -112,7 +112,7 @@ FS_datestamp *DOSFS_flush(FILEhand *fhand)
 /*!
  * \param  fhand Internal handle
  * \param  ensure Space to ensure is set aside (any extension need not be zeroed)
- * \return Date stamp assigned to the file
+ * \return Space actually allocated to the file
  */
 word DOSFS_ensure(FILEhand *fhand, word ensure)
 {

@@ -14,5 +14,4 @@
 |
 Dir <Obey$Dir>
 amu_machine clean
-stripdepnd Makefile
-stripdepnd MkTables.maketables/mk
+stripdepnd

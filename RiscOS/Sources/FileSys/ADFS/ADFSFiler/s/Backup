@@ -133,6 +133,10 @@ ADFSBackup_Code
 
 ; OSS Find out size needed for indirected data.
 
+      [ NVMe
+        ADRL    r1, str_templatefile_nvme
+        SWI     XWimp_OpenTemplate
+      |
       [ SDFS
         ADRL    r1, str_templatefile_sdfs
         SWI     XWimp_OpenTemplate
@@ -146,6 +150,7 @@ ADFSBackup_Code
       |
         ADRL    r1, str_templatefile
         SWI     XWimp_OpenTemplate
+      ]
       ]
       ]
         MOVVS   r9, r0

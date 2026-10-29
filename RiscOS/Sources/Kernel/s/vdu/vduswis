@@ -905,7 +905,7 @@ FindOKMode ROUT
 
 ReadMonitorType Entry "r0-r2"
         MOV     r0, #1
-        KSWI    XOS_ReadSysInfo         ; out: r0 = mode, r1 = monitortype, r2 = sync
+        SWI     XOS_ReadSysInfo         ; out: r0 = mode, r1 = monitortype, r2 = sync
         MOV  r3, r1                  ; move into r3
         EXIT
 
@@ -926,8 +926,14 @@ ReadMonitorType Entry "r0-r2"
 ;
 
 SWIClaimScreenMemory ROUT
+<<<<<<< port
         ; disable IRQs, so can be called from an IRQ routine
         SEI     SVC32_mode
+=======
+        MRS     R11, CPSR               ; disable IRQs, so can be called from
+        ORR     R11, R11, #I32_bit      ; an IRQ routine
+        MSR     CPSR_c, R11
+>>>>>>> rool
 
         VDWS    WsPtr
         TEQ     R0, #0                  ; 0 => release
@@ -936,10 +942,13 @@ SWIClaimScreenMemory ROUT
 
 ; is claim
 
+<<<<<<< port
   [ Linux
         ORR     R14, R14, #C_bit
         ExitSWIHandler
   |
+=======
+>>>>>>> rool
         LDRB    R10, [WsPtr, #ScreenMemoryClaimed]
         TEQ     R10, #0                 ; already claimed (NZ)
         MOVNE   R1, #0                  ; indicate you could have zero bytes
@@ -973,7 +982,7 @@ SWIClaimScreenMemory ROUT
 15
         Push    "R0,R1,R14"
         MOV     R0, #2
-        KSWI    XOS_ReadDynamicArea     ; R0 -> start, R1 = len
+        SWI     XOS_ReadDynamicArea     ; R0 -> start, R1 = len
         MOVVC   R10, R0
         MOVVC   R11, R1
         MOVVS   R11, #0
@@ -989,7 +998,10 @@ SWIClaimScreenMemory ROUT
 
         BIC     R14, R14, #C_bit
         ExitSWIHandler
+<<<<<<< port
   ]
+=======
+>>>>>>> rool
 
 ; *****************************************************************************
 ;
@@ -1046,16 +1058,16 @@ SWIPlotBadExit
 
 10
         Push    "R0,R14"
-        KSWI    XOS_WriteI+25           ; send 25
-        KSWIVC  XOS_WriteC              ; send plot code
+        SWI     XOS_WriteI+25           ; send 25
+        SWIVC   XOS_WriteC              ; send plot code
         ANDVC   R0, R1, #&FF
-        KSWIVC  XOS_WriteC              ; send X (lo)
+        SWIVC   XOS_WriteC              ; send X (lo)
         MOVVC   R0, R1, LSR #8
-        KSWIVC  XOS_WriteC              ; send X (hi)
+        SWIVC   XOS_WriteC              ; send X (hi)
         ANDVC   R0, R2, #&FF
-        KSWIVC  XOS_WriteC              ; send Y (lo)
+        SWIVC   XOS_WriteC              ; send Y (lo)
         MOVVC   R0, R2, LSR #8
-        KSWIVC  XOS_WriteC              ; send Y (hi)
+        SWIVC   XOS_WriteC              ; send Y (hi)
 
         Pull    "R0,R14", VC            ; if no error, pull stacked R0 and R14
         ExitSWIHandler VC
@@ -1135,7 +1147,7 @@ SWIWriteN ROUT
         TEQ     R10, R11
 80
         LDRNEB  R0, [R10], #1
-        KSWINE  XOS_WriteC
+        SWINE   XOS_WriteC
         MOVVS   R10, R11
         TEQ     R10, R11
         BNE     %BT80
@@ -1187,7 +1199,7 @@ SWIWrite0 ROUT
 70
         LDRB    R0, [R10], #1
         CMP     R0, #0                  ; (V:=0)
-        KSWINE  XOS_WriteC
+        SWINE   XOS_WriteC
         BGT     %BT70                   ; branch if no error and not terminated
 80
         MOVVC   R0, R10                 ; if no error, R0 -> char after zero
@@ -1234,7 +1246,7 @@ SWIWriteS ROUT
 70
         LDRB    R0, [R10], #1
         CMP     R0, #0                  ; (V:=0)
-        KSWINE  XOS_WriteC
+        SWINE   XOS_WriteC
         BGT     %BT70                   ; branch if no error and not terminated
 80
         BVS     %FT90
@@ -1504,10 +1516,6 @@ MergeClipBoxes ROUT
         CMP     R3, R7
         MOVGT   R7, R3
         MOV     PC, R14
-
-; *****************************************************************************
-
-        LTORG
 
 ; *****************************************************************************
 ;
@@ -2190,19 +2198,19 @@ strtospec_findfirst
         BLT     strtospec_overflow
         SUB     r1, r1, #1
         MOV     r0, #10 :OR: (1:SHL:30) ; base 10, 0-255
-        KSWI    XOS_ReadUnsigned
+        SWI     XOS_ReadUnsigned
         EXIT    VS
         ; Read the mode variables and use them to initialise the selector
         MOV     r8, r1
         MOV     r0, r2
         MOV     r1, #VduExt_XWindLimit
-        KSWI    XOS_ReadModeVariable
+        SWI     XOS_ReadModeVariable
         ADDVC   r4, r2, #1
         MOVVC   r1, #VduExt_YWindLimit
-        KSWIVC  XOS_ReadModeVariable
+        SWIVC   XOS_ReadModeVariable
         ADDVC   r5, r2, #1
         MOVVC   r1, #VduExt_Log2BPP
-        KSWIVC  XOS_ReadModeVariable
+        SWIVC   XOS_ReadModeVariable
         MOVVC   r6, r2
         MOVVC   r7, #-1
         ASSERT  ModeSelector_XRes = 4
@@ -2211,18 +2219,18 @@ strtospec_findfirst
         ASSERT  ModeSelector_FrameRate = 16
         STMVCIB r10, {r4-r7}
         MOVVC   r1, #VduExt_NColour
-        KSWIVC  XOS_ReadModeVariable
+        SWIVC   XOS_ReadModeVariable
         STMVCIA r9!, {r1,r2}
         MOVVC   r1, #VduExt_ModeFlags
-        KSWIVC  XOS_ReadModeVariable
+        SWIVC   XOS_ReadModeVariable
         LDRVC   lr, =ModeFlag_FullPalette :OR: ModeFlag_64k :OR: ModeFlag_ChromaSubsampleMode :OR: ModeFlag_DataFormat_Mask
         ANDVC   r2, r2, lr ; Only keep the pixel format flags?
         STMVCIA r9!, {r1,r2}
         MOVVC   r1, #VduExt_XEigFactor
-        KSWIVC  XOS_ReadModeVariable
+        SWIVC   XOS_ReadModeVariable
         STMVCIA r9!, {r1,r2}
         MOVVC   r1, #VduExt_YEigFactor
-        KSWIVC  XOS_ReadModeVariable
+        SWIVC   XOS_ReadModeVariable
         EXIT    VS
         STMIA   r9!, {r1,r2}
         MOV     r1, r8
@@ -2288,7 +2296,7 @@ strtospec_get_eig_factors
         Push    "R0"
         MOV     R0,#&2000000a           ; base 10
         MOV     R2,#3                   ; only allow 0-3 (note OS can cope with 4)
-        KSWI    XOS_ReadUnsigned
+        SWI     XOS_ReadUnsigned
         ADDVS   sp,sp,#4
         BVS     strtospec_badstring
         Pull    "R0"
@@ -2317,7 +2325,7 @@ strtospec_get_xres
         TST     r8, #strtospec_got_xres
         BNE     strtospec_badstring                  ; only one x allowed
         MOV     r0, #10
-        KSWI    XOS_ReadUnsigned
+        SWI     XOS_ReadUnsigned
         BVS     strtospec_badstring
         STR     r2, [r10, #ModeSelector_XRes]
         ORR     r8, r8, #strtospec_got_xres
@@ -2327,7 +2335,7 @@ strtospec_get_yres
         TST     r8, #strtospec_got_yres
         BNE     strtospec_badstring                  ; only one y allowed
         MOV     r0, #10
-        KSWI    XOS_ReadUnsigned
+        SWI     XOS_ReadUnsigned
         BVS     strtospec_badstring
         STR     r2, [r10, #ModeSelector_YRes]
         ORR     r8, r8, #strtospec_got_yres
@@ -2335,7 +2343,7 @@ strtospec_get_yres
 
 strtospec_get_frame
         MOV     r0, #10
-        KSWI    XOS_ReadUnsigned
+        SWI     XOS_ReadUnsigned
         BVS     strtospec_badstring
         STR     r2, [r10, #ModeSelector_FrameRate]
         B       strtospec_scanloop
@@ -2358,7 +2366,7 @@ strtospec_get_colours ROUT
         BNE     strtospec_badstring                  ; only one C or G allowed
 ; only 2,4,16,64,256,4K,32T,32K,64T,64K,16M are valid
         MOV     r0, #10
-        KSWI    XOS_ReadUnsigned
+        SWI     XOS_ReadUnsigned
         BVS     strtospec_badstring
 
         CMP     R2,#2
@@ -2454,7 +2462,7 @@ strtospec_get_greys
         TST     R8,#strtospec_got_colours
         BNE     strtospec_badstring                  ; only one C or G allowed
         MOV     r0, #10
-        KSWI    XOS_ReadUnsigned
+        SWI     XOS_ReadUnsigned
         BVS     strtospec_badstring
         ; 2, 4, 16, 256, 16M allowed
         CMP     R2,#2
@@ -2536,12 +2544,12 @@ strtospec_get_ttx_size
         ADD     r1, r1, #1
         ORR     r8, r8, r2
         MOV     r0, #10
-        KSWI    XOS_ReadUnsigned
+        SWI     XOS_ReadUnsigned
         BVS     strtospec_badstring
         SUBS    r2, r2, #1
         BLO     strtospec_badstring
         MOV     r0, r4
-        ADRL    lr, strtospec_scanloop
+        ADR     lr, strtospec_scanloop
         B       strtospec_setvar
 
 strtospec_done
@@ -2774,7 +2782,7 @@ spectostr_write ROUT
         MOV     r2,#-1
         MOV     r3,#4
         MOV     r4,#ConvertToCardinal
-        KSWI    XOS_ConvertVariform
+        SWI     XOS_ConvertVariform
         MVN     r2,r2 ; Get length, excluding terminator
         LDMIB   sp,{r1,r3-r4} ; get stacked r2, r3-r4
         ADD     r1,r1,r4 ; Position to write to
@@ -2784,7 +2792,7 @@ spectostr_write ROUT
         ADD     r0,sp,#4*4
         MOV     r3,#4
         MOV     r4,#ConvertToCardinal
-        KSWILE  XOS_ConvertVariform
+        SWILE   XOS_ConvertVariform
         Pull    "r1-r5,pc"
 
 spectostr_writestr ROUT
@@ -2829,10 +2837,10 @@ ScreenMode_SelectModeByString ROUT
         MOV     r0, #ScreenModeReason_ModeStringToSpecifier
         MOV     r2, sp
         MOV     r3, #ModeSelector_MaxSize
-        KSWI    XOS_ScreenMode
+        SWI     XOS_ScreenMode
         MOVVC   r0, #ScreenModeReason_SelectMode
         MOVVC   r1, r2
-        KSWIVC  XOS_ScreenMode
+        SWIVC   XOS_ScreenMode
         MOVVC   r0, #ScreenModeReason_SelectModeByString
         EXIT
 
@@ -2923,7 +2931,7 @@ ScreenMode_StartDriver ROUT
         CMP     r0, #GraphicsVInvalid
         MOVEQ   r0, #ScreenModeReason_SelectDevice
         MOVEQ   r1, r2
-        KSWIEQ  XOS_ScreenMode
+        SWIEQ   XOS_ScreenMode
         ; Swallow any error - just because the driver can't be used as the default driver it doesn't mean that it failed to start
         CLRV
         EXIT
@@ -2966,7 +2974,7 @@ ScreenMode_StopDriver ROUT
         CMP     r0, r1
         MOVEQ   r0, #ScreenModeReason_SelectDevice
         MOVEQ   r1, #GraphicsVInvalid
-        KSWIEQ  XOS_ScreenMode
+        SWIEQ   XOS_ScreenMode
         ; Give up if the driver failed to stop (shouldn't really happen, as it'll be the driver making the call to StopDriver)
         STRVS   r0, [sp]
         EXIT    VS
@@ -3086,6 +3094,5 @@ ScreenMode_EnumerateDrivers ROUT
 90
         EXIT
 
-        LTORG
 
         END

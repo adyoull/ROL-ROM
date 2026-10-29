@@ -14,21 +14,21 @@ MethodGen.
 
 MakeGen is a command line tool and has the following parameters :-
 
-	makegen -v -l <type> -m <makefile_name> -s <dir_of_sources>
+   makegen -v -l <type> -m <makefile_name> -s <dir_of_sources>
 
-	-v - verbose output
-	-l - type of linkage (lib=libfile link=linker)
-	-p - the project name
-	-m - name of makefile to produce (must have leaf "makefile")
-	-f - name of viafile to produce  (must have leaf "ViaFile")
-	-s - directory containing sources
+   -v - verbose output
+   -l - type of linkage (lib=libfile link=linker)
+   -p - the project name
+   -m - name of makefile to produce (must have leaf "makefile")
+   -f - name of viafile to produce  (must have leaf "ViaFile")
+   -s - directory containing sources
 
 To make the makefile for ToolboxLib you would issue a command line argument
 similar to the following :-
 
-	makegen -v -l libfile -s ToolboxLib:sources -m toolboxlib:sources.makefile 
-	   -f Toolboxlib:sources.viafile -p ToolboxLib
-	   
+  makegen -v -l libfile -s ToolboxLib:sources -m toolboxlib:sources.makefile 
+           -f Toolboxlib:sources.viafile -p ToolboxLib
+           
 This will generate the approriate makefile and viafile.
 
 

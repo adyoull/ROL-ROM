@@ -1081,20 +1081,25 @@ extern size_t _byte_size(void *p)
   return 0;
 }
 
+extern void *_rma_malloc(size_t size)
+{ void *ptr;
+  if (OSMAligns) { /* no need to track aligned requests */
+    return _kernel_RMAalloc(size);
+  } else { /* prefix a header for free() to cope with aligned allocations too */
+    ptr = _kernel_RMAalloc(size + sizeof(RMABlock));
+    if (ptr != NULL) {
+      RMABlock *bp = (RMABlock *)ptr;
+      bp->real = ptr; /* remember where it came from */
+      ptr = (void *)(bp + 1);
+    }
+    return ptr;
+  }
+}
+
 extern void *malloc(size_t size)
 { void *ptr;
   if (_kernel_processor_mode() & 0xF) { /* not USR26 or USR32 */
-    if (OSMAligns) { /* no need to track aligned requests */
-      return _kernel_RMAalloc(size);
-    } else { /* prefix a header for free() to cope with aligned allocations too */
-      ptr = _kernel_RMAalloc(size + sizeof(RMABlock));
-      if (ptr != NULL) {
-        RMABlock *bp = (RMABlock *)ptr;
-        bp->real = ptr; /* remember where it came from */
-        ptr = (void *)(bp + 1);
-      }
-      return ptr;
-    }
+    return _rma_malloc(size);
   }
   ENTRYTOALLOC(ptr);
   ptr = (void *)_primitive_alloc(BYTESTOWORDS(size));
@@ -1111,6 +1116,8 @@ extern void *malloc(size_t size)
 
 extern void free(void *p)
 { int rc;
+  if (p == NULL)
+    return;
   if (p >= RMABase && p < RMAEnd) {
     if (!OSMAligns) { /* recover the original RMA pointer the kernel expects */
       RMABlock *bp = ((RMABlock *)p) - 1;
@@ -1119,7 +1126,10 @@ extern void free(void *p)
     _kernel_RMAfree(p);
     return;
   }
-  rc = _primitive_dealloc((BlockP)p);
+  if (_kernel_processor_mode() & 0xF) /* not USR26 or USR32 */
+    rc = FAILED;
+  else
+    rc = _primitive_dealloc((BlockP)p);
   /* following line may not be correct ANSI - but for the moment we
    * have problems if we don't detect invalid free's.
    */
@@ -1129,6 +1139,13 @@ extern void free(void *p)
 #endif
     _alloc_die(_kernel_getmessage("free failed", "C15"), rc);
   }
+}
+
+extern void *_sys_rma_alloc(size_t n)
+{ void *a = _rma_malloc(n);
+  if (a == NULL)
+    _alloc_die(_kernel_getmessage("No store left for I/O buffer or the like", "C17"), FAILED);
+  return a;
 }
 
 extern void *_sys_alloc(size_t n)

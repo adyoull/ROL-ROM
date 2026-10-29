@@ -39,12 +39,16 @@
 #define main_SAVE_CMOS     5
 #define main_REPEAT        6
 #define main_SAFE_LOGON    7
-#define main_FREE_POOL     8
-#define main_SHRINK_RMA    9
-#define main_ADD_TO_RMA    10
-#define main_APP_SLOT      11
-#define main_X             12
-#define main_COMMAND_COUNT 13
+#define main_APP_PATH      8
+#define main_PREP_PATH     9
+#define main_REM_PATH      10
+#define main_CANONICAL     11
+#define main_FREE_POOL     12
+#define main_SHRINK_RMA    13
+#define main_ADD_TO_RMA    14
+#define main_APP_SLOT      15
+#define main_X             16
+#define main_COMMAND_COUNT 17
 
 #define X_ENVVAR           "X$Error"
 #define RES_APP_PATH       "Resources:$.Apps"

@@ -245,13 +245,7 @@ sort_size ALTENTRY
         SUBS    r14, r3, r2             ; descending order - CMP64
         MOVNE   r14, #Z_bit
         SBCS    r2, r5, r4
-      [ No32bitCode
-        TEQEQP  r14, pc
-      |
-        MRSEQ   r4, CPSR
-        EOREQ   r4, r4, r14
-        MSREQ   CPSR_f, r4
-      ]
+        TOGPSRR r14, r4, EQ, , f
         BLEQ    sort_name               ; NB. don't corrupt r0,r1 if going
         EXIT                            ; to do sort_name !
 
@@ -282,13 +276,7 @@ sort_date ALTENTRY
         SUBS    r14, r3, r2             ; descending order - CMP64
         MOVNE   r14, #Z_bit
         SBCS    r2, r5, r4
-      [ No32bitCode
-        TEQEQP  r14, pc
-      |
-        MRSEQ   r4, CPSR
-        EOREQ   r4, r4, r14
-        MSREQ   CPSR_f, r4
-      ]
+        TOGPSRR r14, r4, EQ, , f
         BLEQ    sort_name               ; NB. don't corrupt r0,r1 if going
         EXIT                            ; to do sort_name !
 

@@ -28,16 +28,16 @@
 #include "swis.h"
 #include "kernel.h"
 
-#include "const.h"
-#include "macros.h"
-#include "debug.h"
-#include "mem.h"
-#include "string32.h"
-#include "messages.h"
+#include "tboxlibint/const.h"
+#include "tboxlibint/macros.h"
+#include "tboxlibint/debug.h"
+#include "tboxlibint/mem.h"
+#include "tboxlibint/string32.h"
+#include "tboxlibint/messages.h"
 
-#include "style.h"
-#include "objects/toolbox.h"
-#include "objects/window.h"
+#include "tboxlibint/style.h"
+#include "tboxlibint/objects/toolbox.h"
+#include "tboxlibint/objects/window.h"
 
 #include "../globals.h"
 #include "../gadgets.h"
@@ -84,9 +84,9 @@ _kernel_oserror *action_button_add (GadgetInternal *gadget, ObjectID window,
 
     ab->action_button.max_text_len = temp;
 
-    ab->action_button.text = (temp) ? (char *) (ab+1) : "";
+    ab->action_button.text = temp ? (char *) (ab+1) : "";
 
-    string_copy (ab->action_button.text, gadget_template->data.action_button.text);
+    string_copy_chk (ab->action_button.text, gadget_template->data.action_button.text, temp);
 
     if ((e = CreateObjectFromTemplate (gadget_template->data.action_button.click_show
         ,(ObjectID *) &ab->action_button.click_show )) != NULL) goto error;

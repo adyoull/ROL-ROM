@@ -31,11 +31,10 @@
 COMPONENT   = BlendTable
 HEADER1     = BlendTable
 ASMCHEADER1 = BlendTable
-EXPORTS     = ${C_EXP_HDR}.${ASMCHEADER1}
+EXPORTS     = ${C_EXP_HDR}${SEP}${ASMCHEADER1}${SUFFIX_HEADER}
 ROM_SOURCE  = GetAll.s
 RESOURCES   = no
 
-include StdTools
 include AAsmModule
 
 # Dynamic dependencies:

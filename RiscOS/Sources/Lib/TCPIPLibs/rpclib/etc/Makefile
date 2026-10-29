@@ -1,25 +1,11 @@
-# Copyright 1997 Acorn Computers Ltd
 #
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-#
-#
-# @(#)Makefile	1.5 87/11/20 3.9 RPCSRC
+# @(#)Makefile	2.1 88/08/01 4.0 RPCSRC
 #
 #   Files and programs for /etc.  rpclib must have already been installed.
 #
 DESTDIR=
 CFLAGS=	-O
-LIB = -lrpclib
+LIB = -lrpclib -lnetapi32
 LDFLAGS= $(LIB)
 
 BIN = portmap rpcinfo
@@ -35,13 +21,13 @@ rpcinfo:	getopt.o
 
 install: ${BIN}
 	-mkdir ${DESTDIR}/etc && chown bin ${DESTDIR}/etc && \
-		chmod 755 ${DESTDIR}/etc
-	@echo "Installing RPC utility files in ${DESTDIR}/etc"
+		chmod 755 ${DESTDIR}/usr/local/sbin
+	@echo "Installing RPC utility files in ${DESTDIR}/usr/local/sbin"
 	@set -x;for i in ${BIN}; do \
-		(install -s $$i ${DESTDIR}/etc/$$i); done
-	@echo "Installing ${DESTDIR}/etc/rpc"
+		(install -s $$i ${DESTDIR}/usr/local/sbin/$$i); done
+	@echo "Installing ${DESTDIR}/usr/local/etc/rpc"
 	@set -x;for i in ${MISC}; do \
-		(install -c -m 644 $$i ${DESTDIR}/etc/$$i); done
+		(install -c -m 644 $$i ${DESTDIR}/usr/local/etc/$$i); done
 
 clean:
 	rm -f core *.o

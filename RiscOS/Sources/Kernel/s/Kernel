@@ -252,16 +252,6 @@ v8      RN      11
       ]
         MEND
 
-; Simulates a SWI call by directly jumping to the SWI handler.
-; This avoids substantial overhead on Linux.
-        MACRO
-$label  KSWI$cond $swi
-$label
-      [ PVSys > 0
-        BL$cond KSVC
-      ]
-        SWI$cond $swi
-        MEND
 
 ; +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 ; Various constants
@@ -330,7 +320,11 @@ RISCOS_Header
         DCD     (RISCOS_Entries_End - RISCOS_Entries) / 4
         DCD     OSROM_ImageSize*1024 - OSROM_HALSize
         DCD     0
+<<<<<<< port
         DCD     EndOfKernel - KernelBaseA
+=======
+        DCD     (EndOfKernelRW-RWBase)+EndOfKernelRO - KernelBaseA
+>>>>>>> rool
         ASSERT  (. - RISCOS_Header) = OSHdr_size
 
 RISCOS_Entries
@@ -434,11 +428,14 @@ EndData
 SVCDespatcher ROUT
 
 SWIRelocation * SVCDespatcher - ToRelative - SWIDespatch
+<<<<<<< port
 
  [ PVSys > 0
 ; For Linux, relocate references to PVOps routines
 _PVirt                   SETS  "SWIRelocation + __PVirt"
  ]
+=======
+>>>>>>> rool
 
 SLVK_SetV * {PC}-SWIRelocation
 
@@ -459,7 +456,11 @@ Local_SLVK
       |
         LDR     r10, SWIRelocationZeroPage
       ]
+<<<<<<< port
         SEI     SVC32_mode                 ; IRQs off makes CallBackFlag atomic; 32bit so ready for SPSR use
+=======
+        MSR     CPSR_c, #I32_bit + SVC32_mode           ; IRQs off makes CallBackFlag atomic; 32bit so ready for SPSR use
+>>>>>>> rool
         LDRB    r11, [r10, #CallBack_Flag]
 
         TST     lr, #V_bit
@@ -470,10 +471,10 @@ SWIReturnWithCallBackFlag * {PC}-SWIRelocation
 
 40      TEQ     r11, #0
 
-        pvMSREQ SPSR_cxsf, lr
+        MSREQ   SPSR_cxsf, lr
         LDREQ   lr, [sp], #4
         Pull    "r10-r12", EQ
-        MOVS_PC_LR EQ
+        MOVEQS  pc, lr
 
         B       callback_checking + SWIRelocation
 
@@ -520,14 +521,14 @@ SVC * {PC}-SWIRelocation
 
         Push    "r10-r12"
  [ SupportARMT
-        pvMRS   r12, SPSR               ; r12 = saved PSR
+        MRS     r12, SPSR               ; r12 = saved PSR
         TST     r12, #T32_bit           ; depending on processor state (ARM/Thumb)
         LDREQ   r11, [r14, #-4]         ; extract SWI number to r11
         LDRNEB  r11, [r14, #-2]         ; (ordering to prevent interlocks)
         BICEQ   r11, r11, #&FF000000
  |
         LDR     r11, [r14, #-4]         ; extract SWI number to r11
-        pvMRS   r12, SPSR               ; r12 = saved PSR
+        MRS     r12, SPSR               ; r12 = saved PSR
         BIC     r11, r11, #&FF000000    ; (ordering to prevent interlocks)
  ]
 
@@ -535,7 +536,7 @@ SVC * {PC}-SWIRelocation
 
         AND     r10, r12, #I32_bit+F32_bit
         ORR     r10, r10, #SVC2632      ; set IFTMMMMM = IF0x0011
-        pvMSR   CPSR_c, r10             ; restore caller's IRQ state
+        MSR     CPSR_c, r10             ; restore caller's IRQ state
 
         BIC     r14, r12, #V_bit        ; clear V (some SWIs need original PSR in r12)
 
@@ -547,11 +548,6 @@ SVC_CallASWI * {PC}-SWIRelocation       ; CallASWI,CallASWIR12 re-entry point
         LDRLO   pc, [pc, r11, LSL #2]
 
         B       NotMainMOSSwi + SWIRelocation
-
- [ PVSys > 0
-; Use standard PVOps symbols again
-_PVirt  SETS    "__PVirt"
- ]
 
  ASSERT {PC}-SVCDespatcher = SWIDespatch_Size
 
@@ -664,7 +660,7 @@ JTABLE  & SWIWriteC
         & PointerSWI
         & ScreenModeSWI
         & DynamicAreaSWI
-        & NoSuchSWI                     ; OS_AbortTrap
+        & AbortTrapSWI
         & MemorySWI
         & ClaimProcVecSWI
         & PerformReset
@@ -683,7 +679,7 @@ JTABLE  & SWIWriteC
 ; End of unavailable SWIs.
         & NVMemorySWI
         & NoSuchSWI
-        & NoSuchSWI
+        & TaskControlSWI
         & NoSuchSWI
         & HardwareSWI
         & IICOpSWI
@@ -721,6 +717,7 @@ CallASWIR12 ROUT
         B       SVC_CallASWI         ;re-dispatch
 
 ; +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+<<<<<<< port
 
       [ PVSys > 0
 KSVC    Push    "r10-r12"
@@ -735,6 +732,8 @@ KSVC    Push    "r10-r12"
       ]
 
 ; +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+=======
+>>>>>>> rool
 ; In    return address, r10-r12 stacked, lr has SPSR for return
 
 VSet_GenerateError ROUT
@@ -742,7 +741,7 @@ VSet_GenerateError ROUT
         Push    lr
         BIC     lr, lr, #&0F
         ORR     lr, lr, #SVC_mode
-        pvMSR   CPSR_c, lr              ; Set caller's interrupt state and 26/32bitness
+        MSR     CPSR_c, lr              ; Set caller's interrupt state and 26/32bitness
         MOV     r1, #Service_Error
         BL      Issue_Service
 
@@ -753,7 +752,11 @@ VSet_GenerateError ROUT
         BIC     lr, lr, #V_bit          ; return with V clear: error claimed!
 
         LDR     r10, =ZeroPage          ; set up r10 and r11 as required
+<<<<<<< port
         SEI     SVC32_mode              ; IRQs off makes CallBackFlag atomic; 32bit so ready for SPSR use
+=======
+        MSR     CPSR_c, #I32_bit + SVC32_mode   ; IRQs off makes CallBackFlag atomic; 32bit so ready for SPSR use
+>>>>>>> rool
         LDRB    r11, [r10, #CallBack_Flag]
         B       SWIReturnWithCallBackFlag
 
@@ -813,7 +816,7 @@ BadErrPtr ROUT
         MOV     r1, sp
         MOV     r2, #12
         BIC     r0, r12, #Auto_Error_SWI_bit
-        KSWI    XOS_ConvertHex6         ; SWI argument is 00xxxxxx
+        SWI     XOS_ConvertHex6         ; SWI argument is 00xxxxxx
 
         MOV     r4, r0                  ; now strip leading 0s
 02      LDRB    r2, [r4], #1
@@ -849,7 +852,7 @@ ErrHandler ROUT
         ; Also require it to be word aligned, since we don't really support thumb
         MOV     r0, #24
         ADD     r2, r1, #4
-        KSWI    XOS_Memory
+        SWI     XOS_Memory
         TST     r1, #CMA_Completely_UserR
         TSTEQ   r2, #3
         BEQ     %FT05
@@ -857,7 +860,7 @@ ErrHandler ROUT
         MOV     r0, #24
         ADD     r2, r1, #256+4
         ; Must be SVC-writable, user+SVC readable, word aligned
-        KSWI    XOS_Memory
+        SWI     XOS_Memory
         AND     r1, r1, #CMA_Completely_UserR+CMA_Completely_PrivR+CMA_Completely_PrivW
         TEQ     r1, #CMA_Completely_UserR+CMA_Completely_PrivR+CMA_Completely_PrivW
         TSTEQ   r2, #3
@@ -868,8 +871,9 @@ ErrHandler ROUT
         Pull    "r0-r2"
         LDR     r11, [r10, #ErrBuf]     ; Get pointer to error buffer
 
-        LDR     sp_svc, =SVCSTK-4*4     ; Just below top of stack
-        Pull    r14
+        LDR     r10, =SVCSTK-4*4        ; Just below top of stack
+
+        LDR     r14, [r10], #4
         STR     r14, [r11], #4          ; Return PC for error
 
         LDR     r14, [r0], #4           ; Copy error number
@@ -885,20 +889,30 @@ ErrHandler ROUT
         TEQ     r14, #0
         BNE     %BT10
 
+        LDMIA   r10, {r10-r12}          ; Try and recover foreground R10-R12
+
+        BL      TaskControl_ResetStacks ; R0-R3 corrupt, R13 reset
+
+        Push    "r10-r12"               ; Save these again
+        LDR     r10, =ZeroPage
         LDR     r14, [r10, #ErrHan]     ; And go to error handler
         STR     r14, [r10, #Curr_Active_Object]
         LDR     r0,  [r10, #ErrHan_ws]  ; r0 is his wp
 
-        pvMRS   r12, CPSR
+        MRS     r12, CPSR
         BIC     r12, r12, #I32_bit+F32_bit+&0F  ; USR26/32 mode, ARM, IRQs enabled
 
+<<<<<<< port
         SEI     SVC32_mode              ; disable interrupts for SPSR use and CallBackFlag atomicity
+=======
+        MSR     CPSR_c, #I32_bit+SVC32_mode ; disable interrupts for SPSR use and CallBackFlag atomicity
+>>>>>>> rool
         LDRB    r11, [r10, #CallBack_Flag]
         CMP     r11, #0
-        pvMSREQ SPSR_cxsf, r12
+        MSREQ   SPSR_cxsf, r12
 
         Pull    "r10-r12", EQ
-        MOVS_PC_LR EQ                   ; USR mode, IRQs enabled
+        MOVEQS  pc, r14                 ; USR mode, IRQs enabled
 
         Push    r14                     ; Stack return address
         MOV     r14, r12                ; Put PSR in R14
@@ -915,10 +929,10 @@ ErrHandler ROUT
 callback_checking
 
         TST     lr, #I32_bit+&0F        ; user 26/32 mode, ints enabled?
-        pvMSRNE SPSR_cxsf, lr
+        MSRNE   SPSR_cxsf, lr
         LDRNE   lr, [sp], #4
         Pull    "r10-r12", NE
-        MOVS_PC_LR NE                   ; Skip the branch for SVC code speed
+        MOVNES  pc, lr                  ; Skip the branch for SVC code speed
 
 ; Further checks: postpone callback if returning V set and R0->RAM
 
@@ -940,10 +954,10 @@ callback_checking
         STRB    r11, [r10, #CallBack_Flag]
 back_to_user
 back_to_user_irqs_already_off
-        pvMSR   SPSR_cxsf, lr
+        MSR     SPSR_cxsf, lr
         LDR     lr, [sp], #4
         Pull    "r10-r12"
-        MOVS_PC_LR
+        MOVS    pc, lr
 
 Do_CallBack                                    ; CallBack allowed:
         ; Entered in SVC32 mode with IRQs off, r10 = ZeroPage
@@ -975,16 +989,7 @@ Do_CallBack_postpone_already_clear
         STR     r14, [r12, #4*15]             ; user PC
         MOV     r14, r12
         Pull   "r10-r12"
-  [ PVSys > 1
-        STMIA   r14, {r0-r12}
-        MOV     r2, r14
-        BL      __PVirt_GetVCPU
-        LDR     r1, [r0, #vcpu_r13_usr]
-        STR     r1, [r2, #4*13]
-        LDR     r1, [r0, #vcpu_r14_usr]
-        STR     r1, [r2, #4*14]
-        LDMIA   r2, {r0-r2}
-  ELIF SASTMhatbroken
+  [ SASTMhatbroken
         STMIA   r14!,{r0-r12}
         STMIA   r14,{r13,r14}^                ; user registers
         NOP                                   ; doesn't matter that r14 is different
@@ -1004,13 +1009,21 @@ process_callbacks_disableIRQ ROUT
         Push   "r0-r6, r10-r12, lr"             ; save some for the callee too.
         LDR     r10, =ZeroPage
 
+<<<<<<< port
         SEI     SVC2632                         ; ints off while flag updated
+=======
+        MSR     CPSR_c, #I32_bit + SVC2632      ; ints off while flag updated
+>>>>>>> rool
         LDRB    r11, [r10, #CallBack_Flag]
         BIC     r11, r11, #CBack_VectorReq
         STRB    r11, [r10, #CallBack_Flag]
 
 01
+<<<<<<< port
         SEI     SVC2632                         ; ints off while flag updated
+=======
+        MSR     CPSR_c, #I32_bit + SVC2632      ; ints off while flag updated
+>>>>>>> rool
         LDR     r2, [r10, #CallBack_Vector]
         TEQ     r2, #0
         Pull   "r0-r6, r10-r12, PC",EQ          ; Leave interrupts disabled
@@ -1019,17 +1032,21 @@ process_callbacks_disableIRQ ROUT
         MOV     r0, #HeapReason_Free
         STR     r1, [r10, #CallBack_Vector]     ; Keep head valid
 
+<<<<<<< port
         CLI     SVC2632                         ; enable ints for long bits
+=======
+        MSR     CPSR_c, #SVC2632                ; enable ints for long bits
+>>>>>>> rool
 
   [ ChocolateSysHeap
         ASSERT  ChocolateCBBlocks = ChocolateBlockArrays + 0
         LDR     r1, [r10, #ChocolateBlockArrays]
         BL      FreeChocolateBlock
         LDRVS   r1, =SysHeapStart
-        KSWIVS  XOS_Heap
+        SWIVS   XOS_Heap
   |
         LDR     r1, =SysHeapStart
-        KSWI    XOS_Heap
+        SWI     XOS_Heap
   ]
         myBLX   r11                             ; call im, with given r12
         B       %BT01                           ; loop
@@ -1043,7 +1060,11 @@ process_callbacks_disableIRQ ROUT
 
 SWIWriteC ROUT
 
+<<<<<<< port
         CLI     SVC2632                ; enable interrupts
+=======
+        MSR     CPSR_c, #SVC2632        ; enable interrupts
+>>>>>>> rool
 
         Push    lr
 
@@ -1075,8 +1096,8 @@ WrchThruVector
 SWINewLine ROUT
 
         MOV     r11, lr
-        KSWI    XOS_WriteI+10
-        KSWIVC  XOS_WriteI+13
+        SWI     XOS_WriteI+10
+        SWIVC   XOS_WriteI+13
         MOV     lr, r11
         B       SLVK_TestV
 
@@ -1088,7 +1109,7 @@ SWIWriteI ROUT
         MOV     r10, r0
         AND     r0, r11, #&FF
         MOV     r11, lr                 ; NB. Order !!!
-        KSWI    XOS_WriteC
+        SWI     XOS_WriteC
         MOVVC   r0, r10
         MOV     lr, r11
         B       SLVK_TestV              ; return setting V
@@ -1169,7 +1190,7 @@ VectorUserSWI                   ; Not in a module, so call vec
 
 02
         Pull    "lr"
-        pvMRS   r10, CPSR
+        MRS     r10, CPSR
       [ NoARMT2
         BIC     lr, lr, #&FF000000      ; Can mangle any/all of punter flags
         AND     r10, r10, #&FF000000
@@ -1222,7 +1243,7 @@ NoHighSWIHandler ROUT
         MOV     r1, sp
         MOV     r2, #12
         MOV     r0, r11
-        KSWI    XOS_ConvertHex6         ; SWI argument is 00xxxxxx
+        SWI     XOS_ConvertHex6         ; SWI argument is 00xxxxxx
 
         MOV     r4, r0                  ; now strip leading 0s
 02      LDRB    r2, [r4], #1
@@ -1250,7 +1271,7 @@ NoHighSWIHandler ROUT
         MOV     r3, r0
         MOV     r0, r11
         MOV     r2, #256
-        KSWI    XOS_ConvertHex6         ; SWI argument is 00xxxxxx
+        SWI     XOS_ConvertHex6         ; SWI argument is 00xxxxxx
 
 ; now strip leading 0s
 
@@ -1319,7 +1340,24 @@ VecSwiDespatch ROUT
         CLI     SVC2632
         Push    lr                      ; this is user's PSR
         MOV     r10, r11                ; SWI number from R11->R10
+<<<<<<< port
         MSR     CPSR_f, lr              ; Restore callers flags
+=======
+
+        MRS     r11, CPSR
+      [ NoARMT2
+        AND     r14, r14, #&F0000000    ; extract caller's CCs
+        BIC     r11, r11, #&F0000000    ; mask out ours
+        BIC     r11, r11, #I32_bit      ; enable IRQs
+        ORR     r11, r11, r14           ; add in CCs
+      |
+        MOV     r14, r14, LSR #28
+        BIC     r11, r11, #I32_bit      ; enable IRQs
+        BFI     r11, r14, #28, #4       ; add in caller's CCs
+      ]
+        MSR     CPSR_cf, r11            ; and set it all up
+
+>>>>>>> rool
         BL      CallVector
 
 ; So the vectored routine can update the pushed link CCodes if wanted
@@ -1335,8 +1373,23 @@ NoIrqVecSwiDespatch ROUT
 
         Push    lr                      ; this is user's PSR
         MOV     r10, r11                ; SWI number from R11->R10
+<<<<<<< port
         MSR     CPSR_f, lr              ; Restore callers flags
         SEI     SVC2632
+=======
+        MRS     r11, CPSR
+      [ NoARMT2
+        AND     r14, r14, #&F0000000    ; extract caller's CCs
+        BIC     r11, r11, #&F0000000    ; mask out ours
+        ORR     r11, r11, #I32_bit      ; disable IRQs
+        ORR     r11, r11, r14           ; add in CCs
+      |
+        MOV     r14, r14, LSR #28
+        ORR     r11, r11, #I32_bit      ; disable IRQs
+        BFI     r11, r14, #28, #4       ; add in caller's CCs
+      ]
+        MSR     CPSR_cf, r11            ; and set it all up
+>>>>>>> rool
         BL      CallVector
         Pull    lr                      ; Punter lr has VClear
         BICCC   lr, lr, #C_bit          ; Copy C,V to punter lr
@@ -1364,26 +1417,88 @@ SEXIT ROUT
 ; now see if it's an abort Exit
 
         LDR     r12, ABEX
+        ; If R1 = ABEX and R0 looks like a valid error pointer, treat R2 as the
+        ; return code, and R0 as the error to generate if the return code is
+        ; out of range. Else, set the return code to zero.
         CMP     r1, r12
         TSTEQ   r0, #3
         MOVNE   r2,  #0
-        LDR     r12, =ZeroPage
-        STR     r2,  [r12, #ReturnCode]
-        LDR     r12, [r12, #RCLimit]
+        LDR     r10, =ZeroPage
+        STR     r2,  [r10, #ReturnCode]
+        LDR     r12, [r10, #RCLimit]
         CMP     r2, r12
-        KSWIHI  OS_GenerateError        ; really generate an error
-
+        BHI     %FT50
         ADD     sp, sp, #8              ; junk SWI no and R14 on stack
-        Pull    "r10-r12"
+        Pull    "r10-r12"               ; Try and recover caller R10-R12
+        MOV     r12, r1
+        BL      TaskControl_ResetStacks ; R0-R3 corrupt, R13 reset
+        MOV     r1, r12                 ; Preserve R1 for exit handler
         LDR     r0, =ZeroPage
         LDR     lr, [r0, #SExitA]
         STR     lr, [r0, #Curr_Active_Object]
         LDR     r12, [r0, #SExitA_ws]
+<<<<<<< port
         LDR     sp_svc, =SVCSTK
         SEI     SVC2632,,r0              ; IRQs off (to protect SPSR_svc)
+=======
+        LDR     r2, [r0, #ReturnCode]   ; Preserve return code for exit handler
+        MRS     r0, CPSR
+        MSR     CPSR_c, #I32_bit+SVC2632 ; IRQs off (to protect SPSR_svc)
+>>>>>>> rool
         BIC     r0, r0, #I32_bit+F32_bit+&0F
-        pvMSR   SPSR_cxsf, r0            ; Get ready for USR26/32, IRQs on
-        MOVS_PC_LR                       ; lr->pc, SPSR->CPSR
+        MSR     SPSR_cxsf, r0            ; Get ready for USR26/32, IRQs on
+        ; Apart from R12 & PSR, the state of the registers on entry to the exit
+        ; handler has never been officially defined. However historically the
+        ; handler has been entered with the following state (RISC OS 2.00 to
+        ; Ursula):
+        ;   R0 = 0
+        ;   R1 = preserved
+        ;   R2 = return code
+        ; Software definitely relies on this behaviour, and it's hard to say
+        ; how wide-spread it is. E.g. the Shared C Library's ExitHandler states
+        ; that the registers are undefined on entry, but is then careful to
+        ; preserve R0-R2 when passing on to the next exit handler via OS_Exit;
+        ; if we were to corrupt R0-R2 here then C programs would fail to set
+        ; the return code correctly.
+        MOV     r0, #0                  ; Zero is better than the PSR value, to help with duff error pointer checking
+        MOVS    pc, lr                  ; lr->pc, SPSR->CPSR
+
+50
+        ; The PRMs suggest that the kernel will generate a "Return code out of
+        ; range" error, but historically it's only ever used the error pointer
+        ; that was supplied on entry. But since the PRMs never made it clear
+        ; when the provided error pointer gets used, and the return code limit
+        ; may vary from machine to machine, and the kernel never preserves R0
+        ; when calling through to the exit handler (causing complications for
+        ; chained handlers), it's likely there are many situations where
+        ; OS_Exit is being called with a non-zero return code and an invalid
+        ; error pointer.
+        ;
+        ; So to try and avoid situations where this causes a garbage error
+        ; pointer to be used, do some basic validity checks on R0 and replace
+        ; it with a safe error if it looks like it's invalid.
+        CMP     r0, #&4000              ; Can't be in page zero-ish area (same
+        BLO     %FT60                   ; check as SLVK performs)
+        MOV     r1, r0
+        ADD     r2, r0, #8              ; Two words is bare minimum needed
+        MOV     r0, #OSMemReason_CheckMemoryAccess
+        SWI     XOS_Memory
+        BVS     %FT60
+        TST     r1, #CMA_Completely_PrivR
+        SUBNE   r0, r2, #8
+        BNE     %FT70
+60
+        ; Duff error. Replace it with the one you'd get if you tried setting
+        ; Sys$ReturnCode via the system variable interface.
+        LDR     r2, [r10, #ReturnCode]
+        CMP     r2, r12
+        ADRGTL  r0, ErrorBlock_RCExc
+        ADRLTL  r0, ErrorBlock_RCNegative
+      [ International
+        BL      TranslateError
+      ]
+70
+        SWI     OS_GenerateError        ; really generate an error
 
 ABEX    =       "ABEX"                  ; Picked up as word
 
@@ -1535,6 +1650,141 @@ platfeat_clrex
 ; SWI OS_GenerateError
 
 GenErrorSWI * SLVK_SetV
+
+; +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+; SWI OS_AbortTrap
+;
+;     r0 = reason code:
+;          0 -> register
+;          1 -> deregister
+;     r1 = low address (inclusive)
+;     r2 = high address (exclusive)
+;     r3 -> handler routine
+;     r4 = handler R12
+;
+; The handler will be called for any data abort caused by a load/store
+; instruction that targets the indicated region, where the cause of the failure
+; was either a translation fault (no memory at the target address) or a
+; permission fault (memory is there, but the code has insufficient permissions
+; to access it). The handler will not be called for alignment faults, and might
+; not be called for instructions that are documented as unpredictable (e.g.
+; LDM which loads the base register but also applies writeback). These checks
+; are occurred for every byte of the transfer; e.g. if a transfer crosses from
+; normal memory (which the instruction has permission to access) over to memory
+; which the instruction can't access, the handler will only be called for the
+; part which the instruction can't access.
+;
+; Processing occurs after any handlers installed via OS_ClaimProcessorVector,
+; and before the abort is passed to the data abort environment handler.
+;
+; Handler input:
+;     r0 = Reason (bits 0-3):
+;            0 = Store operation
+;            1 = Load operation
+;            2 = Memmap operation
+;            3+ reserved
+;          Reasons 0 & 1 use bit 4 to indicate if the memory access is
+;            privileged (1) or unprivileged (0).
+;          Reason 2 uses bits 4-9 to indicate the required permissions:
+;            Bit 4 = executable in user mode
+;            Bit 5 = writable in user mode
+;            Bit 6 = readable in user mode
+;            Bit 7 = executable in privileged modes
+;            Bit 8 = writable in privileged modes
+;            Bit 9 = readable in privileged modes
+;          Other bits are reserved.
+;     r1 = Pointer to buffer to as data source (reason 0) or destination (1).
+;          Invalid for memmap requests (reason 2).
+;     r2 = Base address of memory being accessed by the instruction
+;     r3 = Length of memory required (bytes)
+;     r12 = Handler-specific workspace pointer (R4 value when registering the
+;           handler)
+;     SVC32, interrupts disabled
+;
+; Handler output:
+;     Success: V clear, all registers preserved
+;     Failure: V set, R0 points to error block, all other registers preserved
+;
+; Serious/hardware errors (bit 31 of error number set) returned by a handler 
+; will cause the error to be reported immediately via OS_GenerateError. The
+; exception registers block (environment handler 13) will be filled in with the
+; original registers (as if a data abort error were generated), along with the
+; "last exception details" reported by OS_ReadSysInfo 7.
+;
+; Non-serious errors will cause the kernel to look for another handler for the
+; same region which can perform the required operation. If all handlers fail,
+; or there is no AbortTrap handler for a required region, the abort will be
+; passed to the data abort environment handler. There is no defined order in
+; which handlers will be called.
+;
+; Care must be taken to ensure that the handler returns a suitable error if it
+; is called with an unknown/unsupported reason code or flags.
+;
+; For reasons 0 & 1, bytes should be transferred in linear order (the kernel
+; will take care of any rotation required by pre-ARMv7 rotated loads). Memory
+; addresses have no size or alignment guarantees.
+;
+; For operations which cross multiple regions (e.g. multiple aborttrap regions
+; or directly-accessible memory regions), and where the overall result is a
+; failure:
+;  * Some AbortTrap read or write operations may have been performed
+;  * For write instructions, some directly-accessible memory may have been
+;    updated.
+; This behaviour is broadly consistent with the ARM abort model.
+;
+; Most load/store instructions will result in reason codes 0 & 1 being used.
+; SWP & SWPB instructions are treated as a read operation followed by a write
+; operation - however depending on the handler behaviour, the handler might
+; only receive one of these calls. E.g. if the read call causes the handler to
+; map in the page, the write operation might cause the kernel to perform a
+; direct memory access instead of calling the handler. On success, the kernel
+; will update the necessary registers and resume execution from the next
+; instruction.
+;
+; Reason 2 is generally only used for advanced instructions such as
+; LDREX/STREX, which can only work correctly if the CPU is able to execute the
+; instruction directly. The expectation is that the handler will map in the
+; indicated memory with (at minimum) the requested permissions. On success, the
+; kernel will roll back the PC, the base register (if the base-updated abort
+; model is in use), and re-execute the instruction. Prefetch aborts will also
+; result in reason code 2 being used (requesting the necessary read + execute
+; permission), allowing for on-demand mapping of code regions.
+;
+; Note that the implementation doesn't attempt to deal with the StrongARM abort
+; handling errata, so care must be taken when using handlers on afflicted CPUs.
+;
+; For data aborts, only aborts from the ARM instruction set state are
+; supported. Data aborts from other states (e.g. Thumb) will be passed straight
+; to the environment handler.
+;
+; Code which registers AbortTrap handlers may also need to respond to
+; Service_ValidateAddress, in order for the OS & software to consider the
+; address range to be valid.
+;
+AbortTrapSWI ROUT
+        CMP     r0,#OSAbortTrap_Register
+        CMPNE   r0,#OSAbortTrap_Deregister
+        ADRNEL  r0,ErrorBlock_BadParameters
+        BNE     %FT90
+        Entry   "r0-r3"
+        ; Pass through to C
+        IMPORT  aborttrap_swi
+        Push    "r4" ; extra function arg
+        BL      aborttrap_swi
+        ADD     sp,sp,#4
+        CMP     r0,#0
+        STRNE   r0,[sp]
+        PullEnv
+        ORRNE   lr, lr, #V_bit
+        B       SLVK
+90
+      [ International
+        Push    "lr"
+        BL      TranslateError
+        Pull    "lr"
+      ]
+        B       SLVK_SetV
+                
 
 ; +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 

@@ -69,6 +69,7 @@
 #include "DrawTextC.h"
 #include "DrawUndo.h"
 #include "DrawClipb.h"
+#include "DrawGrid.h"
 
 static struct
 { diagrec *diag;
@@ -486,6 +487,81 @@ static BOOL write_options (int file_handle, diagrec *diag, int *bytecount)
 
    if (!draw_file_write_bytes (file_handle, (char **) &optionsp, 0,
          sizeof options))
+      return FALSE;
+
+   return TRUE;
+}
+
+/* Two routines for reading and writing extended grid settings from a diagram*/
+
+static BOOL read_grid (diagrec *diag, BOOL cleanpaper)
+
+   /*Reads all the grid objects in a given diagram's ghost area, sets
+     up grid for it from the first and deletes all of them.*/
+
+{  BOOL first = TRUE;
+   int i, size;
+
+   ftracef1 ("draw_file: read_grid: diag: 0x%.8X\n", (int) diag);
+   for (i = diag->misc->ghoststart; i < diag->misc->ghostlimit; i+= size)
+   {  draw_objptr hdrptr;
+
+      hdrptr.bytep = diag->paper + i;
+      size = hdrptr.objhdrp->size;
+
+      ftracef2 ("draw_file: read_grid: tag: %d; size: %d\n",
+            hdrptr.objhdrp->tag, hdrptr.objhdrp->size);
+      if (hdrptr.objhdrp->tag == draw_OPTIONSGRID)
+      {  if (first && cleanpaper)
+         {  draw_grid *grid = &hdrptr.gridp->grid; /*save typing*/
+            int cm = grid->y_units;
+
+            ftracef3 ("read_grid: y_space %d y_divide %d cm %d\n", grid->y_space, grid->y_divide, cm);
+            diag->view->gridunit [cm].space [grid_Y] = grid->y_space;
+            diag->view->gridunit [cm].divide [grid_Y] = grid->y_divide;
+            diag->view->flags.yinch        =!cm;
+            diag->view->flags.ycm          = cm;
+            diag->view->gridcolour         = grid->colour & 0xF;
+
+            draw_grid_setstate(diag->view);
+         }
+
+         /*Delete the object anyway - updates ghostlimit*/
+         ftracef0 ("draw_file: read_grid: deleting object\n");
+         draw_obj_losespace (diag, i, size);
+         size = 0; /*next object is where the old one was*/
+      }
+   }
+
+   return !first; /*i e, TRUE if we read any grid*/
+}
+
+static BOOL write_grid (int file_handle, diagrec *diag, int *bytecount)
+   /*Creates a grid object and writes it to the file handle specified*/
+
+{  int cm = diag->view->flags.ycm;
+   draw_gridstr gridstr =
+   {  .tag = draw_OPTIONSGRID,
+      .size = sizeof gridstr,
+      .bbox = {0, 0, 0, 0},
+      .grid =
+      {  .y_space  = diag->view->gridunit [cm].space [grid_Y],
+         .y_divide = diag->view->gridunit [cm].divide [grid_Y],
+         .y_units  = cm,
+         .colour   = diag->view->gridcolour
+      }
+   }, *gridstrp = &gridstr /*to take &&gridstr*/;
+
+   ftracef0 ("draw_file: write_grid\n");
+   if (bytecount != NULL) {
+      *bytecount += sizeof gridstr;
+      return TRUE;
+   }
+
+   ftracef3 ("write_grid: y_space %f y_divide %d cm %d\n", gridstr.grid.y_space, gridstr.grid.y_divide, gridstr.grid.y_units);
+
+   if (!draw_file_write_bytes (file_handle, (char **) &gridstrp, 0,
+         sizeof gridstr))
       return FALSE;
 
    return TRUE;
@@ -1151,6 +1227,13 @@ static BOOL start_file_save (draw_bboxtyp *hdrbox,
   /*output options structure JRC 5 Oct 1990*/
   if (saveoptions)
     if (!write_options (filehandle, diag, bytecount))
+    { /*Error: close file*/
+      draw_file_close_file (filehandle);
+      return FALSE;
+    }
+
+  if (saveoptions)
+    if (!write_grid (filehandle, diag, bytecount))
     { /*Error: close file*/
       draw_file_close_file (filehandle);
       return FALSE;
@@ -1892,6 +1975,9 @@ diagrec *draw_file_loadfile (diagrec *diag, viewrec *vuue, char *name,
   if (!read_options (diag, cleanpaper))
     if (cleanpaper)
       if (newdiag) draw_setPaperSize (diag, hdrbox.x1, hdrbox.y1);
+
+  /*Do this after read_options so that options specifies the defaults*/
+  read_grid(diag, cleanpaper);
 
   /*If this is an addition to an existing file, move the insertion so that
     it is at the pointer position. JRC 5 Oct 1990*/

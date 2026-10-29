@@ -310,11 +310,7 @@ synchnet(int peer)			/* socket to flush */
 			j++;
 			fromlen = sizeof from;
 			(void) recvfrom(peer, rbuf, sizeof (rbuf), 0,
-#ifdef RISCOS_TWEAK /* Pointer equivalence of socklen_t */
-				(struct sockaddr *)&from, (int *)&fromlen);
-#else
 				(struct sockaddr *)&from, &fromlen);
-#endif
 		} else {
 			return(j);
 		}

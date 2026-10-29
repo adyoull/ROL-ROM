@@ -1,4 +1,4 @@
-# Copyright 1996 Acorn Computers Ltd
+# Copyright 2026 Andy Gerstein
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -13,19 +13,14 @@
 # limitations under the License.
 #
 # Makefile for FilerSWIs
-#
-# ***********************************
-# ***    C h a n g e   L i s t    ***
-# ***********************************
-# Date       Name         Description
-# ----       ----         -----------
-# 14-Mar-01  SNB          Recreated.
-#
 
-COMPONENT = FilerSWIs
-RESOURCES = no
+COMPONENT       = FilerSWIs
+CMHGDEPENDS     = FilerSWIs
+OBJS            = FilerSWIs
+CUSTOMRES       = no
+HDRS            =
+CINCLUDES       = ${RINC}
 
-include StdTools
-include AAsmModule
+include CModule
 
 # Dynamic dependencies:

@@ -17,25 +17,26 @@
 
 COMPONENT    = Net
 VPATH        = gwroute
-LIBS         = ${UNIXLIB} ${INETLIB} ${SOCK5LIB} ${ASMUTILS}
+LIBS         = ${NET5LIBS} ${ASMUTILS}
 OBJS         = ${OBJ${TARGET}}
-CINCLUDES    = -ITCPIPLibs:,C:
+CINCLUDES    = ${TCPIPINC}
 HDRS         =
-CFLAGS       = -wp
+CFLAGS       = ${C_NOWARN_NON_ANSI_INCLUDES}
 ROMCDEFINES  = -DROM
 RESFSDIR     = ${RESDIR}${SEP}Net
 CMHGDEPENDS  = mns mnsg mnsi
 ifeq ("${CMDHELP}","None")
 CMHGDEFINES += -DNO_INTERNATIONAL_HELP
 endif
+SOURCES_TO_SYMLINK = $(wildcard gwroute/c/*) $(wildcard gwroute/h/*)
 
 #
 # Objects implicated in the various targets
 #
-OBJNET       = mns  mnscommon io   swis   configure netasm text inetfn debug route showrt
-OBJNETI      = mnsi mnscommon io   swis   configure netasm text inetfn debug
-OBJNETE      = mnsi mnscommon io_e swis_e configure netasm text inetfn debug
-OBJNETG      = mnsg mnscommon io   swis   configure netasm text inetfn \
+OBJNet       = mns  mnscommon io   swis   configure netasm text inetfn debug route showrt
+OBJNetI      = mnsi mnscommon io   swis   configure netasm text inetfn debug
+OBJNetE      = mnsi mnscommon io_e swis_e configure netasm text inetfn debug
+OBJNetG      = mnsg mnscommon io   swis   configure netasm text inetfn \
                showrt af if input output startup tables timer trace inet data
 
 include CModule

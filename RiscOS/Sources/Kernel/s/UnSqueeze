@@ -345,7 +345,7 @@ FreeRMABlock Entry
 
         MOV     R0, #HeapReason_Free
         MOV     R1, #RMAAddress
-        KSWI    XOS_Heap
+        SWI     XOS_Heap
         EXIT
 
 ;        InsertDebugRoutines

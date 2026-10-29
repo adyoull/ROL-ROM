@@ -53,6 +53,10 @@ extern void toolwindow_readbrushscale (void);
 
 extern void toolwindow_readbrushmode (void);
 
+extern void toolwindow_readtextsize (int *, int *);
+
+extern unsigned int toolwindow_readopacityslider (void);
+
 extern void performbrushGOaction (void);
 
 extern void toolwindow_brush_pane_add_sprite (main_sprite *, BOOL);

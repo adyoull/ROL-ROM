@@ -396,7 +396,7 @@ Pinboard_Help
         DCB     "*Pinboard clears the pinboard."
         DCB     13,10
 Pinboard_Syntax
-        DCB     "Syntax: *Pinboard [-Grid]",0
+        DCB     "Syntax: *Pinboard [-Grid] [-IconiseToIconbar]",0
 
 Pin_Help
         DCB     "*Pin adds a file, application or directory to the desktop pinboard."

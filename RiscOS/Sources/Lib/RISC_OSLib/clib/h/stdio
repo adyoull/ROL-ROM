@@ -92,7 +92,7 @@ typedef struct __FILE_struct
   /* are invisible in an ANSI-conforming program.                          */
   unsigned char *__base; /* buffer base */
   int __file;            /* RISCOS/Arthur/Brazil file handle */
-  long __unused;         /* used to contain 32-bit file pointer */
+  long __clib_unused;    /* used to contain 32-bit file pointer */
   int __bufsiz;          /* maximum buffer size */
   int __signature;       /* used with temporary files */
   struct __extradata *__extrap; /* pointer to information about stream */

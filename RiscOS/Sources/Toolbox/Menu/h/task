@@ -28,7 +28,7 @@
 #endif
 
 #ifndef __menu_h
-#include "objects.menu.h"
+#include "tboxlibint/objects/menu.h"
 #endif
 
 #ifndef __object_h

@@ -33,6 +33,7 @@
 ;
 ; In    r1 = path^ with absolutes resolved and no wildcards
 ;       r6 = special field^/scb^
+;       r7 = Operation to perform (fsfile_ReadInfo or fsfile_ReadInfoNoLen)
 ;       fscb
 ;
 ; Out   r0 = Object type of end object
@@ -85,6 +86,7 @@ EnsureCanonicalObject EntryS "r7,r8,r9"
 01
  ]
 
+        FramLDR r0,,r7
         BL      SimpleReadCatalogueInfo
  [ debugensure
         DSTRING r1, "Resulting tail is "
@@ -107,14 +109,15 @@ EnsureCanonicalObject EntryS "r7,r8,r9"
         EXITS   NE
 
 25
-        TST     r0, #object_image
-        BNE     %FT50
-
         ; File or directory indicates whole thing doesn't exist - it's already been
         ; checked earlier and there's no partition to open in-between.
+        TEQ     r0, #object_file
+        TEQNE   r0, #object_directory
+        MOVEQ   r0, #object_nothing
+        EXITS   EQ
+
         TEQ     r0, #object_nothing
-        MOVNE   r0, #object_nothing
-        EXITS   NE
+        BNE     %FT50
 
         ; It's an object_nothing - peel off one more leaf and have another go
 
@@ -160,6 +163,7 @@ EnsureCanonicalObject EntryS "r7,r8,r9"
 ; In    r1 = path^^
 ;       r3 = relativity indicator (0=>@; <>0=>%)
 ;       r6 = special field^^
+;       r7 = Op to perform (fsfile_ReadInfo or fsfile_ReadInfoNoLen)
 ;       fscb
 ;
 ; Out   r0 = Object type of end object
@@ -174,7 +178,7 @@ EnsureCanonicalObject EntryS "r7,r8,r9"
 ; The performs a similar function to AssessDestinationForPath, except it
 ; ensures the end object exists/doesn't exist.
 ;
-EnsureObjectCommon Entry "r7"
+EnsureObjectCommon Entry
 
  [ debugensure
  Push "r1,r6"
@@ -194,7 +198,7 @@ EnsureObjectCommon Entry "r7"
 ;
 ; OpenMultiFSFile
 ;
-; In    r0 = object_file :OR: object_directory :OR: object_image
+; In    r0 = object_file :OR: object_directory
 ;       r1 = fully canonical path^ for file
 ;       r2 = load address of file
 ;       r6 = special field^ or scb^
@@ -431,7 +435,7 @@ AssessDestinationForPathTailForDirRead Entry "r2,r3,scb"
  [ debugensure
  DSTRING r1, "Assessing destination for dir read on "
  ]
-        TEQ     r0, #object_file :OR: object_directory :OR: object_image
+        TEQ     r0, #object_file :OR: object_directory
         EXIT    NE
 
         MOV     r3, r1                          ; Hold original path
@@ -514,7 +518,8 @@ AssessDestinationForPathTailForDirRead Entry "r2,r3,scb"
 ;
 ; SimpleReadCatalogueInfo
 ;
-; In    r1 = path^ to perform action on
+; In    r0 = operation to perform (fsfile_ReadInfo or fsfile_ReadInfoNoLen)
+;       r1 = path^ to perform action on
 ;       r6 = special field^/scb^
 ;       fscb for path
 ;
@@ -541,7 +546,11 @@ SimpleReadCatalogueInfo Entry
         ; Get ifscb and file handle as necessary
         BL      AssessDestinationForPath
 
-        MOV     r0, #fsfile_ReadInfo
+        ; Fall back to fsfile_ReadInfo if fsfile_ReadInfoNoLen not supported
+        TEQ     r0, #fsfile_ReadInfoNoLen
+        LDREQ   lr, [fscb, #fscb_info]
+        TSTEQ   lr, #fsinfo_fsfilereadinfonolen
+        MOVEQ   r0, #fsfile_ReadInfo
         BL      CallFSFile_Given
 
         ; If all OK, then adjust the objecttype

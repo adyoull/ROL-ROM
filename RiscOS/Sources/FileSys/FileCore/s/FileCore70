@@ -1754,6 +1754,14 @@ WriteZeroes ROUT
         ASSERT  ?ScratchSpace >= 2*1024
         ASSERT  ?ScratchSpace :MOD: 8 = 0
         Push    "R1-R9,LR"
+
+        ; Establish the drive that contains the disc first - if we leave it
+        ; until GenIndDiscOp calls DoDiscOp, the process of mounting discs on
+        ; drives will corrupt the scatter list we set up in ScratchSpace
+        MOV     R3,R8
+        BL      FindDisc        ;(R3->R0,R1,V)
+        BVS     %FT95
+
 10
         MOV     R3,R8
  [ {TRUE}

@@ -103,6 +103,7 @@
 #define __pure
 #define __pure2
 #define	__attribute__(x)
+#define __min_size(x)  (x)
 
 #define __KERNEL_RCSID(X,Y) static const char* __rcsid=Y
 #define __FBSDID(s)         struct __nobsd

@@ -28,6 +28,8 @@
  *
  */
 
+#include "Global/DrawObj.h"
+
 /* RELEASE VALUES */
 
 #define VALIDATEFILES          1
@@ -423,25 +425,26 @@ typedef struct
 } fontrec;
 
 typedef enum
-{ draw_OBJFONTLIST     = 0,
-  draw_OBJTEXT         = 1,
-  draw_OBJPATH         = 2,
+{ draw_OBJFONTLIST     = DrawObj_FontTable,
+  draw_OBJTEXT         = DrawObj_Text,
+  draw_OBJPATH         = DrawObj_Path,
 /*draw_OBJRECT         = 3,*/
 /*draw_OBJELLI         = 4,*/
-  draw_OBJSPRITE       = 5,
-  draw_OBJGROUP        = 6,
-  draw_OBJTAGG         = 7,
-  draw_OBJTEXTAREA     = 9,
-  draw_OBJTEXTCOL      = 10,
-  draw_OPTIONS         = 11,
-  draw_OBJTRFMTEXT     = 12,
-  draw_OBJTRFMSPRITE   = 13,
-  draw_OBJTRFMTEXTAREA = 14,
-  draw_OBJTRFMTEXTCOL  = 15,
-  draw_OBJJPEG         = 16,
+  draw_OBJSPRITE       = DrawObj_Sprite,
+  draw_OBJGROUP        = DrawObj_Group,
+  draw_OBJTAGG         = DrawObj_Tagged,
+  draw_OBJTEXTAREA     = DrawObj_TextArea,
+  draw_OBJTEXTCOL      = DrawObj_TextColumn,
+  draw_OPTIONS         = DrawObj_Options,
+  draw_OBJTRFMTEXT     = DrawObj_TransText,
+  draw_OBJTRFMSPRITE   = DrawObj_TransSprite,
+  draw_OBJTRFMTEXTAREA = DrawObj_TransTextArea,
+  draw_OBJTRFMTEXTCOL  = DrawObj_TransTextColumn,
+  draw_OBJJPEG         = DrawObj_JPEG,
+  draw_OPTIONSGRID     = DrawObj_OptionsGrid,
   /*Add new types here*/
 
-  draw_TAG_LIMIT       = 17 /*number of types*/
+  draw_TAG_LIMIT /*number of types*/
 } draw_tagtyp;
 
 typedef int draw_taggtyp;
@@ -885,6 +888,30 @@ typedef struct
   jpeg_image       image;
 } draw_jpegstr;
 
+/* ----------------------------------------------------------------------
+ * Extra grid settings
+ */
+
+typedef struct
+{ double y_space;
+  int    y_divide;
+  int    y_units; /* Zero inches, Non-zero centimetres */
+  int    colour;  /* Wimp colour 0 - 15 */
+} draw_grid;
+
+typedef struct
+{ draw_tagtyp      tag;            /*draw_OPTIONSGRID*/
+  draw_sizetyp     size;           /*in bytes, of the whole object (aligned)*/
+  draw_bboxtyp     bbox;           /* 4 words, unused */
+} draw_gridstrhdr;
+
+typedef struct
+{ draw_tagtyp      tag;
+  draw_sizetyp     size;
+  draw_bboxtyp     bbox;
+  draw_grid        grid;
+} draw_gridstr;
+
 /* ---------------------------------------------------------------------- */
 /*                                                                        */
 /* A type that can point at any object or its sub-components              */
@@ -908,6 +935,7 @@ typedef union
   draw_trfmtextareastrhdr
                       *trfmtextareahdrp;
   draw_jpegstrhdr     *jpeghdrp;
+  draw_gridstrhdr     *gridhdrp;
 
   draw_fontliststr    *fontlistp;
   draw_textstr        *textp;
@@ -923,6 +951,7 @@ typedef union
   draw_trfmspristr    *trfmspritep;
   draw_trfmtextareastr*trfmtextareap;
   draw_jpegstr        *jpegp;
+  draw_gridstr        *gridp;
 
   draw_objcoord       *coordp;
 
@@ -997,6 +1026,9 @@ typedef struct vref
 
   draw_coltyp   gridcolour;
   char          *title;
+
+  wimp_mousestr mouse;             /* Saved state upon menu button */
+  wimp_wstate   wind;              /* or paste keyboard shortcut */
 } viewrec;
 
 /* diagstr - data structure for a diagram.                                */

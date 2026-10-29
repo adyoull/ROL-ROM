@@ -747,6 +747,10 @@ DEFFNcalculate_special_date_required(I%,day%,offset%,RETURN error%)
         required_date%=FNdaysinmonth(month%,year%)-14
         IFday%>last_day_month% required_date%-=7
         required_date%-=(last_day_month%-day%)
+ WHEN 6:REM fourth occurence in month
+        required_date%=22
+        IFday%<first_day_month% required_date%+=(7-first_day_month%)+day%
+        IFday%>first_day_month% required_date%+=(day%-first_day_month%)
  ENDCASE
 =required_date%
 :
@@ -769,10 +773,14 @@ DEFPROCcheck_special_day(Z%)
 ENDPROC
 :
 DEFPROCchange_special_offset(V%)
- LOCAL D%
+ LOCAL D%,next%
  D%=FNread_repeat_offset(alarms%(0))
- D%+=V%
- IF D%>-1 AND D%<6 THEN
+ IF D%>-1 AND D%<7 THEN
+  REM The repeat offset for '4th' has ended up in a non-natural position in the
+  REM list, so reorder the list via a current state/next state lookup table
+  REM       current   6543210   current   6543210
+  IF V%>0 THEN next%=&3554621 ELSE next%=&2436100
+  D%=(next%>>(4*D%))AND&F
   PROCwrite_repeat_offset(alarms%(0),D%)
   PROCset_string(a_wind%,35,FNmsg_0("SR"+STR$(D%)+"w"+STR$(FNread_repeat_day(alarms%(0)))))
   PROCset_string(a_wind%,38,FNmsg_0("WE"+STR$(FNread_repeat_day(alarms%(0)))+"a"+STR$(D%)))

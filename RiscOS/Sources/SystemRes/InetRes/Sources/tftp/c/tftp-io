@@ -397,7 +397,7 @@ timeout(int sig __unused)
 }
 
 #ifdef RISCOS_TWEAK /* Receive with timeout */
-static int trecvfrom(int s, void *buf, size_t buflen, int flags, struct sockaddr *from, int *fromlen,
+static int trecvfrom(int s, void *buf, size_t buflen, int flags, struct sockaddr *from, socklen_t *fromlen,
                      int rexmtval)
 {
 	struct timeval expire;
@@ -456,7 +456,7 @@ receive_packet(int peer, char *data, int size, struct sockaddr_storage *from,
 	pfrom = (from == NULL) ? &from_local : from;
 	fromlen = sizeof(*pfrom);
 #ifdef RISCOS_TWEAK /* Receive with timeout */
-	n = trecvfrom(peer, data, size, 0, (struct sockaddr *)pfrom, (int *)&fromlen, thistimeout);
+	n = trecvfrom(peer, data, size, 0, (struct sockaddr *)pfrom, &fromlen, thistimeout);
 #else
 	n = recvfrom(peer, data, size, 0, (struct sockaddr *)pfrom, &fromlen);
 #endif

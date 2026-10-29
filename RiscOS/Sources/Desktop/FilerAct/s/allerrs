@@ -18,6 +18,8 @@
         EXPORT  mb_unexpected_state
         EXPORT  mb_slotsize_too_small
         EXPORT  mb_broken_templates
+        EXPORT  mb_osapp_overwrite
+        EXPORT  mb_osapp_bootmerge
 
         AREA    Error_Blocks, READONLY, PIC, REL
 mblock_slotsize_too_small
@@ -33,12 +35,20 @@ mblock_unexpected_state
 mblock_broken_templates
         DCB     "ER3", 0
 
+mblock_osapp_overwrite
+        DCB     "ER4", 0
+
+mblock_osapp_bootmerge
+        DCB     "ER5", 0
+
         AREA    Error_Block_Pointers, REL, DATA
 
 mb_malloc_failed        DCD     mblock_malloc_failed
 mb_unexpected_state     DCD     mblock_unexpected_state
 mb_slotsize_too_small   DCD     mblock_slotsize_too_small
 mb_broken_templates     DCD     mblock_broken_templates
+mb_osapp_overwrite      DCD     mblock_osapp_overwrite
+mb_osapp_bootmerge      DCD     mblock_osapp_bootmerge
 
         END
 

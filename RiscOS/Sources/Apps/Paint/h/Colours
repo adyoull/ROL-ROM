@@ -18,7 +18,7 @@
 /* > colours.h
  */
 
-extern void colours_delete_window (main_sprite *);
+extern void colours_delete_window (main_sprite *, wimp_w);
 
 extern void colours_create_window (main_sprite *, BOOL);
 
@@ -42,7 +42,11 @@ extern void colours_event_handler (wimp_eventstr *, void *);
 
 extern void colours_set_extent (main_sprite *);
 
-extern char colours_gcol_ttab [];
+extern void colours_set_window_titles (main_sprite *);
+
+extern void colours_redraw (main_sprite *);
+
+extern const char colours_gcol_ttab [];
 
 extern int colours_entry_from_gcol (main_sprite *sprite, BOOL background, BOOL forceBGR);
 

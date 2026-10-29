@@ -12,200 +12,123 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-# Makefile for include
+# Makefile for TCPIPLibs headers
 
-# ***********************************
-# ***    C h a n g e   L i s t    ***
-# ***********************************
-# Date          Name         Description
-# ----          ----         -----------
-# 07-Feb-96     KJB          Created.
-# 06-May-98     SNB          Copy ioctl_comp as ioctl_compat on export (long name)
-
-LIBDIR = <Lib$Dir>
-
-#
-# Generic options:
-#
-MKDIR   = cdir
-WIPE    = x wipe
-CP      = copy
-RM	= remove
-
-WFLAGS  = ~c~v
-CPFLAGS = ~cflnr~v
-
-#
-# Program specific options:
-#
 COMPONENT = include
+LIBRARIES =
 
-HDRS = \
-  arpa.h.ftp \
-  arpa.h.inet \
-  arpa.h.nameser \
-  arpa.h.telnet \
-  arpa.h.tftp \
-  h.delay \
-  h.errno \
-  h.int_hndlr \
-  h.ioc \
-  h.netdb \
-  h.pwd \
-  h.riscos \
-  h.sgtty \
-  h.svcdebug \
-  h.utmp \
-  h.xcb \
-  net.h.if \
-  net.h.if_arp \
-  net.h.netisr \
-  net.h.raw_cb \
-  net.h.route \
-  netccitt.h.x25 \
-  netinet.h.icmp_var \
-  netinet.h.if_ether \
-  netinet.h.in \
-  netinet.h.in_pcb \
-  netinet.h.in_systm \
-  netinet.h.in_var \
-  netinet.h.ip \
-  netinet.h.ip_icmp \
-  netinet.h.ip_var \
-  netinet.h.sctp \
-  netinet.h.sctp_constants \
-  netinet.h.sctp_header \
-  netinet.h.sctp_uio \
-  netinet.h.tcp \
-  netinet.h.tcpip \
-  netinet.h.tcp_debug \
-  netinet.h.tcp_fsm \
-  netinet.h.tcp_seq \
-  netinet.h.tcp_timer \
-  netinet.h.tcp_var \
-  netinet.h.udp \
-  netinet.h.udp_var \
-  netiso.h.iso \
-  netiso.h.iso_var \
-  netns.h.ns \
-  netns.h.ns_if \
-  protocols.h.routed \
-  rpc.h.auth \
-  rpc.h.auth_unix \
-  rpc.h.clnt \
-  rpc.h.netdb \
-  rpc.h.pmap_clnt \
-  rpc.h.pmap_prot \
-  rpc.h.pmap_rmt \
-  rpc.h.rpc \
-  rpc.h.rpc_msg \
-  rpc.h.svc \
-  rpc.h.svc_auth \
-  rpc.h.types \
-  rpc.h.xdr \
-  rpcsvc.h.bootparam \
-  sys.arm.h.fp \
-  sys.h.acct \
-  sys.h.buf \
-  sys.h.callout \
-  sys.h.capsicum \
-  sys.h.clist \
-  sys.h.conf \
-  sys.h.dcistructs \
-  sys.h.dir \
-  sys.h.domain \
-  sys.h.errno \
-  sys.h.fcntl \
-  sys.h.file \
-  sys.h.ioctl \
-  sys.h.ipc \
-  sys.h.mbuf \
-  sys.h.mount \
-  sys.h.namei \
-  sys.h.param \
-  sys.h.proc \
-  sys.h.protosw \
-  sys.h.resource \
-  sys.h.sem \
-  sys.h.signal \
-  sys.h.socket \
-  sys.h.socketvar \
-  sys.h.stat \
-  sys.h.syscall \
-  sys.h.syslog \
-  sys.h.systm \
-  sys.h.time \
-  sys.h.timeb \
-  sys.h.times \
-  sys.h.tty \
-  sys.h.ttychars \
-  sys.h.ttydev \
-  sys.h.types \
-  sys.h.uio \
-  sys.h.un \
-  sys.h.unpcb \
-  sys.h.user \
-  sys.h.wait
+ifeq ($(filter install%,${MAKECMDGOALS}),)
+EXPDIR    = ${LIBDIR}${SEP}TCPIPLibs
+else
+EXPDIR    = ${INSTDIR}${SEP}TCPIPLibs
+endif
 
-FILES = ${HDRS}
+EXPORTS = create_export_dirs ${EXPORTING_HDRS} export_docs create_export_dirs
+VPATH = arpa machine net netccitt netinet netiso protocols sys
 
-all: $(FILES)
+SOURCES_TO_SYMLINK = \
+ $(wildcard arpa/h/*) \
+ $(wildcard machine/h/*) \
+ $(wildcard net/h/*) \
+ $(wildcard netccitt/h/*) \
+ $(wildcard netinet/h/*) \
+ $(wildcard netiso/h/*) \
+ $(wildcard protocols/h/*) \
+ $(wildcard sys/h/*) \
 
-release: ${FILES}
-   ${CP} arpa       TCPIPLibs:arpa            ${CPFLAGS}
-   ${CP} h          TCPIPLibs:h               ${CPFLAGS}
-   ${CP} machine    TCPIPLibs:machine         ${CPFLAGS}
-   ${CP} net        TCPIPLibs:net             ${CPFLAGS}
-   ${CP} netinet    TCPIPLibs:netinet         ${CPFLAGS}
-   ${CP} netns      TCPIPLibs:netns           ${CPFLAGS}
-   ${CP} netiso     TCPIPLibs:netiso          ${CPFLAGS}
-   ${CP} protocols  TCPIPLibs:protocols       ${CPFLAGS}
-   ${CP} rpc        TCPIPLibs:rpc             ${CPFLAGS}
-   ${CP} rpcsvc     TCPIPLibs:rpcsvc          ${CPFLAGS}
-   ${CP} sys        TCPIPLibs:sys             ${CPFLAGS}
+SYMLINK_DEPEND = symlink_extra
+symlink_extra:
+	[ -L LibraryDoc ] || ln -s ../LibraryDoc .
+	[ -L VersionNum ] || ln -s ../VersionNum .
 
-#------------------------------------------------------------------------
-# RISC OS Build targets:
-#
+HDRS  = bitstring dirent err errno ifaddrs kvm netdb \
+        nlist paths pwd resolv riscos sgtty sysexits unistd utmp
+# arpa/*
+HDRS += ftp inet nameser telnet tftp
+# machine/*
+HDRS += ansi cpufunc endian in_cksum limits machine/param machine/proc \
+        machine/signal stdarg machine/types
+# net/*
+HDRS += ethernet if if_arp if_dl if_llc if_types if_var netisr radix \
+        raw_cb route
+# netccitt/*
+HDRS += x25
+# netinet/*
+HDRS += icmp_var if_ether igmp igmp_var in in_pcb in_systm in_var \
+        ip ip_fw ip_icmp ip_mroute ip_var \
+        sctp sctp_constants sctp_header sctp_uio \
+        tcp tcp_debug tcp_fsm tcpip tcp_seq tcp_timer tcp_var \
+        udp udp_var
+# netiso/*
+HDRS += iso iso_var
+# protocols/*
+HDRS += bootp dhcp routed
+# sys/*
+HDRS += acct buf callout capsicum cdefs clist conf dcistructs dir \
+        sys/dirent domain sys/errno fcntl file filedesc filio ioccom \
+        ioctl ioctl_compat ipc kernel linker_set malloc mbuf mount namei \
+        sys/param _posix sys/proc protosw queue resource rtprio select \
+        sem sys/signal signalvar socket socketvar sockio stat syscall \
+        sysctl syslimits syslog systm termios time timeb times tty \
+        ttychars ttycom ttydefaults ttydev sys/types ucred uio un \
+        sys/unistd unpcb user vnode wait
 
-export: export_${PHASE}
+include CLibrary
 
-clean:
-        @echo ${COMPONENT}: no cleaning required
+export_docs:
+	${CP} ${PARENT}${SEP}LibraryDoc ${EXPDIR}${SEP}LibraryDoc ${CPFLAGS}
+	${CP} ${PARENT}${SEP}VersionNum ${EXPDIR}${SEP}LibVersion ${CPFLAGS}
 
-export_libs:
-        @echo ${COMPONENT}: export complete (libs)
+SUBDIR_HEADER := .h
+SUBDIR_HEADER := ${SUBDIR_HEADER:${SUFFIX_HEADER}=}
 
-export_hdrs: ${HDRS} dirs
-        ${CP} arpa       TCPIPLibs:arpa            ${CPFLAGS}
-        ${CP} h          TCPIPLibs:h               ${CPFLAGS}
-        ${CP} machine    TCPIPLibs:machine         ${CPFLAGS}
-        ${CP} net        TCPIPLibs:net             ${CPFLAGS}
-        ${CP} netccitt   TCPIPLibs:netccitt        ${CPFLAGS}
-        ${CP} netinet    TCPIPLibs:netinet         ${CPFLAGS}
-        ${CP} netiso     TCPIPLibs:netiso          ${CPFLAGS}
-        ${CP} netns      TCPIPLibs:netns           ${CPFLAGS}
-        ${CP} protocols  TCPIPLibs:protocols       ${CPFLAGS}
-        ${CP} rpc        TCPIPLibs:rpc             ${CPFLAGS}
-        ${CP} rpcsvc     TCPIPLibs:rpcsvc          ${CPFLAGS}
-        ${CP} sys        TCPIPLibs:sys             ${CPFLAGS}
-        ${RM} TCPIPLibs:sys.h.ioctl_comp
-        ${RM} TCPIPLibs:sys.h.ttydefault
-	${CP} sys.h.ioctl_comp TCPIPLibs:sys.h.ioctl_compat ${CPFLAGS}
-	${CP} sys.h.ttydefault TCPIPLibs:sys.h.ttydefaults ${CPFLAGS}
-        ${CP} ^.VersionNum TCPIPLibs:LibVersion    ${CPFLAGS}
-        ${CP} ^.LibraryDoc TCPIPLibs:LibraryDoc    ${CPFLAGS}
-        @echo ${COMPONENT}: export complete (hdrs)
+create_export_dirs:
+	${MKDIR} ${EXPDIR}${SEP}arpa${SUBDIR_HEADER}
+	${MKDIR} ${EXPDIR}${SEP}machine${SUBDIR_HEADER}
+	${MKDIR} ${EXPDIR}${SEP}net${SUBDIR_HEADER}
+	${MKDIR} ${EXPDIR}${SEP}netccitt${SUBDIR_HEADER}
+	${MKDIR} ${EXPDIR}${SEP}netinet${SUBDIR_HEADER}
+	${MKDIR} ${EXPDIR}${SEP}netiso${SUBDIR_HEADER}
+	${MKDIR} ${EXPDIR}${SEP}protocols${SUBDIR_HEADER}
+	${MKDIR} ${EXPDIR}${SEP}sys${SUBDIR_HEADER}
 
-dirs:
-        ${MKDIR} ${LIBDIR}
-        ${MKDIR} ${LIBDIR}.TCPIPLibs
+# Where a header name appears in more than one subdirectory, VPATH cannot be
+# used to specify both of them from the leafname alone. GNU make can figure
+# out what to do if we explicitly include the subdirectory in HDRS, but for
+# amu, it can't work out which implicit rule to use, so provide corresponding
+# explicit rules below:
+exphdr.machine.param:;  ${CP} machine.h.param  ${EXPDIR}.machine.h.param  ${CPFLAGS}
+exphdr.machine.proc:;   ${CP} machine.h.proc   ${EXPDIR}.machine.h.proc   ${CPFLAGS}
+exphdr.machine.signal:; ${CP} machine.h.signal ${EXPDIR}.machine.h.signal ${CPFLAGS}
+exphdr.machine.types:;  ${CP} machine.h.types  ${EXPDIR}.machine.h.types  ${CPFLAGS}
+exphdr.sys.dirent:;     ${CP} sys.h.dirent     ${EXPDIR}.sys.h.dirent     ${CPFLAGS}
+exphdr.sys.errno:;      ${CP} sys.h.errno      ${EXPDIR}.sys.h.errno      ${CPFLAGS}
+exphdr.sys.param:;      ${CP} sys.h.param      ${EXPDIR}.sys.h.param      ${CPFLAGS}
+exphdr.sys.proc:;       ${CP} sys.h.proc       ${EXPDIR}.sys.h.proc       ${CPFLAGS}
+exphdr.sys.signal:;     ${CP} sys.h.signal     ${EXPDIR}.sys.h.signal     ${CPFLAGS}
+exphdr.sys.types:;      ${CP} sys.h.types      ${EXPDIR}.sys.h.types      ${CPFLAGS}
+exphdr.sys.unistd:;     ${CP} sys.h.unistd     ${EXPDIR}.sys.h.unistd     ${CPFLAGS}
 
-install:
-        ${MKDIR} ${INSTDIR}.TCPIPLibs
-        ${CP} ${LIBDIR}.TCPIPLibs.* ${INSTDIR}.TCPIPLibs.* ${CPFLAGS}
-        @echo ${COMPONENT}: installed
+# By contrast, where there is a top-level file which shares a name with a file
+# from a subdirectory, GNU make (but not amu) unhelpfully picks an implicit
+# rule for the subdirectory when there is no subdirectory specified in HDRS,
+# so provide explicit rules for these also below:
+dirent.exphdr: dirent.h; ${CP} $< ${EXPDIR}${SEP}$< ${CPFLAGS}
+errno.exphdr:  errno.h;  ${CP} $< ${EXPDIR}${SEP}$< ${CPFLAGS}
+unistd.exphdr: unistd.h; ${CP} $< ${EXPDIR}${SEP}$< ${CPFLAGS}
 
-# End of RISC OS Build targets
-#------------------------------------------------------------------------
+# cppcheck goes into an infinite inclusion loop where a few of our headers
+# include the equivalently-named standard header file (because in the absence
+# of a directory spec, it assumes the target header is in the same directory
+# as the including one). To work around this without modifying the source-
+# controlled version of these headers, rewrite them during export to include
+# an explicit "CLib/" directory. As cppcheck doesn't run natively, only do
+# this in the cross-compiling case.
+ifneq (,${MAKE_VERSION})
+limits.exphdr:     limits.h;     sed -e 's/<limits.h>/<CLib\/limits.h>/' $< > ${EXPDIR}${SEP}$<
+stdarg.exphdr:     stdarg.h;     sed -e 's/<stdarg.h>/<CLib\/stdarg.h>/' $< > ${EXPDIR}${SEP}$<
+sys/signal.exphdr: sys/signal.h; sed -e 's/<signal.h>/<CLib\/signal.h>/' $< > ${EXPDIR}${SEP}$<
+time.exphdr:       time.h;       sed -e 's/<time.h>/<CLib\/time.h>/'     $< > ${EXPDIR}${SEP}$<
+endif
 
+# Dynamic dependencies:

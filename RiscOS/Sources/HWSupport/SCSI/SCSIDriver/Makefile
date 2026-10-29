@@ -19,15 +19,14 @@ COMPONENT  ?= SCSIDriver
 HEADER1     = SCSI
 HEADER2     = SCSIErr
 ASMCHEADER1 = SCSIErr
-EXPORTS     = ${C_EXP_HDR}.${ASMCHEADER1}
-ROM_SOURCE  = s.${COMPONENT}
+EXPORTS     = ${C_EXP_HDR}${SEP}${ASMCHEADER1}${SUFFIX_HEADER}
+ROM_SOURCE  = ${COMPONENT}.s
 RESOURCES   = no
 
 ifeq (${TARGET},SCSISoftWD33C93)
 ASFLAGS     = -pd "soft SETL {TRUE}"
 endif
 
-include StdTools
 include AAsmModule
 
 # Dynamic dependencies:

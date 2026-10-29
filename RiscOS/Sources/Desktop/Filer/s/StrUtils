@@ -310,7 +310,7 @@ strcmp_excludingspaces ALTENTRY
         MOV     r6, #space
         B       %BT00
 
- [ disallow_recursive_copies
+ [ disallow_recursive_copies :LOR: less_upcall_paranoia
 strcmpTS ALTENTRY
         B       %BT00
  ]

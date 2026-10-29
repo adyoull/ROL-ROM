@@ -9,12 +9,12 @@
                         GBLS    Module_ApplicationDate
                         GBLS    Module_HelpVersion
                         GBLS    Module_ComponentName
-Module_MajorVersion     SETS    "0.40"
-Module_Version          SETA    40
+Module_MajorVersion     SETS    "0.41"
+Module_Version          SETA    41
 Module_MinorVersion     SETS    ""
-Module_Date             SETS    "18 Mar 2020"
-Module_ApplicationDate  SETS    "18-Mar-20"
+Module_Date             SETS    "04 May 2026"
+Module_ApplicationDate  SETS    "04-May-26"
 Module_ComponentName    SETS    "PS2Driver"
-Module_FullVersion      SETS    "0.40"
-Module_HelpVersion      SETS    "0.40 (18 Mar 2020)"
+Module_FullVersion      SETS    "0.41"
+Module_HelpVersion      SETS    "0.41 (04 May 2026)"
                         END

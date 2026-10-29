@@ -30,6 +30,9 @@ ifeq (${TEMPLATES},yes)
 WANTTEMPLATES = resources_templates
 endif
 
+ifeq (${COMPONENT},NVMeFiler)
+SUFFIX        = N
+else
 ifeq (${COMPONENT},SCSIFiler)
 SUFFIX        = S
 else
@@ -37,11 +40,11 @@ ifeq (${COMPONENT},SDFSFiler)
 SUFFIX        = SD
 endif
 endif
+endif
 
 ifeq (${TARGET},ThemeDefs)
 CUSTOMSA      = custom
-CUSTOMEXP     = custom
-install:
+install_custom:
 	${MKDIR} ${INSTDIR}.${USERIF}
 	| Give the sprites for the requested theme if present
 	IfThere Resources.SCSI.${USERIF} Then ${CP} Resources.SCSI.${USERIF} ${INSTDIR}.${USERIF}.SCSIFiler ${CPFLAGS}
@@ -49,7 +52,6 @@ install:
 	@${ECHO} ${COMPONENT}: disc theme resources installed
 endif
 
-include StdTools
 include AAsmModule
 
 ${MERGEDMSGS}::
@@ -62,7 +64,7 @@ ${MERGEDMSGS}::
 #
 # For all:
 #
-resources: resources_${COMPONENT} ${MERGEDMSGS} resources_mkdir
+resources_custom: resources_${COMPONENT} ${MERGEDMSGS} resources_mkdir
 	${CP} ${MERGEDMSGS} ${RESFSDIR}.Messages ${CPFLAGS}
 
 resources_mkdir:
@@ -75,6 +77,12 @@ resources_templates:
 # For ADFSFiler: templates + merged messages, sprites are in the Wimp pool
 #
 resources_ADFSFiler: resources_templates
+	@${NOP}
+
+#
+# For NVMeFiler: templates + merged messages, sprites are in the Wimp pool
+#
+resources_NVMeFiler: resources_templates
 	@${NOP}
 
 #

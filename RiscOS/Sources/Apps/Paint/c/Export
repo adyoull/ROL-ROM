@@ -151,25 +151,6 @@ static char *export_get_writeable(export_info *info, int icon)
   return istate.data.indirecttext.buffer;
 }
 
-static BOOL export_sprite_is_greyscale(main_sprite *sprite)
-{ sprite_header *s = psprite_address (sprite);
-  int i,
-      entries = (MIN (s->image, s->mask) - spPalette) / 8,
-     *palette;
-  /* some export formats have greyscale options.  There's no official way to determine if a source sprite */
-  /* is greyscale or not, so we inspect the palette. */
-  /* if no palette, might not be greyscale */
-  /* if has a palette, check that all entries are grey tones (R==G==B) */
-  if (entries == 0) return FALSE; /* no palette */
-
-  palette = (int *)(s + 1);
-
-  for (i = 0; i < entries; i++)
-    if ((palette[i*2] ^ palette[i*2] << 8) >> 16 != 0) return FALSE; /* not a grey shade */
-
-  return TRUE;
-}
-
 static int export_find_palette_hole(export_info *info)
 { if (info->sprite_bpp != info->output_bpp)
   { /* we've already been here and needed to extend the depth.
@@ -237,7 +218,7 @@ static BOOL export_get_source_info(export_info *info)
   sprite_info sinfo;
 
   /* determine details of source sprite */
-  info->greyscale = export_sprite_is_greyscale (info->sprite);
+  info->greyscale = psprite_hasgreypal (info->sprite);
 
   /* dimensions */
   sid.tag    = sprite_id_name;

@@ -14,39 +14,36 @@
 #
 # Makefile for Colour Translation module
 #
-# ***********************************
-# ***    C h a n g e   L i s t    ***
-# ***********************************
-# Date       Name         Description
-# ----       ----         -----------
-# 25-May-94  AMcC         Created.
-# 10-Mar-95  GPS          Changed method for building ROM tables.
-# 14-May-01  SNB          Changed to used fragment makefiles
-#
 
 COMPONENT = ColourTrans
 TARGET    = Colours
-ROM_SOURCE = MakeNew
+ROM_SOURCE = Header.s
 HEADER1   = ColourTran
 INSTRES_FILES = Tables.4greys:Tables   Palettes.4greys:Palettes \
                 Tables.8greys:Tables   Palettes.8greys:Palettes \
                 Tables.4desktop:Tables Palettes.4desktop:Palettes \
                 Tables.8desktop:Tables Palettes.8desktop:Palettes
-INSTRES_DEPENDS = MakeTables
+INSTRES_DEPENDS = maketables
+SOURCES_TO_SYMLINK = MkTables/c/maketables
 
-include StdTools
 include AAsmModule
 
 clean::
 	${XWIPE} Tables ${WFLAGS}
 	${XWIPE} Palettes ${WFLAGS}
+<<<<<<< port
 	${XWIPE} MkTables.o ${WFLAGS}
 	${RM} MkTables.maketables
 	${STRIPDEPEND} maketables/mk
+=======
+	${MAKE} -f MkTables${SEP}maketables${EXT}mk clean COMPONENT=maketables TARGET=maketables
+	${STRIPDEPEND} MkTables${SEP}maketables${EXT}mk
+>>>>>>> rool
 
 #
 # Static dependencies:
 #
+<<<<<<< port
 MakeTables: MkTables.maketables
 	${MKDIR} Palettes
 	${MKDIR} Tables
@@ -60,5 +57,17 @@ MkTables.maketables: MkTables.c.maketables
 	${CD} MkTables
 	${MAKE} -f maketables/mk COMPONENT=maketables THROWBACK=${THROWBACK}
 	${CD} ^
+=======
+maketables: ${DIRS}
+	${MAKE} -f MkTables${SEP}maketables${EXT}mk COMPONENT=maketables TARGET=maketables THROWBACK=${THROWBACK}
+	${XWIPE} Palettes ${WFLAGS}
+	${XWIPE} Tables ${WFLAGS}
+	${MKDIR} Palettes
+	${MKDIR} Tables
+	${RUN}maketables
+	${SQUASH} Tables${SEP}4greys${SUFFIX_DATA}
+	${SQUASH} Tables${SEP}8greys${SUFFIX_DATA}
+	${SQUASH} Tables${SEP}4desktop${SUFFIX_DATA}
+>>>>>>> rool
 
 # Dynamic dependencies:

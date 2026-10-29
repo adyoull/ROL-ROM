@@ -57,10 +57,36 @@ dataStart
         &       0
         &       0
 
+        &       7
+        &       entries3Start
+        &       entries3End
+        &       0
+        &       0
+
+        &       8
+        &       entries4Start
+        &       entries4End
+        &       0
+        &       0
+
+        &       9
+        &       entries5Start
+        &       entries5End
+        &       0
+        &       0
+
 
         AREA    |RTSK$$Data|, READONLY
         IMPORT  |C$$code$$Base|
         IMPORT  |C$$code$$Limit|
+        IMPORT  |C$$ctor$$Base|, WEAK
+        IMPORT  |C$$ctor$$Limit|, WEAK
+        IMPORT  |C$$dtor$$Base|, WEAK
+        IMPORT  |C$$dtor$$Limit|, WEAK
+        IMPORT  |C$$ctorvec$$Base|, WEAK
+        IMPORT  |C$$ctorvec$$Limit|, WEAK
+        IMPORT  |C$$dtorvec$$Base|, WEAK
+        IMPORT  |C$$dtorvec$$Limit|, WEAK
 
         &       EndRTSK-.
         &       |C$$code$$Base|
@@ -72,6 +98,17 @@ dataStart
         &       UncaughtTrapHandler
         &       EventHandler
         &       UnhandledEventHandler
+        &       0               ; No FastEventProc handler
+        &       0               ; No UnwindProc handler
+        &       0               ; No NameProc handler
+        &       |C$$ctor$$Base|
+        &       |C$$ctor$$Limit|
+        &       |C$$dtor$$Base|
+        &       |C$$dtor$$Limit|
+        &       |C$$ctorvec$$Base|
+        &       |C$$ctorvec$$Limit|
+        &       |C$$dtorvec$$Base|
+        &       |C$$dtorvec$$Limit|
         ; Note: with the shared C library, the stub contains no finalisation
         ; but the library does.  (and the kernel does library as well as
         ; client finalisation).  It needs to be this way rather than the
@@ -82,12 +119,28 @@ EndRTSK
         AREA    |C$$code|, CODE, READONLY
 
 entriesStart
+        ; For compatibility with old clients, this chunk contains both the original set of entries (cl_entries) and the entries that were moved to a new chunk (cl_entry1x)
         GET     clib/cl_entries.s
+        GET     clib/cl_entry1x.s
 entriesEnd
 
 entries2Start
+        ; The 'entries2' chunk contains both the original entries (cl_entry2) and the entries that were moved to a new chunk (cl_entry2x)
         GET     clib/cl_entry2.s
+        GET     clib/cl_entry2x.s
 entries2End
+
+entries3Start
+        GET     clib/cl_entry3.s
+entries3End
+
+entries4Start
+        GET     clib/cl_entry4.s
+entries4End
+
+entries5Start
+        GET     clib/cl_entry5.s
+entries5End
 
         EXPORT  |__main|
         ; The compiler produces references to this, so it must be defined,

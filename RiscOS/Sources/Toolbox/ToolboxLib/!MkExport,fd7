@@ -13,9 +13,6 @@
 | limitations under the License.
 |
 Dir <Obey$Dir>
-Echo Exporting flexlib from <Obey$Dir> ...
-wimpslot -min 1608k
-time
+Echo Exporting ToolboxLibs from <Obey$Dir> ...
 amu_machine export_hdrs
 amu_machine export_libs
-time

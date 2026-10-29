@@ -773,7 +773,7 @@ static void debug_output_data (const char *area_level, debug_device device, cons
 /* Function is called when a function is entered provided trace is      */
 /* running.                                                             */
 /*                                                                      */
-/* Parameters: format - fprintf configuration.                          */
+/* Parameters: fname - function name to associate with the log          */
 /*                                                                      */
 /* Returns:    void.                                                    */
 /*                                                                      */
@@ -812,7 +812,7 @@ static void debug_trace_enter (const char *fname)
 /* Function is called when a function is exited provided trace is       */
 /* running.                                                             */
 /*                                                                      */
-/* Parameters: format - fprintf configuration.                          */
+/* Parameters: fname - function name to associate with the log          */
 /*                                                                      */
 /* Returns:    void.                                                    */
 /*                                                                      */
@@ -874,7 +874,7 @@ void debug_terminate (void)
 /* Function initialises the library                                     */
 /*                                                                      */
 /* Parameters: name - name of app that is calling the library.          */
-/*             fame - file for debug output to FILE                     */
+/*             fname - file for debug output to FILE                    */
 /*             sysvar - System Variable to override default area/level  */
 /*                      specifiying system variable. Uses default if    */
 /*                      NULL or "" is passed.                           */
@@ -950,7 +950,7 @@ debug_device debug_read_device (void)
 /*                                                                      */
 /* Function selects the debug output device                             */
 /*                                                                      */
-/* Parameters: device - device specifer.                                */
+/* Parameters: device - debug device specifier.                         */
 /*                                                                      */
 /* Returns:    void.                                                    */
 /*                                                                      */
@@ -1038,7 +1038,7 @@ void debug_set_device (debug_device device)
 /*                                                                      */
 /* Function sets up the raw device.                                     */
 /*                                                                      */
-/* Parameters: void.                                                    */
+/* Parameters: device - debug device specifier.                         */
 /*                                                                      */
 /* Returns:    void.                                                    */
 /*                                                                      */
@@ -1088,15 +1088,16 @@ void debug_output (unsigned int flags, const char *area_level, debug_device devi
 /************************************************************************/
 /* _dvprintf                                                            */
 /*                                                                      */
-/* Function is equilivant to vprintf for debugging.                     */
+/* Function is equivalent to vprintf for debugging.                     */
 /*                                                                      */
-/*                                                                      */
-/* Parameters: void.                                                    */
+/* Parameters: area_level - Levels specified in the _dvprintf().        */
+/*             format - printf configuration.                           */
+/*             arg - variadic list of arguments required by the format. */
 /*                                                                      */
 /* Returns:    void.                                                    */
 /*                                                                      */
 /************************************************************************/
-void _dvprintf(const char *area_level, const char *format, const va_list arg)
+void _dvprintf(const char *area_level, const char *format, va_list arg)
 {
   if (debug_check_level (area_level) == true)
   {
@@ -1111,7 +1112,8 @@ void _dvprintf(const char *area_level, const char *format, const va_list arg)
 /*                                                                      */
 /* Function sends the data to the current output device                 */
 /*                                                                      */
-/* Parameters: format - printf configuration.                           */
+/* Parameters: area_level - Levels specified in the _dprintf().         */
+/*             format - printf configuration.                           */
 /*                                                                      */
 /* Returns:    void.                                                    */
 /*                                                                      */
@@ -1132,7 +1134,7 @@ void _dprintf (const char *area_level, const char *format, ...)
 /* Function sends the data to the current output device                 */
 /*                                                                      */
 /* Parameters: void *  - Use by Dr. Smith's.                            */
-/*             format  - printf args.                                   */
+/*             format  - printf configuration.                          */
 /*                                                                      */
 /* Returns:    void.                                                    */
 /*                                                                      */
@@ -1158,7 +1160,9 @@ void _dprintf_raw (void *ref, const char *format, ...)
 /*                                                                      */
 /* Function sends the data to the specified stream.                     */
 /*                                                                      */
-/* Parameters: format - fprintf configuration.                          */
+/* Parameters: area_level - Levels specified in the _dfprintf().        */
+/*             device - debug device specifier.                         */
+/*             format - fprintf configuration.                          */
 /*                                                                      */
 /* Returns:    void.                                                    */
 /*                                                                      */
@@ -1183,7 +1187,8 @@ void _dfprintf (const char *area_level, debug_device device, const char *format,
 /*                                                                      */
 /* Function to dump a buffer to the current output device               */
 /*                                                                      */
-/* Parameters: buffer - data to dump                                    */
+/* Parameters: area_level - Levels specified in the ddumpbuf().         */
+/*             buffer - data to dump                                    */
 /*             size   - amount of data to dump                          */
 /*             offset - offset to add to addresses                      */
 /*                                                                      */
@@ -1283,7 +1288,7 @@ const char *debug_version (void)
 /*                                                                      */
 /* Function initialises the trace library.                              */
 /*                                                                      */
-/* Parameters: stream - Debug output stream to use.                     */
+/* Parameters: device - debug device specifier.                         */
 /*             fns    - Functions to ignore                             */
 /*                                                                      */
 /* Returns:    void.                                                    */

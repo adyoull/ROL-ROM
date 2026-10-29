@@ -98,9 +98,9 @@ S:Slower
 91:Faster,Confirm,Verbose,Force,Newer
 92:<many>
 93:<nothing>
-
-#{DictTokens}
 ER0:Not enough free memory to start action window
 ER1:Memory allocation failed
 ER2:State machine escaped from allowable states
 ER3:Template file broken
+ER4:Operation halted because it would overwrite a hidden system application directory
+ER5:Operation halted because !Boot cannot be merged while hidden, use Configure's Boot Install facility

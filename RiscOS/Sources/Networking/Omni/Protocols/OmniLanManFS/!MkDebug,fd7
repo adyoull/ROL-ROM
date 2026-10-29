@@ -11,6 +11,9 @@
 | WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 | See the License for the specific language governing permissions and
 | limitations under the License.
+
+| Debug build with minimal instrumentation: structural events (mount, tree
+| connect) and errors only.
 |
 Dir <Obey$Dir>
-amu_machine debug OPTIONS=-DCHECK_ARMBOOT_EXISTS ROMSPRITES=FALSE
+amu_machine debug OPTIONS="-DCHECK_ARMBOOT_EXISTS -DSMB2_DEBUG" ROMSPRITES=FALSE

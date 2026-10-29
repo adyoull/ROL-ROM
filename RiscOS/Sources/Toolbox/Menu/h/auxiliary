@@ -18,19 +18,19 @@
 #include "kernel.h"
 
 #ifndef __toolbox_h
-#include "objects.toolbox.h"
+#include "tboxlibint/objects/toolbox.h"
 #endif
 
 #ifndef __menu_h
-#include "objects.menu.h"
+#include "tboxlibint/objects/menu.h"
 #endif
 
 #ifndef __wimp_h
-#include "twimp.h"
+#include "tboxlibint/twimp.h"
 #endif
 
 #ifndef __mem_h
-#include "mem.h"
+#include "tboxlibint/mem.h"
 #endif
 
 #include "object.h"
@@ -77,6 +77,7 @@ extern EventInterest  toolbox_events_of_interest[];
 
 #define GLOBAL_MENU_INFO_FLAGS_IS_SHOWING        0x00000001
 #define GLOBAL_MENU_INFO_FLAGS_SHOW_NEXT         0x00000002
+#define GLOBAL_MENU_INFO_FLAGS_SUB_SHOWING       0x00000004
 
 extern _kernel_oserror *menu_update_size (MenuInternal *menu_int);
 extern _kernel_oserror *create_menu_entry(wimp_MenuEntry *menu_entry, MenuTemplateEntry *temp_entry, MenuInternalEntry *int_entry);
@@ -91,6 +92,8 @@ extern _kernel_oserror *query_update_tree(MenuInternal *d);
 _kernel_oserror *menu_show_actual (void);
 _kernel_oserror *menu_show_submenu_actual (void);
 extern _kernel_oserror *has_been_hidden (void);
+extern _kernel_oserror *raise_toolbox_event (MenuInternal *menu_int);
+ObjectID raise_toolbox_event_for_parent (ObjectID object_id);
 /*
 void write_back_wimp_menu (ObjectID object_id, wimp_Menu *wimp_menu);
 */

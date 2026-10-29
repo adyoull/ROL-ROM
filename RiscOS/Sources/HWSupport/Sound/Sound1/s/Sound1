@@ -69,10 +69,8 @@
 ;
 
         GET     Hdr:ListOpts
-        OPT     OptNoList
         GET     Hdr:Macros
         GET     Hdr:System
-        GET     Hdr:Machine.<Machine>
         GET     Hdr:ModHand
         GET     Hdr:Services
         GET     Hdr:FSNumbers
@@ -84,13 +82,9 @@
         GET     Hdr:MsgTrans
         GET     Hdr:Debug
         GET     Hdr:OSRSI6
-        GET     Hdr:CPU.Arch
         GET     Hdr:OsBytes
-
-        OPT     OptList
-        OPT     OptPage
-
         GET     Hdr:Sound
+
         GET     VersionASM
 
         GBLL    debug
@@ -225,7 +219,7 @@ Module_Keywords
 
  [ :LNOT: No32bitCode
 ModuleFlags
-        DCD     1       ; 32-bit compatible
+        DCD     ModuleFlag_32bit
  ]
 ; +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 ; In    r0-r6 trashable
@@ -588,10 +582,20 @@ Sound_SWI_Code ROUT
         MOVVCS  PC,R14                  ; 26-bit exit: NZC preserved, V clear
         ORRVSS  PC,R14,#V_bit           ; 26-bit exit: NZC preserved, V set
 
+        MakeInternatErrorBlock NoSuchSWI,,BadSWI
+
+Sound_SWI_Invalid Entry "r1-r2,r4"
+        ADR     r0, ErrorBlock_NoSuchSWI
+        MOV     r1, #0                  ; It's a global error token
+        MOV     r2, #0
+        ADRL    r4, Module_Name
+        SWI     XMessageTrans_ErrorLookup
+        EXIT                            ; V set by MessageTrans
+
 Original_SWI_Code
         CMP     r11, #(EndOfJumpTable-JumpTable)/4
         ADDCC   pc, pc, r11, LSL #2
-        MOV     pc, lr
+        B       Sound_SWI_Invalid
 
 JumpTable
         B       SoundVol     ; set master volume

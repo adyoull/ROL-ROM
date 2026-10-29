@@ -40,6 +40,8 @@
 #include <string.h>
 #include <ctype.h>
 #include "kernel.h"
+#include "swis.h"
+#include "Interface/HighFSI.h"
 
 #include "Defs.h"
 #include "Structs.h"
@@ -47,8 +49,12 @@
 #include "StarCmd.h"
 #include "Error.h"
 #include "Misc.h"
+#include "PCCardFSHdr.h"
 
 #include "Debug.h"
+
+static _kernel_oserror *Command_PCCardFS(void);
+static _kernel_oserror *Command_Format(const char *arg_string, int argc);
 
 
 /*****************************************************************************************/
@@ -67,16 +73,16 @@
 /***    ErrorBlock, if an error occured.                                               ***/
 /***                                                                                   ***/
 /*****************************************************************************************/
-_kernel_oserror *PCCardFS_CommandHandler(char *arg_string, int argc, int command_no, void *pw)
+_kernel_oserror *PCCardFS_CommandHandler(const char *arg_string, int argc, int command_no, void *pw)
     {
     _kernel_oserror            *error = NULL;
 
     switch(command_no) {
-        case COMMAND__PCCardFS:
+        case CMD_PCCardFS:
             error = Command_PCCardFS();
             break;
 
-        case COMMAND__Format:
+        case CMD_CardFormat:
             error = Command_Format(arg_string, argc);
             break;
 
@@ -105,7 +111,7 @@ _kernel_oserror *PCCardFS_CommandHandler(char *arg_string, int argc, int command
 /***    ErrorBlock, if an error occured.                                               ***/
 /***                                                                                   ***/
 /*****************************************************************************************/
-_kernel_oserror *Command_PCCardFS(void)
+static _kernel_oserror *Command_PCCardFS(void)
     {
     _kernel_oserror            *error = NULL;
     _kernel_swi_regs            reg;
@@ -114,7 +120,7 @@ _kernel_oserror *Command_PCCardFS(void)
     /*************************************************************************************/
     /***     Select the PCCardFS, by its filing system number using OS_FSControl 14    ***/
     /*************************************************************************************/
-    reg.r[0] = FS_CONTROL__SELECT_FS;
+    reg.r[0] = FSControl_SelectFS;
     reg.r[1] = PCCardFS_FS_NUMBER;
     if(_kernel_swi(OS_FSControl, &reg, &reg) != NULL) error = (_kernel_oserror *)reg.r[0];
 
@@ -142,7 +148,7 @@ _kernel_oserror *Command_PCCardFS(void)
 /***    ErrorBlock, if an error occured.                                               ***/
 /***                                                                                   ***/
 /*****************************************************************************************/
-_kernel_oserror *Command_Format(char *arg_string, int argc)
+static _kernel_oserror *Command_Format(const char *arg_string, int argc)
     {
     _kernel_oserror            *error = NULL;
     _kernel_swi_regs            regblock;
@@ -161,14 +167,14 @@ _kernel_oserror *Command_Format(char *arg_string, int argc)
     unsigned int                nzones;
     char                        imghandle;
     char                        delim[5] = " "; /* SPC is parameter delimiter */
-    char                        overrun;
+    char                        overrun = 1;
     char                        partitiondataid[10] = "PCCARDFS";
 
 
     /***************************************************************/
     /** Before anything else, let's decode the command parameters **/
     /***************************************************************/
-    carddrive = atoi(strtok(arg_string, delim));   /** 1st param **/
+    carddrive = atoi(strtok((char *)arg_string, delim));   /** 1st param **/
     if((carddrive < 0) || (carddrive > 7)) return(NULL); /*Quit if not valid*/
 
 

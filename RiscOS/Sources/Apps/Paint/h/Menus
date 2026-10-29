@@ -35,6 +35,8 @@ extern BOOL mysendbuf (char **, int, int *, int);
 
 extern void menus_file_handler (void *, char *);
 
+extern void menus_colours_handler (void *, char *);
+
 extern void menus_sprite_handler (void *, char *);
 
 extern void menus_transform_dbox (main_window *, int);
@@ -45,9 +47,13 @@ extern menu menus_file_maker (void *);
 
 extern menu menus_sprite_maker (void *);
 
+extern menu menus_colours_maker (void *);
+
 extern void menus_icon_proc (void *, char *);
 
 extern void menus_init (void);
+
+extern BOOL make_menustring_from_msgs (const char *, char *, size_t);
 
 extern int menus_ensure_size (sprite_area **, int);
 
@@ -57,7 +63,7 @@ extern void menus_restart_tool (void);
 
 extern void menus_insdel_frig (void);
 
-extern void menus_insdel (main_window *, BOOL, BOOL, BOOL, BOOL);
+extern BOOL menus_insdel (main_window *, BOOL, BOOL, BOOL, BOOL);
 
 extern void menus_file_has_changed (main_window *);
 
@@ -85,7 +91,9 @@ extern void menus_showmag (void *);
 
 extern wimp_wstate menus_showmag_getstate (void *, int, int, BOOL);
 
-extern void menus_adjust_size (main_sprite *);
+extern BOOL menus_adjust_size (main_sprite *);
+
+extern BOOL menus_edit_dpi (main_sprite *, sprite_id *);
 
 /* Adjust Size / Edge Adjustment IDs used to sort the adjustment amounts */
 #define ADJUST_TOP      0

@@ -30,7 +30,7 @@
 
 #include "event.h"
 
-#include "debug.h"
+#include "tboxlibint/debug.h"
 #include "types.h"
 #include "tbevent.h"
 

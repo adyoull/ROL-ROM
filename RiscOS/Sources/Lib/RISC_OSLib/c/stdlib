@@ -21,6 +21,9 @@
 #include "kernel.h"
 #include <stdlib.h>
 #include <signal.h>
+#include <string.h>
+#include <stdint.h>
+#include "alloc.h"
 
 /* atof, atoi, atol, strtod, strtol, strtoul are implemented in scanf.c  */
 
@@ -98,124 +101,164 @@ void srand(unsigned int seed)
 
 /* free, malloc, realloc etc are in the file alloc.c                     */
 
-#define EXIT_LIMIT 33
+/* Big enough that static allocation (which can't fail) allows the 32       */
+/* required by the C standard, plus _clean_up() which is potentially        */
+/* registered twice                                                         */
+#define EXIT_LIMIT 34
 
 typedef void (*vprocp)(void);
-static union { vprocp p; int i; } _exitvector[EXIT_LIMIT] = { 0 };
-static union { vprocp p; int i; } _qxitvector[EXIT_LIMIT] = { 0 };
+struct exitvector
+{
+    union { vprocp p[EXIT_LIMIT]; uintptr_t i[EXIT_LIMIT]; };
+    struct exitvector *prev;
+    struct exitvector *next;
+};
+static struct exitvector _exitvector = { 0 };
+static struct exitvector _qxitvector = { 0 };
        /* initialised so not in bss (or shared library trouble) */
-static struct {
-    char number_of_exit_functions;
-    char number_of_qxit_functions;
-    char alloc_finalised, io_finalised, getenv_finalised;
-} exit_s;
+static struct exitvector *_last_exitvector;
+static struct exitvector *_last_qxitvector;
 
 void _exit_init(void)
 {
-    if (_kernel_client_is_module()) {
-        /* leave SVC mode exit handlers in place. number_of_[q]exit_functions
-           is guaranteed reasonable */
-        while (exit_s.number_of_exit_functions != 0)
-            if (_exitvector[--exit_s.number_of_exit_functions].i & 3) {
-                ++exit_s.number_of_exit_functions; break;
-            }
-        while (exit_s.number_of_qxit_functions != 0)
-            if (_qxitvector[--exit_s.number_of_qxit_functions].i & 3) {
-                ++exit_s.number_of_qxit_functions; break;
-            }
-    } else {
-        exit_s.number_of_exit_functions = 0;
-        exit_s.number_of_qxit_functions = 0;
+    if (!_kernel_client_is_module())
+    {
+        /* Module-client initialisation, or application client */
+        _last_exitvector = &_exitvector;
+        _last_qxitvector = &_qxitvector;
     }
-    exit_s.alloc_finalised = 0; exit_s.io_finalised = 0; exit_s.getenv_finalised = 0;
+}
+
+static int atexit_common(vprocp func, struct exitvector **last_vector, int at_module_final)
+{
+    struct exitvector *vector = *last_vector;
+    size_t i = 0;
+    if (vector->p[EXIT_LIMIT-1])
+    {   /* Need to spill to another vector. */
+        /* For module clients, it's possible that empty vectors remain left over
+         * from earlier invocations of main(). */
+        if (vector->next)
+        {
+            *last_vector = vector = vector->next;
+        }
+        else
+        {
+            struct exitvector *next_vector;
+            if ((_kernel_processor_mode() & 0xF) != 0 || _kernel_client_is_module())
+                /* For module clients, these need to be allocated from the RMA because
+                 * we may need to navigate them from SVC mode from any task at any time */
+                next_vector = _rma_malloc(sizeof *next_vector);
+            else
+                next_vector = malloc(sizeof *next_vector);
+            if (next_vector == NULL)
+                return 1; /* failure */
+            memset(next_vector, 0, sizeof *next_vector);
+            next_vector->prev = vector;
+            *last_vector = vector = vector->next = next_vector;
+        }
+    }
+    else
+    {
+        /* Rather than using even more static data to store the latest offset
+         * into the vector, simply search backwards for the last non-NULL pointer */
+        for (i = EXIT_LIMIT-1; i > 0; --i)
+            if (vector->p[i-1])
+                break;
+    }
+    vector->i[i] = (uintptr_t) func + at_module_final;
+    return 0;
+}
+
+int _clib_at_destruction(vprocp func)
+{
+    /* For module clients, constructor-registered destructors always need to
+     * be deferred until module finalisation */
+    return atexit_common(func, &_last_exitvector, (_kernel_processor_mode() & 0xF) != 0 || _kernel_client_is_module());
 }
 
 int atexit(vprocp func)
 {
-    if (exit_s.number_of_exit_functions >= EXIT_LIMIT) return 1;    /* failure */
-    _exitvector[exit_s.number_of_exit_functions++].i =
-        (int) func + ((_kernel_processor_mode() & 0xF) != 0);
-    return 0;                                                /* success */
+    return atexit_common(func, &_last_exitvector, (_kernel_processor_mode() & 0xF) != 0);
 }
 
 int at_quick_exit(vprocp func)
 {
-    if (exit_s.number_of_qxit_functions >= EXIT_LIMIT) return 1;   /* failure */
-    _qxitvector[exit_s.number_of_qxit_functions++].i =
-        (int) func + ((_kernel_processor_mode() & 0xF) != 0);
-    return 0;                                                /* success */
+    /* It's an error to call quick_exit() from SVC mode, so it doesn't make any
+     * sense to register quick exit callbacks to be called after module
+     * finalisation. */
+    return atexit_common(func, &_last_qxitvector, 0);
 }
 
-void _lib_shutdown(void)
+static void iterate_over_exit_fns(struct exitvector **last_vector, int do_call)
 {
     int mode = ((_kernel_processor_mode() & 0xF) != 0);
-    int isquick = (exit_s.number_of_qxit_functions != 0) &&
-                  (exit_s.number_of_exit_functions == 0);
-    int ismodule = _kernel_client_is_module(); /* ie is module app, so not */
-                                               /* total shutdown           */
-    while (exit_s.number_of_qxit_functions!=0) {
-        vprocp fn = _qxitvector[--exit_s.number_of_qxit_functions].p;
-        int flags = _qxitvector[exit_s.number_of_qxit_functions].i;
-        if ((flags & 3) != mode) { ++exit_s.number_of_qxit_functions; break; };
-        /* Take extra care with fn ptr - consider Thumb */
-        fn = (vprocp) ((unsigned) fn &~ 3);
-        _call_client_0(fn);
+    int updating = 1;
+    for (struct exitvector *vector = *last_vector, *prev; vector != NULL; vector = prev)
+    {
+        for (size_t i = EXIT_LIMIT; i-- > 0; )
+        {
+            if (vector->p[i])
+            {
+                if ((vector->i[i] & 3) != mode)
+                {
+                    /* We're doing USR mode module exit but encountered a routine to
+                     * be called when exiting SVC mode - leave for later */
+                    updating = 0;
+                }
+                else
+                {
+                    /* Overwrite with NULL before calling, to prevent recursion in case of
+                     * aborts during exit handlers */
+                    vprocp fn = (vprocp) (vector->i[i] &~ 3);
+                    vector->p[i] = NULL;
+                    if (do_call)
+                        fn();
+                }
+            }
+        }
+
+        prev = vector->prev;
+        if (prev != NULL)
+        {
+            if (updating)
+                *last_vector = prev;
+            if (!_kernel_client_is_module())
+                free(vector);
+        }
+        /* Else, since the root link on the chain is statically allocated, neither
+         * free it nor push last_vector back before it */
     }
-    while (exit_s.number_of_exit_functions!=0) {
-        vprocp fn = _exitvector[--exit_s.number_of_exit_functions].p;
-        int flags = _exitvector[exit_s.number_of_exit_functions].i;
-        if ((flags & 3) != mode) { ++exit_s.number_of_exit_functions; break; };
-        /* Take extra care with fn ptr - consider Thumb */
-        fn = (vprocp) ((unsigned) fn &~ 3);
-        _call_client_0(fn);
-    }
-    /* ensure no recursion if finalisation fails */
-    if (!exit_s.getenv_finalised && !ismodule)
-    { exit_s.getenv_finalised = 1; _terminate_getenv(); }
-    if (!exit_s.alloc_finalised)
-    { exit_s.alloc_finalised = 1; _terminate_user_alloc(); }
-    if (!exit_s.io_finalised && !isquick)
-    { exit_s.io_finalised = 1; _terminateio(); }
-    if (ismodule) /* Want terminateio again for module part */
-        exit_s.io_finalised = 0;
+}
+
+void _exit_call_exit_fns(void)
+{
+    iterate_over_exit_fns(&_last_qxitvector, 1);
+    iterate_over_exit_fns(&_last_exitvector, 1);
 }
 
 void exit(int n)
 {   /* Stop any USR mode at_quick_exit's being called */
-    while (exit_s.number_of_qxit_functions!=0) {
-        int flags = _qxitvector[--exit_s.number_of_qxit_functions].i;
-        if ((flags & 3) != 0) { ++exit_s.number_of_qxit_functions; break; };
-    }
+    iterate_over_exit_fns(&_last_qxitvector, 0);
     _exit(n);
 }
 
 void quick_exit(int n)
 {   /* Stop any USR mode atexit's being called */
-    while (exit_s.number_of_exit_functions!=0) {
-        int flags = _exitvector[--exit_s.number_of_exit_functions].i;
-        if ((flags & 3) != 0) { ++exit_s.number_of_exit_functions; break; };
-    }
+    iterate_over_exit_fns(&_last_exitvector, 0);
     _exit(n);
 }
 
 void _Exit(int n)
 {
-/* Is this the best way of doing this? abort() probably shouldn't be calling
- * atexit functions either...
- */
-    while (exit_s.number_of_exit_functions!=0) {
-        int flags = _exitvector[--exit_s.number_of_exit_functions].i;
-        if ((flags & 3) != 0) { ++exit_s.number_of_exit_functions; break; };
-    }
-    while (exit_s.number_of_qxit_functions!=0) {
-        int flags = _qxitvector[--exit_s.number_of_qxit_functions].i;
-        if ((flags & 3) != 0) { ++exit_s.number_of_qxit_functions; break; };
-    }
+    iterate_over_exit_fns(&_last_qxitvector, 0);
+    iterate_over_exit_fns(&_last_exitvector, 0);
     _exit(n);
 }
 
 void abort(void)
 {
+    iterate_over_exit_fns(&_last_qxitvector, 0);
+    iterate_over_exit_fns(&_last_exitvector, 0);
     raise(SIGABRT);
     exit(1);
 }

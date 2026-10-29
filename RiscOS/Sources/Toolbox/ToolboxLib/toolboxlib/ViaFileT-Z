@@ -1,3 +1,12 @@
+	Sources.tabs.o.getlabel
+	Sources.tabs.o.getsel
+	Sources.tabs.o.getstate
+	Sources.tabs.o.hidetab
+	Sources.tabs.o.setlabel
+	Sources.tabs.o.setsel
+	Sources.tabs.o.setstate
+	Sources.tabs.o.tfromw
+	Sources.tabs.o.wfromt
 	Sources.textarea.o.getcol
 	Sources.textarea.o.getcurpos
 	Sources.textarea.o.getselpts
@@ -28,6 +37,34 @@
 	Sources.toolbox.o.setch
 	Sources.toolbox.o.showo
 	Sources.toolbox.o.tname
+	Sources.treeview.o.addnode
+	Sources.treeview.o.delall
+	Sources.treeview.o.delnode
+	Sources.treeview.o.expnode
+	Sources.treeview.o.findnode
+	Sources.treeview.o.getmenu
+	Sources.treeview.o.getstate
+	Sources.treeview.o.getwinid
+	Sources.treeview.o.gnid
+	Sources.treeview.o.gnprivate
+	Sources.treeview.o.gnsprite
+	Sources.treeview.o.gnstate
+	Sources.treeview.o.gntext
+	Sources.treeview.o.makevis
+	Sources.treeview.o.mchild
+	Sources.treeview.o.mfirstsel
+	Sources.treeview.o.mnext
+	Sources.treeview.o.mnextsel
+	Sources.treeview.o.mparent
+	Sources.treeview.o.mprev
+	Sources.treeview.o.mto
+	Sources.treeview.o.selnode
+	Sources.treeview.o.setmenu
+	Sources.treeview.o.setstate
+	Sources.treeview.o.snprivate
+	Sources.treeview.o.snsprite
+	Sources.treeview.o.sntext
+	Sources.treeview.o.update
 	Sources.version.o.version
 	Sources.window.o.addgadget
 	Sources.window.o.addkbs

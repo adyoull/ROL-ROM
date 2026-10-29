@@ -18,7 +18,7 @@
 #include "main.h"
 #include "wimp.h"
 
-void altrename_start(main_window *, main_sprite *);
+void altrename_start(main_window *, main_sprite *, const wimp_mousestr *);
 void altrename_delete(void);
 BOOL altrename_claim_event(wimp_eventstr *, main_window *);
 

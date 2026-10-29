@@ -544,23 +544,22 @@ ARRAYBINARYSIZE
 ARRAYBINARYADDFP
 
  [ FPOINT=0
-        STMFD   SP!,{R8,R10}           ;save pointers
-        MOV     R10,R4
-        MOV     R8,R1
+        STMFD   SP!,{R1,R10}           ; R1 -> RHS array
+        MOV     R10,R4                 ; R0 -> LHS array, R10 -> dst
         MOV     TYPE,R0
 ARRAYBINARYADDFP1
-        BL      F1LDA
+        BL      F1LDA                  ; ADD is commutative, so this alternates LHS/RHS
         ADD     R7,TYPE,#5
-        MOV     TYPE,R8
-        MOV     R8,R7
+        LDR     TYPE,[SP,#0]
+        STR     R7,[SP,#0]             ; LHS or RHS pointer + 5
         BL      F1ADD
-        ADD     TYPE,TYPE,#5
+        ADD     TYPE,TYPE,#5           ; RHS or LHS pointer + 5
         MOV     R4,R10
         BL      F1STABYR4
         ADD     R10,R10,#5
         SUBS    AELINE,AELINE,#1
         BNE     ARRAYBINARYADDFP1
-        LDMFD   SP!,{R8,R10}
+        LDMFD   SP!,{R1,R10}
  ELIF FPOINT=1
         LDFD    FACC,[IACC],#8
         LDFD    F1,[R1],#8
@@ -614,25 +613,24 @@ ARRAYBINARYSUB
 ARRAYBINARYSUBFP
 
  [ FPOINT=0
-        STMFD   SP!,{R8,R10}           ;save pointers
-        MOV     R10,R4
-        MOV     R8,R1
+        STMFD   SP!,{R1,R10}           ; R1 -> RHS array
+        MOV     R10,R4                 ; R0 -> LHS array, R10 -> dst
         MOV     TYPE,R0
 ARRAYBINARYSUBFP1
-        BL      F1LDA
+        BL      F1LDA                  ; SUB isn't commutative, so this is always F1 := LHS
         ADD     R4,TYPE,#5
-        MOV     TYPE,R8
-        MOV     R8,R4
+        LDR     TYPE,[SP,#0]           ; RHS pointer
+        STR     R4,[SP,#0]             ; LHS pointer + 5
         BL      F1XSUB
         ADD     R4,TYPE,#5
         MOV     TYPE,R10
         BL      F1STA
-        MOV     TYPE,R8
-        MOV     R8,R4
+        LDR     TYPE,[SP,#0]           ; Restore LHS pointer
+        STR     R4,[SP,#0]             ; RHS pointer + 5
         ADD     R10,R10,#5
         SUBS    AELINE,AELINE,#1
         BNE     ARRAYBINARYSUBFP1
-        LDMFD   SP!,{R8,R10}
+        LDMFD   SP!,{R1,R10}
  ELIF FPOINT=1
         LDFD    FACC,[IACC],#8
         LDFD    F1,[R1],#8
@@ -655,23 +653,22 @@ ARRAYBINARYMUL
 ARRAYBINARYMULFP
 
  [ FPOINT=0
-        STMFD   SP!,{R8,R10}           ;save pointers
-        MOV     R10,R4
-        MOV     R8,R1
+        STMFD   SP!,{R1,R10}           ; R1 -> RHS array
+        MOV     R10,R4                 ; R0 -> LHS array, R10 -> dst
         MOV     TYPE,R0
 ARRAYBINARYMULFP1
-        BL      F1LDA
+        BL      F1LDA                  ; MUL is commutative, so this alternates LHS/RHS
         ADD     R7,TYPE,#5
-        MOV     TYPE,R8
-        MOV     R8,R7
+        LDR     TYPE,[SP,#0]
+        STR     R7,[SP,#0]             ; LHS or RHS pointer + 5
         BL      F1MUL
-        ADD     TYPE,TYPE,#5
+        ADD     TYPE,TYPE,#5           ; RHS or LHS pointer + 5
         MOV     R4,R10
         BL      F1STABYR4
         ADD     R10,R10,#5
         SUBS    AELINE,AELINE,#1
         BNE     ARRAYBINARYMULFP1
-        LDMFD   SP!,{R8,R10}
+        LDMFD   SP!,{R1,R10}
  ELIF FPOINT=1
         LDFD    FACC,[IACC],#8
         LDFD    F1,[R1],#8
@@ -700,25 +697,24 @@ ARRAYBINARYDIVINT
 ARRAYBINARYDIVFP
 
  [ FPOINT=0
-        STMFD   SP!,{R8,R10}           ;save pointers
-        MOV     R10,R4
-        MOV     R8,R1
+        STMFD   SP!,{R1,R10}           ; R1 -> RHS array
+        MOV     R10,R4                 ; R0 -> LHS array, R10 -> dst
         MOV     TYPE,R0
 ARRAYBINARYDIVFP1
-        BL      F1LDA
+        BL      F1LDA                  ; DIV isn't commutative, so this is always F1 := LHS
         ADD     R4,TYPE,#5
-        MOV     TYPE,R8
-        MOV     R8,R4
+        LDR     TYPE,[SP,#0]           ; RHS pointer
+        STR     R4,[SP,#0]             ; LHS pointer + 5
         BL      F1XDIV
         ADD     R4,TYPE,#5
         MOV     TYPE,R10
         BL      F1STA
-        MOV     TYPE,R8
-        MOV     R8,R4
+        LDR     TYPE,[SP,#0]           ; Restore LHS pointer
+        STR     R4,[SP,#0]             ; RHS pointer + 5
         ADD     R10,R10,#5
         SUBS    AELINE,AELINE,#1
         BNE     ARRAYBINARYDIVFP1
-        LDMFD   SP!,{R8,R10}
+        LDMFD   SP!,{R1,R10}
  ELIF FPOINT=1
         LDFD    FACC,[IACC],#8
         LDFD    F1,[R1],#8
@@ -813,9 +809,8 @@ ARRAYBINARYCONSTDIVINT
 ARRAYBINARYCONSTDIVFP
         BL      PULLTYPE
         BL      FLOATY
-        STMFD   SP!,{R8,R10}
+        STMFD   SP!,{R6,R10}
         MOV     R10,R4                 ;D
-        MOV     R8,R6                  ;S
  [ FPOINT=0
         BL      FPUSH
         TEQ     FACC,#0
@@ -830,8 +825,9 @@ ARRAYBINARYCONSTDIVFP
         BEQ     ZDIVOR
  [ FPOINT=0
 ARRAYBINARYCONSTDIVFP1
-        MOV     TYPE,R8
-        ADD     R8,R8,#5
+        LDR     TYPE,[SP,#2*4]         ;-> S
+        ADD     R14,TYPE,#5
+        STR     R14,[SP,#2*4]          ;-> next S
         BL      F1LDA
         BEQ     ARRAYBINARYCONSTDIVFP2
         BL      FTOW
@@ -845,20 +841,20 @@ ARRAYBINARYCONSTDIVFP2
         BNE     ARRAYBINARYCONSTDIVFP1
  ELIF FPOINT=1
 ARRAYBINARYCONSTDIVFP1
-        LDFD    F1,[R8],#8
+        LDFD    F1,[R6],#8
         DVFD    F1,F1,FACC
         STFD    F1,[R10],#8
         SUBS    AELINE,AELINE,#1
         BNE     ARRAYBINARYCONSTDIVFP1
  ELIF FPOINT=2
-        VFPVectorScalarOp FDIVD,R10,R8,FACC
+        VFPVectorScalarOp FDIVD,R10,R6,FACC
  |
         ! 1, "Unknown FPOINT setting"
  ]
  [ FPOINT=0
-        LDMFD   SP!,{R0,R1,R8,R10}
+        LDMFD   SP!,{R0,R1,R6,R10}
  |
-        LDMFD   SP!,{R8,R10}
+        LDMFD   SP!,{R6,R10}
  ]
         B       NXT
 ARRAYBINARYCONST2
@@ -1088,13 +1084,13 @@ ARRAYCONSTBINARYADDFP
         BL      PULLTYPE
         BL      FLOATY
  [ FPOINT=0
-        STMFD   SP!,{R8,R10}
+        STMFD   SP!,{R6,R10}
         MOV     R10,R4                 ;D
-        MOV     R8,R6                  ;S
         BL      FPUSH
 ARRAYCONSTBINARYADDFP1
-        MOV     TYPE,R8
-        ADD     R8,R8,#5
+        LDR     TYPE,[SP,#2*4]         ;-> S
+        ADD     R14,TYPE,#5
+        STR     R14,[SP,#2*4]          ;-> next S
         BL      F1LDA
         MOV     TYPE,SP
         BL      FADD
@@ -1103,7 +1099,7 @@ ARRAYCONSTBINARYADDFP1
         BL      F1STA
         SUBS    AELINE,AELINE,#1
         BNE     ARRAYCONSTBINARYADDFP1
-        LDMFD   SP!,{R0,R1,R8,R10}
+        LDMFD   SP!,{R0,R1,R6,R10}
  ELIF FPOINT=1
 ARRAYCONSTBINARYADDFP1
         LDFD    F1,[R6],#8
@@ -1157,13 +1153,13 @@ ARRAYCONSTBINARYMINUSFP
         BL      PULLTYPE
         BL      FLOATY
  [ FPOINT=0
-        STMFD   SP!,{R8,R10}
+        STMFD   SP!,{R6,R10}
         MOV     R10,R4                 ;D
-        MOV     R8,R6                  ;S
         BL      FPUSH
 ARRAYCONSTBINARYMINUSFP1
-        MOV     TYPE,R8
-        ADD     R8,R8,#5
+        LDR     TYPE,[SP,#2*4]         ;-> S
+        ADD     R14,TYPE,#5
+        STR     R14,[SP,#2*4]          ;-> next S
         BL      F1LDA
         MOV     TYPE,SP
         BL      FXSUB
@@ -1172,7 +1168,7 @@ ARRAYCONSTBINARYMINUSFP1
         BL      F1STA
         SUBS    AELINE,AELINE,#1
         BNE     ARRAYCONSTBINARYMINUSFP1
-        LDMFD   SP!,{R0,R1,R8,R10}
+        LDMFD   SP!,{R0,R1,R6,R10}
  ELIF FPOINT=1
 ARRAYCONSTBINARYMINUSFP1
         LDFD    F1,[R6],#8
@@ -1198,13 +1194,13 @@ ARRAYCONSTBINARYMULFP
         BL      PULLTYPE
         BL      FLOATY
  [ FPOINT=0
-        STMFD   SP!,{R8,R10}
+        STMFD   SP!,{R6,R10}
         MOV     R10,R4                 ;D
-        MOV     R8,R6                  ;S
         BL      FPUSH
 ARRAYCONSTBINARYMULFP1
-        MOV     TYPE,R8
-        ADD     R8,R8,#5
+        LDR     TYPE,[SP,#2*4]         ;-> S
+        ADD     R14,TYPE,#5
+        STR     R14,[SP,#2*4]          ;-> next S
         BL      F1LDA
         MOV     TYPE,SP
         BL      FMUL
@@ -1213,7 +1209,7 @@ ARRAYCONSTBINARYMULFP1
         BL      F1STA
         SUBS    AELINE,AELINE,#1
         BNE     ARRAYCONSTBINARYMULFP1
-        LDMFD   SP!,{R0,R1,R8,R10}
+        LDMFD   SP!,{R0,R1,R6,R10}
  ELIF FPOINT=1
 ARRAYCONSTBINARYMULFP1
         LDFD    F1,[R6],#8
@@ -1245,13 +1241,13 @@ ARRAYCONSTBINARYDIVFP
         BL      PULLTYPE
         BL      FLOATY
  [ FPOINT=0
-        STMFD   SP!,{R8,R10}
+        STMFD   SP!,{R6,R10}
         MOV     R10,R4                 ;D
-        MOV     R8,R6                  ;S
         BL      FPUSH
 ARRAYCONSTBINARYDIVFP1
-        MOV     TYPE,R8
-        ADD     R8,R8,#5
+        LDR     TYPE,[SP,#2*4]         ;-> S
+        ADD     R14,TYPE,#5
+        STR     R14,[SP,#2*4]          ;-> next S
         BL      F1LDA
         MOV     TYPE,SP
         BL      FXDIV
@@ -1260,7 +1256,7 @@ ARRAYCONSTBINARYDIVFP1
         BL      F1STA
         SUBS    AELINE,AELINE,#1
         BNE     ARRAYCONSTBINARYDIVFP1
-        LDMFD   SP!,{R0,R1,R8,R10}
+        LDMFD   SP!,{R0,R1,R6,R10}
  ELIF FPOINT=1
 ARRAYCONSTBINARYDIVFP1
         LDFD    F1,[R6],#8
@@ -1396,10 +1392,12 @@ MATRIXMULTIPLYINT3
         LDMFD   SP!,{R0,R8,R10}
         B       NXT
 MATRIXMULTIPLYFP
-
+;at this instant r3,r7,r9,r10,r11,r14 are free
+;r8=ARGP now in case of calculation error
  [ FPOINT=0
         ADD     R5,R5,R5,LSL #2        ;LIMJ'=LIMJ*5
-        STMFD   SP!,{R0,R1,R2,R4,R5}
+        ADD     R11,R6,R6,LSL #2       ;LIMK'=LIMK*5
+        STMFD   SP!,{R0,R1,R2,R4,R5,R11}
         SUB     SP,SP,#8
 ;SP+0 = r source base
 ;SP+4 = outer loop counter
@@ -1408,18 +1406,19 @@ MATRIXMULTIPLYFP
 ;SP+16= LIMI
 ;SP+20= dest base
 ;SP+24= LIMJ*5
-        ADD     R11,R6,R6,LSL #2       ;LIMK'=LIMK*5
+;SP+28= LIMK*5
 ;main loop over i
 MATRIXMULTIPLYFP1
         LDR     R0,[SP,#8]             ;reload r source base
         STR     R0,[SP]
-        STR     R11,[SP,#4]            ;loop count: LIMK*5
+        LDR     R14,[SP,#28]
+        STR     R14,[SP,#4]            ;loop count: LIMK*5
 ;outer loop over k
 MATRIXMULTIPLYFP2
         BL      FCLR                   ;result
         LDR     R10,[SP,#12]           ;l source
         LDR     TYPE,[SP]              ;r source
-        LDR     R8,[SP,#24]            ;loop count: LIMJ*5
+        LDR     R11,[SP,#24]           ;loop count: LIMJ*5
 ;inner loop over j
 MATRIXMULTIPLYFP3
         STMFD   SP!,{R0-R3}            ;save accumulated value
@@ -1429,10 +1428,11 @@ MATRIXMULTIPLYFP3
         BL      F1LDA
         MOV     TYPE,R4
         BL      F1MUL
-        ADD     TYPE,TYPE,R11          ;step inner copy of r source by LIMK*5
+        LDR     R14,[SP,#28+4*4]
+        ADD     TYPE,TYPE,R14          ;step inner copy of r source by LIMK*5
         LDMFD   SP!,{R4-R7}
         BL      FADDW
-        SUBS    R8,R8,#5
+        SUBS    R11,R11,#5
         BNE     MATRIXMULTIPLYFP3
         LDR     TYPE,[SP,#20]
         BL      F1STA
@@ -1453,7 +1453,7 @@ MATRIXMULTIPLYFP3
         SUBS    R0,R0,#1
         STRNE   R0,[SP,#16]            ;decrement LIMI directly in main loop
         BNE     MATRIXMULTIPLYFP1
-        ADD     SP,SP,#7*4
+        ADD     SP,SP,#8*4
  ELIF FPOINT=1
         MOV     R6,R6,LSL #3           ;LIMK=LIMK*8
 ;main loop over i
@@ -1465,14 +1465,14 @@ MATRIXMULTIPLYFP2
         MVFD    FACC,#0                ;result
         MOV     R14,R1                 ;l source
         MOV     R7,R10                 ;r source
-        MOV     R8,R5                  ;loop count: LIMJ
+        MOV     R3,R5                  ;loop count: LIMJ
 ;inner loop over j
 MATRIXMULTIPLYFP3
         LDFD    F1,[R14],#8            ;inner copy of l source
         LDFD    F2,[R7]
         MUFD    F1,F1,F2
         ADD     R7,R7,R6               ;step inner copy of r source by LIMK*8
-        SUBS    R8,R8,#1
+        SUBS    R3,R3,#1
         ADFD    FACC,FACC,F1
         BNE     MATRIXMULTIPLYFP3
         STFD    FACC,[R4],#8           ;step destination
@@ -1494,13 +1494,13 @@ MATRIXMULTIPLYFP2
         FLDD    FACC,=0                ;result
         MOV     R14,R1                 ;l source
         MOV     R7,R10                 ;r source
-        MOV     R8,R5                  ;loop count: LIMJ
+        MOV     R3,R5                  ;loop count: LIMJ
 ;inner loop over j
 MATRIXMULTIPLYFP3
         FLDD    D1,[R14],#8            ;inner copy of l source
         FLDD    D2,[R7]
         ADD     R7,R7,R6               ;step inner copy of r source by LIMK*8
-        SUBS    R8,R8,#1
+        SUBS    R3,R3,#1
         FMACD   FACC,D1,D2
         BNE     MATRIXMULTIPLYFP3
         FSTD    FACC,[R4],#8           ;step destination

@@ -29,7 +29,7 @@ XWimp_text_op        * &600f9
 
         AREA    |C$$Code|, CODE, READONLY
 
-        GET     hdr.apcs
+        GET     apcs.hdr
 
 
 ; returns kernel_oserror

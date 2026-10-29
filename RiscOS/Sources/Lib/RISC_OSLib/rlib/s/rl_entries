@@ -583,5 +583,6 @@
       Entry   xferrecv_last_ref, imported, , , ,
       Entry   wimp_autoscroll, imported, , , ,
       Entry   draw_create_diag, imported, , , ,
+      Entry   txtmisc_parastart, imported, , , ,
 ; __va_illegal_arg 0
         END

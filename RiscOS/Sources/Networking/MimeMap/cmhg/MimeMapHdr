@@ -28,9 +28,9 @@
 #include "VersionNum"
 #include "Global/Services.h"
 
-title-string:           Module_ComponentName
+title-string:           MimeMap
 
-help-string:            Module_ComponentName Module_MajorVersion_CMHG Module_MinorVersion_CMHG
+help-string:            MimeMap Module_MajorVersion_CMHG Module_MinorVersion_CMHG
 
 date-string:            Module_Date_CMHG
 

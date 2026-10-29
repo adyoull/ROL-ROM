@@ -14,31 +14,11 @@
 #
 # Makefile for CDFSFiler
 #
-# ***********************************
-# ***    C h a n g e   L i s t    ***
-# ***********************************
-# Date       Name   Description
-# ----       ----   -----------
-# 25-May-94  AMcC   Created.
-# 27-Feb-95  AMcC   Resources now copied to CDFSRes
-# 05-Nov-02  BJGA   Rewritten to use shared makefiles
-# 16-Nov-02  RPS    Added Player sprites to resources
-#
 
 COMPONENT = CDFSFiler
-CMDHELP := special
+INSTRES_FILES = Player Templates
+ASMDEFINES = -pd "SuffixSprite SETS \"${SUFFIX_SPRITE}\"" -pd "SuffixTemplate SETS \"${SUFFIX_TEMPLATE}\""
 
-include StdTools
 include AAsmModule
-
-resources-special:
-	${MKDIR} ${RESFSDIR}
-	${TOKENCHECK} LocalRes:Messages
-	${CP} LocalRes:Messages  ${RESFSDIR}.Messages ${CPFLAGS}
-	IfThere LocalRes:CmdHelp Then ${TOKENCHECK} LocalRes:CmdHelp
-	IfThere LocalRes:CmdHelp Then ${CAT} LocalRes:CmdHelp { >> ${RESFSDIR}.Messages }
-	${CP} LocalRes:Player    ${RESFSDIR}.Player ${CPFLAGS}
-	${CP} LocalRes:Templates ${RESFSDIR}.Templates ${CPFLAGS}
-	@@echo ${COMPONENT}: resource files copied
 
 # Dynamic dependencies:

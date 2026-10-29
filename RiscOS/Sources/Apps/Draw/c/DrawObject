@@ -2144,7 +2144,7 @@ BOOL draw_obj_rotatable (draw_objptr hdrptr)
     default:
       /*All unrecognised object types cannot be rotated, as well as anything
         not listed above (draw_OBJFONTLIST, draw_OBJTAGG, draw_OBJTEXTAREA,
-        draw_OBJTEXTCOL, draw_OPTIONS).*/
+        draw_OBJTEXTCOL, draw_OPTIONS, draw_OPTIONSGRID).*/
       return FALSE;
     break;
   }

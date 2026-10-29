@@ -459,7 +459,7 @@ CountryCMOS			# 1	; &BA Configured country
 NetworkFrugalCMOS		# 1	; &BB
 Misc1CMOS			# 1	; &BC
 					; Bit  0   => Enable click-to-open-submenu functionality (Wimp v4.57 onw)
-					; Bit  1   => unused
+					; Bit  1   => Enable icon bar mirroring (Wimp v5.88 onw)
 					; Bit  2   => Cache icon enable state
 					; Bits 3-5 => Screen blank time, 0=>None, 1=>30sec, 2=>1, 3=>2, 4=>5, 5=>10, 6=>15, 7=>30
 					; Bit  6   => Should screen blanking ignore Wrch, 0=>Ignore Wrch, 1=>Wrch un-blanks

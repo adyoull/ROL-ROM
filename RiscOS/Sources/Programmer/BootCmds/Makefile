@@ -17,15 +17,15 @@
 
 COMPONENT    = BootCmds
 CMHGFILE     = header
-CINCLUDES   += -IOS:,<Lib$Dir>.ConfigLib.
+CINCLUDES    = ${OSINC} ${CONINC}
 CDEFINES    += -DTRACE=0
 OBJS         = main
 LIBS        += ${OSLIB} ${CONLIB}
 HDRS         =
 RES_AREA     = files_messages
 RAMCDEFINES += -DSTANDALONE=1
-INSTRES_FILES   = aif.Repeat
-INSTRES_DEPENDS = aif.Repeat
+INSTRES_FILES   = Repeat
+INSTRES_DEPENDS = Repeat${SUFFIX_ABSOLUTE}
 
 ifeq ("${CMDHELP}","None")
 CMHGDEFINES += -DNO_INTERNATIONAL_HELP
@@ -36,7 +36,10 @@ include CModule
 #
 # Static dependencies
 #
-aif.Repeat: ${DIRS} repeatcmd.c
+Repeat${SUFFIX_ABSOLUTE}: repeatcmd.c
 	${CC} ${CINCLUDES} -o $@ repeatcmd.c ${CLIB} ${OSLIB}
+
+clean::
+	${RM} Repeat${SUFFIX_ABSOLUTE}
 
 # Dynamic dependencies:

@@ -139,7 +139,7 @@
                 GET     hdr:ColourTran
                 GET     hdr:Symbols
                 GET     hdr:HostFS
-                GET     hdr:variables
+                GET     hdr:Variables
                 GET     hdr:HighFSI
                 GET     hdr:FileTypes
                 GET     hdr:Squash
@@ -150,7 +150,10 @@
 
                 GBLL    debug_noscratchspace
 debug_noscratchspace SETL {FALSE}
-                GET     hdr:NDRDebug
+                GET     hdr:NdrDebug
+
+                GBLL    oldos           ; For RISC OS 2.00
+oldos           SETL    {FALSE}         ; Set FALSE for for RISC OS 3.00 and beyond
 
                 GBLL    StrongARM
 StrongARM       SETL    {TRUE}

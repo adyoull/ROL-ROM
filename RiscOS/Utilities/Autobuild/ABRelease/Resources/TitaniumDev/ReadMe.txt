@@ -12,13 +12,13 @@ reprogramming in a chip programmer.
 
 To program the ROM image into the QSPI boot flash, set the directory to be
 this archive and type the command
-  *FlashQSPI -file riscos
+  *FlashQSPI -file soft.!Boot.Resources.SoftLoad.riscos
 and wait for the erase/program/verify cycle to complete. This will take
 around 30 seconds single tasking.
 
 Alternatively, it is possible to temporarily 'soft load' the ROM image
 before committing it into the QSPI boot flash. Then, if something goes wrong
 it's possible to press the reset button and go back to the last flashed ROM.
-
+Please see soft.ReadMe/txt in this zip for details.
 
 -- RISC OS Open

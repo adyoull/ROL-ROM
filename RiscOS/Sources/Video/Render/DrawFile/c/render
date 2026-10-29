@@ -310,6 +310,31 @@ finish:
   return error;
 }
 /*------------------------------------------------------------------------*/
+static os_error *render_object(drawfile_object *o, drawfile_render_state *state)
+{
+  static os_error last_error;
+  osbool unclaimed = TRUE;
+  os_error *oerror, *error;
+
+  state->object = o;                   /* Beware the callback can recurse */
+  oerror = state->error;
+  error = callback(main_render_callback, state, &unclaimed, 1, o->type);
+  if (error == NULL && unclaimed && o->type >= 0x100)
+  {
+    error = xservice_draw_object_render(o->type, state, NULL);
+  }
+  if (state->error == NULL)            /* Record only the first error */
+    state->error = error;
+  if (oerror != state->error && state->error != &last_error)
+  {                                    /* Either the callback or the service call
+                                          saw an error, copy it to a safe place. */
+    memcpy(&last_error, state->error, sizeof(last_error));
+    tracef("render_object latched error '%s' from client %p\n" _ last_error.errmess _ state->error);
+    state->error = &last_error;
+  }
+  return error;
+}
+/*------------------------------------------------------------------------*/
 os_error *render(bits flags, drawfile_diagram * diagram, int size,
                  os_trfm * trfm, os_box * clip, int flatness)
 
@@ -318,7 +343,7 @@ os_error *render(bits flags, drawfile_diagram * diagram, int size,
   drawfile_object *end, *o;
   drawfile_render_state state;
   os_box inv_clip;
-  osbool can_clip, unclaimed;
+  osbool can_clip;
   int version;
 
   tracef("render\n");
@@ -357,17 +382,8 @@ os_error *render(bits flags, drawfile_diagram * diagram, int size,
   end = (drawfile_object *) & ((byte *) diagram)[size];
   for (o = diagram->objects; o < end; *(byte **) & o += o->size)
   {
-    state.object = o;
-    if ((error = callback(main_render_callback, &state, &unclaimed, 1,
-                          o->type)) != NULL)
+    if ((error = render_object(o, &state)) != NULL)
       goto finish;
-
-    if (unclaimed && o->type >= 0x100)
-    {
-      if ((error = xservice_draw_object_render(o->type, &state, NULL)) !=
-          NULL)
-        goto finish;
-    }
   }
 
 finish:
@@ -799,7 +815,6 @@ os_error *render_group(void *null, void *s, osbool * unclaimed)
                                                                  typing */ ;
   drawfile_group *group = &state->object->data AS group;
   drawfile_object *o, *end;
-  osbool u;
 
   tracef("render_group\n");
    #ifdef TEST
@@ -819,17 +834,8 @@ os_error *render_group(void *null, void *s, osbool * unclaimed)
     for (o = (drawfile_object *) & group->objects; o < end;
          *(byte **) & o += o->size)
     {
-      state->object = o;
-      if ((error = callback(main_render_callback, state, &u, 1,
-                            o->type)) != NULL)
+      if ((error = render_object(o, state)) != NULL)
         goto finish;
-
-      if (u && o->type >= 0x100)
-      {
-        if ((error = xservice_draw_object_render(o->type, state, NULL))
-            != NULL)
-          goto finish;
-      }
     }
   }
 
@@ -851,7 +857,6 @@ os_error *render_tagged(void *null, void *s, osbool * unclaimed)
                                                                  typing */ ;
   drawfile_tagged *tagged = &state->object->data AS tagged;
   drawfile_object *o, *end;
-  osbool u;
 
   tracef("render_tagged\n");
    #ifdef TEST
@@ -870,17 +875,8 @@ os_error *render_tagged(void *null, void *s, osbool * unclaimed)
     goto finish;
   }
 
-  state->object = o;
-  if ((error = callback(main_render_callback, state, &u, 1, o->type)) !=
-      NULL)
+  if ((error = render_object(o, state)) != NULL)
     goto finish;
-
-  if (u && o->type >= 0x100)
-  {
-    if ((error = xservice_draw_object_render(o->type, state, NULL)) !=
-        NULL)
-      goto finish;
-  }
 
   *unclaimed = FALSE;
 

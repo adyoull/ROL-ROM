@@ -36,7 +36,6 @@ SQZ             = squeeze
 TOUCH           = create
 RM              = remove
 WIPE            = -wipe
-CHMOD           = Unix.chmod
 
 #
 # Options.

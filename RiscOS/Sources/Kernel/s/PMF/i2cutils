@@ -1509,12 +1509,24 @@ NVMemory_Size
 ; out:  R2 = value
 ;
 NVMemory_Read
+<<<<<<< port
         Entry
         CLI     SVC2632         ; enable interrupts - this may take some time
+=======
+        Entry   "R4"
+        MRS     R4, CPSR
+        BIC     R0, R4, #I32_bit
+        MSR     CPSR_c, R0      ; enable interrupts - this may take some time
+>>>>>>> rool
         MOV     R0, R1
         BL      ReadWithError
         MOVVC   R2, R0
         MOVVC   R0, #1          ; must preserve R0
+<<<<<<< port
+=======
+        ORRVS   R4, R4, #V_bit
+        MSR     CPSR_cf, R4     ; restore interrupt state
+>>>>>>> rool
         EXIT
 
 ; -----------------------------------------------------------------------------
@@ -1529,12 +1541,24 @@ NVMemory_Write ROUT
         TEQ     R1, #NetStnCMOS ; just ignore writes
         MOVEQ   PC, R14
       ]
+<<<<<<< port
         Entry   "R1"
         CLI     SVC2632         ; enable interrupts - this may take some time
+=======
+        Entry   "R1,R4"
+        MRS     R4, CPSR
+        BIC     R0, R4, #I32_bit
+        MSR     CPSR_c, R0      ; enable interrupts - this may take some time
+>>>>>>> rool
         MOV     R0, R1
         MOV     R1, R2
         BL      WriteWithError
         MOVVC   R0, #2          ; must preserve R0
+<<<<<<< port
+=======
+        ORRVS   R4, R4, #V_bit
+        MSR     CPSR_cf, R4     ; restore interrupt state
+>>>>>>> rool
         EXIT
 
 ; -----------------------------------------------------------------------------
@@ -1546,13 +1570,25 @@ NVMemory_Write ROUT
 ;       R3 = length
 ;
 NVMemory_ReadBlock
+<<<<<<< port
         Entry   "R1-R3"
         CLI     SVC2632         ; enable interrupts - this may take some time
+=======
+        Entry   "R1-R4"
+        MRS     R4, CPSR
+        BIC     R0, R4, #I32_bit
+        MSR     CPSR_c, R0      ; enable interrupts - this may take some time
+>>>>>>> rool
         MOV     R0, R1
         MOV     R1, R2
         MOV     R2, R3
         BL      ReadBlock
         MOVVC   R0, #3          ; must preserve R0
+<<<<<<< port
+=======
+        ORRVS   R4, R4, #V_bit
+        MSR     CPSR_cf, R4     ; restore interrupt state
+>>>>>>> rool
         EXIT
 
 ; -----------------------------------------------------------------------------
@@ -1564,8 +1600,15 @@ NVMemory_ReadBlock
 ;       R3 = length
 ;
 NVMemory_WriteBlock ROUT
+<<<<<<< port
         Entry   "R1-R3"
         CLI     SVC2632         ; enable interrupts - this may take some time
+=======
+        Entry   "R1-R4"
+        MRS     R4, CPSR
+        BIC     R0, R4, #I32_bit
+        MSR     CPSR_c, R0      ; enable interrupts - this may take some time
+>>>>>>> rool
       [ ProtectStationID
         ASSERT  NetStnCMOS = 0
         TEQ     R1, #NetStnCMOS
@@ -1580,6 +1623,11 @@ NVMemory_WriteBlock ROUT
         MOV     R2, R3
         BL      WriteBlock
         MOVVC   R0, #4          ; must preserve R0
+<<<<<<< port
+=======
+        ORRVS   R4, R4, #V_bit
+        MSR     CPSR_cf, R4     ; restore interrupt state
+>>>>>>> rool
         EXIT
 
 ; -----------------------------------------------------------------------------

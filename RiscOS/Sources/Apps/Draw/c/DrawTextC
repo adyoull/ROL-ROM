@@ -74,6 +74,7 @@
 
 #include <ctype.h>
 #include <limits.h>
+#include <float.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -191,6 +192,16 @@ static BOOL isSep (int c)
   return c == ' ' || c == '\t'; /*J R C 24th Jul 1995*/
 }
 
+/*Copy from src to dst, stopping at a text area terminator or buffer limit */
+static void draw_copy_toTerm (char *dst, const char *src, int limit)
+
+{ int i = 0;
+  limit--; /* Space for a terminator */
+  while (!isTerm (src [i]) && i < limit) i++;
+  strncpy (dst, src, i);
+  dst [i] = '\0'; /* Ensure C string terminated */
+}
+
 /* Globals used for address and maximum length of current chunk */
 static char *chunk;
 static int  chunkLen;
@@ -291,12 +302,13 @@ static char *draw_text_getFontNum (char *text, int *fontNumber)
 #define draw_numBAD  1
 #define draw_numMORE 2
 
-static int draw_getNum (int from, char *base, int *to, BOOL negative,
+static int draw_getNum (int from, const char *base, int *to, BOOL negative,
     BOOL terminate, int *rest)
 
 { int r;
   long int l;
   char *end;
+  char conv[2*9]; /* Oversize conversion buffer for strtol */
 
   #if TRACE
     ftracef (__FILE__, __LINE__,
@@ -320,10 +332,11 @@ static int draw_getNum (int from, char *base, int *to, BOOL negative,
   while (isdigit (base [r])) r++;
 
   /*Get the value*/
-  l = strtol (&base [from], &end, 10);
+  draw_copy_toTerm (conv, &base [from], sizeof (conv));
+  l = strtol (conv, &end, 10);
   ftracef1 ("Read %ld\n", l);
 
-  if (r == from || end == &base [from] || l == LONG_MAX || l == LONG_MIN)
+  if (r == from || end == conv || l == LONG_MAX || l == LONG_MIN)
   { ftracef0 ("draw_getNum -> draw_numBAD\n");
     return draw_numBAD;
   }
@@ -392,12 +405,13 @@ static int draw_getNum (int from, char *base, int *to, BOOL negative,
                problems.
 */
 
-static int draw_getFloat (int from, char *base, double *to, BOOL negative,
+static int draw_getFloat (int from, const char *base, double *to, BOOL negative,
     BOOL terminate, int *rest)
 
 { int r;
   double d;
   char *end;
+  char conv[2*DBL_DECIMAL_DIG]; /* Oversize conversion buffer for strtod */
 
   #if TRACE
     ftracef (__FILE__, __LINE__,
@@ -421,10 +435,11 @@ static int draw_getFloat (int from, char *base, double *to, BOOL negative,
   while (isdigit (base [r]) || base [r] == '.') r++;
 
   /*Get the value*/
-  d = strtod (&base [from], &end);
+  draw_copy_toTerm (conv, &base [from], sizeof (conv));
+  d = strtod (conv, &end);
   ftracef1 ("Read %f\n", d);
 
-  if (r == from || end == &base [from] || d == HUGE_VAL || d == -HUGE_VAL)
+  if (r == from || end == conv || d == HUGE_VAL || d == -HUGE_VAL)
   { ftracef0 ("draw_getFloat -> draw_numBAD\n");
     return draw_numBAD;
   }
@@ -1538,8 +1553,8 @@ static os_error *draw_text_paint (int offset, int x0, int x1,
   ftracef0 ("draw_text_paint: text \"");
   ftrace_paint (chunk + offset);
   #if TRACE
-    ftracef (NULL, 0, "\", displace \'%d\', x0 %d, x1 %d, align 0x%X, "
-        "trueWidth %d, orgx %d, y %d)\n", displace, x0, x1, align,
+    ftracef (NULL, 0, "\", offset \'%d\', x0 %d, x1 %d, align 0x%X, "
+        "trueWidth %d, orgx %d, y %d)\n", offset, x0, x1, align,
         trueWidth, orgx, y);
   #endif
 

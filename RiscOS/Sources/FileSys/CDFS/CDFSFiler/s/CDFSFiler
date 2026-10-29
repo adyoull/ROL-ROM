@@ -48,7 +48,7 @@
 ; Local header
 ; ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 
-        GET     hdr.Icons
+        GET     Icons.hdr
         GET     VersionASM
 
 ; ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
@@ -63,6 +63,15 @@ ReadCDIDiscs            SETL    {FALSE}
 
                         GBLL    UseConfigureToConfigure ; no configuration option in the menu
 UseConfigureToConfigure SETL    {TRUE}
+
+    [ :LNOT: :DEF: standalone
+                        GBLL    standalone
+standalone              SETL    {FALSE}
+    ]
+    [ :LNOT: :DEF: international_help
+                        GBLL    international_help
+international_help      SETL    {TRUE}                  ; Default to RISC OS 3.60+ internationalisation
+    ]
 
 ; ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 ; Debugging options
@@ -312,7 +321,7 @@ Module_BaseAddr
         DCD     0
         DCD     0
         DCD     0
- [ International_Help <> 0
+ [ international_help
         DCD     str_messagefile        -Module_BaseAddr
  |
         DCD     0
@@ -324,7 +333,7 @@ CDFSFiler_HelpString
         DCB     TAB
         DCB     "$Module_HelpVersion", 0
 
- [ International_Help <> 0
+ [ international_help
 Desktop_CDFSFiler_Help
         DCB     "HCFLDCF",0
 Desktop_CDFSFiler_Syntax
@@ -352,8 +361,13 @@ CDFSFiler_ModuleFlags
 CDFSFiler_CommandTable
               ; Name                   Max Min Flags
 
+ [ international_help
 CDFSFiler_StarCommand
         Command Desktop_CDFSFiler,     0,  0,  International_Help
+ |
+CDFSFiler_StarCommand
+        Command Desktop_CDFSFiler,     0,  0,  0
+ ]
 
 
         DCB     0                       ; End of table
@@ -368,6 +382,14 @@ spritefile = "CDFSFiler:Player", 0
         ALIGN
 ;-----------------------------------------------
 
+ [ standalone
+ResFileChain
+        ResourceFile   $MergedMsgs,                                   Resources.CDFSFiler.Messages
+        ResourceFile   "Resources/<Locale>/Player$SuffixSprite",      Resources.CDFSFiler.Player
+        ResourceFile   "Resources/<Locale>/Templates$SuffixTemplate", Resources.CDFSFiler.Templates
+        DCD        0
+ ]
+
         LTORG
 
 ;-----------------------------------------------------------------
@@ -378,9 +400,18 @@ spritefile = "CDFSFiler:Player", 0
 
 CDFSFiler_Init  Entry "r1-r5"
 
-; initialise CDFSFiler$Path if not already done
-
         Debug   startup, "CDFSFiler_Init"
+
+ [ standalone
+;-----------------------------------------------------------------------------------------------
+; Put files into ResourceFS prior to use with MessageTrans
+;-----------------------------------------------------------------------------------------------
+        ADRL    r0, ResFileChain
+        SWI     XResourceFS_RegisterFiles
+        EXIT    VS
+ ]
+
+; initialise CDFSFiler$Path if not already done
 
         ADR     r0, Path
         MOV     r2, #-1
@@ -404,6 +435,20 @@ PathDefault     DCB     "Resources:$.Resources.CDFSFiler."
                 ALIGN
 
         ]
+
+CDFSFiler_Die Entry
+
+        BL      CDFSFiler_Service_FilerDying
+
+ [ standalone
+;--------------------------------------------------------------------------
+; Finished with resource data
+;--------------------------------------------------------------------------
+        ADRL    r0, ResFileChain
+        SWI     XResourceFS_DeregisterFiles
+ ]
+
+        EXIT
 
 
 ; ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
@@ -462,8 +507,7 @@ Desktop_CDFSFiler_Code Entry
         SWIEQ   XOS_Module
 01
         ADR     r0, ErrorBlock_CantStartCDFSFiler
-        CMP     r0, #&80000000
-        CMNVC   r0, #&80000000 ; SETV
+        SETV
         EXIT
 
 ErrorBlock_CantStartCDFSFiler
@@ -487,6 +531,9 @@ ServiceTable
         DCD     Service_StartFiler
         DCD     Service_StartedFiler
         DCD     Service_FilerDying
+      [ standalone
+        DCD     Service_ResourceFSStarting
+      ]
       [ Module_Version > 201
         DCD     Service_MessageFileClosed
       ]
@@ -496,6 +543,9 @@ CDFSFiler_Service ROUT
 
         MOV     r0,r0
         TEQ     r1, #Service_Reset
+      [ standalone
+        TEQNE   r1, #Service_ResourceFSStarting
+      ]
       [ Module_Version > 201
         TEQNE   r1, #Service_MessageFileClosed
       ]
@@ -507,6 +557,11 @@ CDFSFiler_Service ROUT
 ServiceUrsula
         TEQ     r1, #Service_Reset            ; &27
         BEQ     CDFSFiler_Service_Reset
+
+      [ standalone
+        TEQ     r1, #Service_ResourceFSStarting ; &60
+        BEQ     CDFSFiler_Service_ResourceFSStarting
+      ]
 
       [ Module_Version > 201
         TEQ     r1, #Service_MessageFileClosed ; &5e
@@ -589,6 +644,15 @@ CDFSFiler_Service_Reset Entry "r0-r6"
 
         EXIT
 
+      [ standalone
+CDFSFiler_Service_ResourceFSStarting Entry "r0"
+
+        ADRL    r0, ResFileChain
+        MOV     lr, pc
+        MOV     pc, r2
+
+        EXIT
+      ]
 
       [ Module_Version > 201
 CDFSFiler_Service_MessageFileClosed Entry "r0-r2,r12"
@@ -614,8 +678,6 @@ CDFSFiler_Service_MessageFileClosed Entry "r0-r2,r12"
       ]
 
         LTORG
-
-CDFSFiler_Die ROUT
 
 CDFSFiler_Service_FilerDying Entry "r0-r6"
 
@@ -954,8 +1016,7 @@ TemplateErrorAbort
         Push    "r0"
         SWI     XWimp_CloseTemplate
         Pull    "r0"
-        CMP     r0, #&80000000
-        CMNVC   r0, #&80000000 ; SETV
+        SETV
         B       ErrorAbort
 01
 
@@ -1952,6 +2013,7 @@ FilerOpenDirCommand     DCB     "%Filer_OpenDir ",0
       [ Module_Version >= 213
 photo_disc_sprite = "Spcddisc", 0
 audio_disc_sprite = "Sacddisc", 0
+video_disc_sprite = "Svcddisc", 0
       ]
        ALIGN
 
@@ -2106,8 +2168,7 @@ not_audio ; - so must be an error
  |
         Pull    "r0"
  ]
-        CMP     r0, #&80000000
-        CMNVC   r0, #&80000000 ; SETV
+        SETV
         EXIT
 
        | ; old boring way
@@ -2121,7 +2182,7 @@ not_audio ; - so must be an error
 
 ; This is the pathame that indicates that it is a photocd
 photocd_filename = ".$.PHOTO_CD.INFO/PCD", 0
-
+videocd_filename = ".$.VIDEO_TS.VIDEO_TS/IFO", 0
   [ ReadCDIDiscs
 CDI_filename     = ".$.MPEGAV", 0
   ]
@@ -2196,13 +2257,9 @@ DiscCheck_NotCDI
         MOV     r0, #&40 + 2_0111   ; see PRM p881
         ADRL    r1, userdata
         SWI     XOS_Find
-
-; not photoCD
-        BVS     DiscCheck_NotPhotoCD
-
+        MOVVS   r0, #0                 ; No handle if error
         TEQ     r0, #0
         BEQ     DiscCheck_NotPhotoCD
-
 
 ; Is PhotoCD - so close the file
         MOV     r1, r0
@@ -2214,8 +2271,37 @@ DiscCheck_NotCDI
         MOV     r1, #-2
         BL      change_icon_sprite
 
-
 DiscCheck_NotPhotoCD
+
+;-------------------------------------
+; Is this a DVD video cd ?
+;-------------------------------------
+
+        LDR     r2, [sp]               ; 'CDFS::FRED'
+        ADRL    r1, userdata
+        BL      strcpy_advance
+
+        ADRL    r2, videocd_filename   ; 'CDFS::FRED.$.VIDEO_TS.VIDEO_TS/IFO'
+        BL      strcpy_advance
+
+        MOV     r0, #&40 + 2_0111   ; see PRM p881
+        ADRL    r1, userdata
+        SWI     XOS_Find
+        MOVVS   r0, #0                 ; No handle if error
+        TEQ     r0, #0
+        BEQ     DiscCheck_NotVideoCD
+
+; Is VideoCD - so close the file
+        MOV     r1, r0
+        MOV     r0, #0
+        SWI     XOS_Find
+
+; Display the videocd icon
+        ADRL    r0, video_disc_sprite
+        MOV     r1, #-2
+        BL      change_icon_sprite
+
+DiscCheck_NotVideoCD
 
         SWI     XHourglass_Off
 
@@ -2517,8 +2603,7 @@ matchdriveicon  Entry "r2"
         BL      lookuperror
         |
         ADR     r0, err_noicon              ; OLD way of erroring
-        CMP     r0, #&80000000
-        CMNVC   r0, #&80000000 ; SETV
+        SETV
         ]
 
         EXIT

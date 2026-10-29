@@ -34,10 +34,10 @@
 #include "kernel.h"
 #include "swis.h"
 
-#include "macros.h"
-#include "messages.h"
-#include "twimp.h"
-#include "objects/gadgets.h"
+#include "tboxlibint/macros.h"
+#include "tboxlibint/messages.h"
+#include "tboxlibint/twimp.h"
+#include "tboxlibint/objects/gadgets.h"
 
 #include "glib.h"
 #include "TextGadget.h"

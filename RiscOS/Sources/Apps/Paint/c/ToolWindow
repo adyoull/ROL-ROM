@@ -38,6 +38,7 @@
 #include "colourtran.h"
 #include "dbox.h"
 #include "dboxquery.h"
+#include "font.h"
 #include "help.h"
 #include "werr.h"
 #include "wimpt.h"
@@ -98,24 +99,45 @@ static void init_toolarray (void)
   toolarray [21] = &tools_brushpaint;
 }
 
+typedef struct
+{ char bar;
+  char bgnd;
+  char border;
+  char writeable;
+} slider_icons;
+
+static wimp_menustr *fontmenustr;
+static char textsz_validation [12];
 static char recent_user_brush [NAME_LIMIT + 1];
 static main_sprite *brushpane_icon_sprites [tools_MAX_BRUSH_ICONS];
 static int num_user_brushes = 0;
 static int num_brushpane_icons = 0;
 static int selected_brushpane_icon = -1;
 static int number_of_builtin_brushes = -1;
-
+static int  opacity_val = 1000; /* Fixed-point percentage to 1dp */
+static char opacity_valstr [6] = "100";
+static const slider_icons brush_slider_icons = { tools_bicon_OpacBar, tools_bicon_OpacBgnd,
+                                                 tools_bicon_OpacBrdr, tools_bicon_Opacity
+                                               };
+static const slider_icons spray_slider_icons = { tools_sicon_OpacBar, tools_sicon_OpacBgnd,
+                                                 tools_sicon_OpacBrdr, tools_sicon_Opacity
+                                               };
 static char *onlydigits  = "A0-9;Kt";
 static char *allkeys = "Kndt";
 static char *allowtab = "Kt";
 static char *onlydigitsallkeys = "A0-9;Kndt";
 static char *decimaldigitsallkeys = "A0-9.;Kndt";
 
+#define OSU_TO_MPTS(osu,eig) (((osu) * 72000) / (180 >> (eig)))
+#define MPTS_TO_OSU(mpt,eig) (((mpt) * (180 >> (eig))) / 72000)
+
 static void destroy_brush_pane (void);
 
 static void make_brush_pane (void);
 
-static unsigned int slider_set (unsigned int, int, int, int, char *);
+static void swap_text_units (int, int, BOOL);
+
+static unsigned int slider_set (unsigned int, BOOL, char *, const slider_icons *);
 
 /********************************
  * Set text field in toolwindow *
@@ -132,7 +154,7 @@ static void setdescription (void)
       (wimp_iconflags) 0, (wimp_iconflags) 0));
 }
 
-static void set_tool_caret (int i)
+static void set_tool_caret (wimp_i i)
 
 { wimp_caretstr grabcar;
   wimp_icon descicon;
@@ -189,17 +211,47 @@ static void munge_window (void)
 { int caretgrab = -1;
 
   if (toolwindow_current_tool == &tools_textpaint)
-  { drop_wind = template_syshandle ("tool_text");
+  { int tx, ty;
+    int version;
+
+    drop_wind = template_syshandle ("tool_text");
     extend_tools ();
-    tools_icons [0] = createicon (0, 0);
-    tools_icons [1] = createicon_ind (1, 0, tools_text_buffer, 256, allowtab);
-    tools_icons [2] = createicon (6, 0);
-    tools_icons [3] = createicon_ind (2, 0, tools_text_xsize, 5, onlydigits);
-    tools_icons [4] = createicon (7, 0);
-    tools_icons [5] = createicon_ind (3, 0, tools_text_ysize, 5, onlydigits);
-    tools_icons [6] = createicon (5, 0);
-    tools_icons [7] = createicon_ind (4, 0, tools_text_xspace, 5, onlydigits);
+    tools_icons [tools_ticon_Text] = createicon_ind (1, 0, tools_text_buffer,
+                                                     sizeof (tools_text_buffer), allowtab);
+    tools_icons [tools_ticon_SizeText] = createicon (5, 0);
+    tools_icons [tools_ticon_Size] = createicon_ind (2, 0, tools_text_xsize,
+                                                     sizeof (tools_text_xsize), textsz_validation);
+    tools_icons [tools_ticon_SizeUnits] = createicon_ind (7, 0, tools_text_units,
+                                                          sizeof (tools_text_units), NULL);
+    tools_icons [tools_ticon_HeightText] = createicon (6, 0);
+    tools_icons [tools_ticon_Height] = createicon_ind (3, 0, tools_text_ysize,
+                                                       sizeof (tools_text_ysize), textsz_validation);
+    tools_icons [tools_ticon_HeightUnits] = createicon_ind (8, 0, tools_text_units,
+                                                            sizeof (tools_text_units), NULL);
+    tools_icons [tools_ticon_FontName] = createicon_ind (0, 0, tools_fontname_buffer,
+                                                         sizeof (tools_fontname_buffer), "R2");
+    tools_icons [tools_ticon_FontPop] = createicon (4, 0);
+
     caretgrab = 1;
+
+    /* check whether fixed background colour or full blending */
+    os_swix1r (Font_CacheAddr, 0, &version);
+    tools_fonts_blend = version >= 335;
+    ftracef1 ("Font Manager can%s background blend\n", tools_fonts_blend ? "" : "not");
+
+    ftracef0 ("get_default_text_size\n");
+    tx = bbc_vduvar (bbc_GCharSizeX);
+    ty = bbc_vduvar (bbc_GCharSizeY);
+    if (tools_system_font)
+    { /* can't use zero init to lookup 'System Font' text */
+      strcpy (tools_fontname_buffer, msgs_lookup ("FSys"));
+    }
+    else
+    { /* leave the font unchanged, just default the size */
+      tx = OSU_TO_MPTS (tx, bbc_vduvar (bbc_XEigFactor));
+      ty = OSU_TO_MPTS (ty, bbc_vduvar (bbc_YEigFactor));
+    }
+    swap_text_units (tx, ty, tools_system_font);
 
     /* now enable nulls for all sprites */
     menus_restart_tool ();
@@ -220,18 +272,31 @@ static void munge_window (void)
   else if (toolwindow_current_tool == &tools_grabberpaint)
   { drop_wind = template_syshandle ("tool_grab");
     extend_tools ();
-    tools_icons [0] = createicon (0, tools_grabber_wrap);
+    tools_icons [tools_gicon_Wrap] = createicon (0, tools_grabber_wrap);
   }
   else if (toolwindow_current_tool == &tools_spraycanpaint)
   { drop_wind = template_syshandle ("tool_spray");
     extend_tools ();
-    tools_icons [0] = createicon (2, 0);
-    tools_icons [1] = createicon_ind (0, 0, tools_spray_density, 4,
-        onlydigits);
-    tools_icons [2] = createicon (3, 0);
-    tools_icons [3] = createicon_ind (1, 0, tools_spray_radius, 4,
-        onlydigits);
-    caretgrab = 1;
+    tools_icons [tools_sicon_DensityText] = createicon (2, 0);
+    tools_icons [tools_sicon_Density] = createicon_ind (0, 0, tools_spray_density, 4, onlydigits);
+    tools_icons [tools_sicon_RadiusText] = createicon (3, 0);
+    tools_icons [tools_sicon_Radius] = createicon_ind (1, 0, tools_spray_radius, 4, onlydigits);
+    tools_icons [tools_sicon_OpacText] = createicon (8, 0);
+    tools_icons [tools_sicon_OpacBrdr] = createicon (6, 0);
+    tools_icons [tools_sicon_OpacBgnd] = createicon (7, 0);
+    tools_icons [tools_sicon_OpacBar] = createicon (9, 0);
+    tools_icons [tools_sicon_Opacity] = createicon_ind (5, 0, opacity_valstr, 5, decimaldigitsallkeys);
+    /* Fade the opacity slider if BlendTable / InverseTable unavailable */
+    if (!HaveBlendTable())
+    { wimpt_noerr (wimp_set_icon_state (toolwindow_handle, tools_icons [tools_sicon_Opacity],
+          wimp_INOSELECT, wimp_INOSELECT));
+      wimpt_noerr (wimp_set_icon_state (toolwindow_handle, tools_icons [tools_sicon_OpacBar],
+          wimp_INOSELECT, wimp_INOSELECT));
+      opacity_val = 1000;
+    }
+    /* Position the opacity slider correctly */
+    opacity_val = slider_set (opacity_val, TRUE, opacity_valstr, &spray_slider_icons);
+    caretgrab = tools_sicon_Density;
   }
   else if (toolwindow_current_tool ==  &tools_brushpaint)
   { char *newbrushsprite;
@@ -260,20 +325,17 @@ static void munge_window (void)
     tools_icons [tools_bicon_OpacBrdr] = createicon (16, 0);
     tools_icons [tools_bicon_OpacBgnd] = createicon (17, 0);
     tools_icons [tools_bicon_OpacBar] = createicon (18, 0);
-    tools_icons [tools_bicon_Opacity] = createicon_ind (15, 0, tools_brush_nopacity,
-        5, decimaldigitsallkeys);
+    tools_icons [tools_bicon_Opacity] = createicon_ind (15, 0, opacity_valstr, 5, decimaldigitsallkeys);
     /* Fade the opacity slider if BlendTable / InverseTable unavailable */
     if (!HaveBlendTable())
     { wimpt_noerr (wimp_set_icon_state (toolwindow_handle, tools_icons [tools_bicon_Opacity],
           wimp_INOSELECT, wimp_INOSELECT));
       wimpt_noerr (wimp_set_icon_state (toolwindow_handle, tools_icons [tools_bicon_OpacBar],
           wimp_INOSELECT, wimp_INOSELECT));
-      tools_brush_opacity = 1000;
+      opacity_val = 1000;
     }
     /* Position the opacity slider correctly */
-    tools_brush_opacity = slider_set (tools_brush_opacity,
-        tools_bicon_OpacBar, tools_bicon_OpacBgnd,
-        tools_bicon_Opacity, tools_brush_nopacity);
+    opacity_val = slider_set (opacity_val, TRUE, opacity_valstr, &brush_slider_icons);
     /* SMC: Look up default brush name in Messages file. */
     newbrushsprite = msgs_lookup (tools_newbrushsprite);
     /* But keep it in our own indirected buffer */
@@ -294,7 +356,6 @@ static void munge_window (void)
     strncpy (tools_brush_nxscaled, tools_brush_cxscaled, 3);
     strncpy (tools_brush_nyscalem, tools_brush_cyscalem, 3);
     strncpy (tools_brush_nyscaled, tools_brush_cyscaled, 3);
-    strncpy (tools_brush_nopacity, tools_brush_copacity, 3);
 #endif
     caretgrab = tools_bicon_NewName;
 
@@ -322,12 +383,14 @@ static void readscale (char *in, int *res, char *out)
 
 static void demunge_window (int really)
 
-{ int iconlim = 0;
+{ int i, iconlim = 0;
 
   if (toolwindow_current_tool == &tools_textpaint)
-    iconlim = 8;
+  { iconlim = tools_ticon_Max;
+    if (fontmenustr) font_makemenu (&fontmenustr, NULL, fontmenu_Delete);
+  }
   else if (toolwindow_current_tool == &tools_spraycanpaint)
-    iconlim = 4;
+    iconlim = tools_sicon_Max;
   else if (toolwindow_current_tool == &tools_brushpaint)
   { iconlim = tools_bicon_Max;
     destroy_brush_pane ();
@@ -338,12 +401,16 @@ static void demunge_window (int really)
       toolwindow_current_tool == &tools_camerapaint)
     iconlim = 2;
   else if (toolwindow_current_tool == &tools_grabberpaint)
-    iconlim = 1;
+    iconlim = tools_gicon_Max;
+
+  for (i = 0; i < tools_ACTION_COUNT; i++)
+    wimpt_noerr (wimp_set_icon_state (toolwindow_handle,
+        i + tools_ACTION_ICON_BASE,
+        i == toolwindow_current_mode? wimp_ISELECTED: (wimp_iconflags) 0,
+        wimp_ISELECTED | wimp_INOSELECT));
 
   if (iconlim != 0)
-  { int i;
-
-    for (i = 0; i < iconlim; i++)
+  { for (i = 0; i < iconlim; i++)
       wimpt_noerr (wimp_delete_icon (toolwindow_handle, tools_icons [i]));
     drop_wind = &tools_tool_template.t;
     extend_tools ();
@@ -358,12 +425,6 @@ static void set_tool_window_state (void)
     wimpt_noerr (wimp_set_icon_state (toolwindow_handle, i,
         toolarray [i] == toolwindow_current_tool?
             wimp_ISELECTED: (wimp_iconflags) 0,
-        wimp_ISELECTED));
-
-  for (i=0; i <= 3; i++)
-    wimpt_noerr (wimp_set_icon_state (toolwindow_handle,
-        i + tools_MODE_ICON_BASE,
-        i == toolwindow_current_mode? wimp_ISELECTED: (wimp_iconflags) 0,
         wimp_ISELECTED));
 
   demunge_window (0);
@@ -452,6 +513,24 @@ static char *get_first_builtin_brush (void)
   return brush_name;
 }
 
+static int strtofp (const char *str, int scale)
+{ /* Convert a 1dp string to fixed point integer */
+  const char *dp;
+  int s, n, d = 0;
+
+  ftracef2 ("strtofp %s * %d\n", str, scale);
+  dp = strstr (str, ".");
+  if (dp != NULL && strlen (dp) > 1)
+  { if (sscanf (dp + 1, "%1d%n", &d, &n) < 1 || n == 0)
+      d = 0;
+  }
+  if (sscanf (str, "%d%n", &s, &n) != 1 || n == 0)
+  { ftracef3 ("Opacity. decimal: %s s: %d n: %d\n", (dp) ? dp : "", s, n);
+    s = 0;
+  }
+  return ((s * 10) + d) * (scale / 10);
+}
+
 static BOOL Matches (char *a, char *b)
 
 { ftracef0 ("Matches\n");
@@ -460,6 +539,51 @@ static BOOL Matches (char *a, char *b)
       return 0;
   }
   return 1;
+}
+
+void toolwindow_readtextsize (int *xsz, int *ysz)
+
+{ *xsz = strtofp (tools_text_xsize, 1000);
+  *ysz = strtofp (tools_text_ysize, 1000);
+}
+
+static void swap_text_units (int xsz, int ysz, BOOL system_font)
+
+{ /* Modify the textpaint tool units and deal with plot action radio icons */
+  int action, i;
+  wimp_iconflags flags;
+
+  if (system_font)
+  { /* Switch from pts to nearest whole pixels */
+    strcpy (tools_text_units, msgs_lookup ("FPxs"));
+    strcpy (textsz_validation, onlydigitsallkeys);
+    sprintf (tools_text_xsize, "%d", xsz);
+    sprintf (tools_text_ysize, "%d", ysz);
+
+    action = toolwindow_current_mode;
+  }
+  else
+  { /* Switch from pixels to pts */
+    strcpy (tools_text_units, msgs_lookup ("FPts"));
+    strcpy (textsz_validation, decimaldigitsallkeys);
+    sprintf (tools_text_xsize, "%d.%d", xsz / 1000, ((xsz % 1000) + 50) / 100);
+    sprintf (tools_text_ysize, "%d.%d", ysz / 1000, ((ysz % 1000) + 50) / 100);
+
+    action = tools_ACTION_SET; /* Only system font has GCOL plot actions */
+  }
+  textxsize = xsz;
+  textysize = ysz;
+
+  for (i = 0; i < tools_ACTION_COUNT; i++)
+  { flags = (wimp_iconflags) 0;
+    if (i == action)
+      flags |= wimp_ISELECTED;
+    if (!system_font && i != tools_ACTION_SET)
+      flags |= wimp_INOSELECT; /* Fade all but set */
+    wimpt_noerr (wimp_set_icon_state (toolwindow_handle,
+                                      tools_ACTION_ICON_BASE + i,
+                                      flags, wimp_INOSELECT | wimp_ISELECTED));
+  }
 }
 
 void performbrushGOaction (void)
@@ -1354,109 +1478,62 @@ void toolwindow_brush_check_rename (main_sprite *sprite, char *newname)
   }
 }
 
-static void slider_validate (int textIcon)
+/***********************************************************
+ * Return the position of the opacity slider scaled to     *
+ * the range 0-255 (where 255 is fully opaque).            *
+ ***********************************************************/
+
+unsigned int toolwindow_readopacityslider (void)
+
+{ unsigned int opacity = ((opacity_val * 255) + 500) / 1000;
+  return opacity;
+}
+
+static void slider_validate (const slider_icons *icons)
 
 { wimp_caretstr caret;
 
   ftracef0 ("slider_validate\n");
-  if (toolwindow_current_tool != &tools_brushpaint) return;
   wimp_get_caret_pos (&caret);
   if (caret.w == toolwindow_handle)
-  { if (caret.i != tools_icons [tools_bicon_Opacity])
+  { if (caret.i != tools_icons [icons->writeable])
     { char opacity [6];
-      int value = tools_brush_opacity;
+      int value = opacity_val;
 
-      if (value > 1000)
-        value = 1000;
-      if (value == 1000)
+      if (value >= 1000)
         strcpy (opacity, "100");
       else
         sprintf (opacity, "%d.%d", value / 10, value % 10);
       /* If the above text is different from the user input, correct it */
-      if (strcmp (opacity, tools_brush_nopacity) != 0)
-      { wimp_i txticon = tools_icons [textIcon];
-        strcpy (tools_brush_nopacity, opacity);
+      if (strcmp (opacity, opacity_valstr) != 0)
+      { strcpy (opacity_valstr, opacity);
         /* Make the Wimp redraw the writeable icon */
-        wimpt_noerr (wimp_set_icon_state (toolwindow_handle, txticon, 0, 0));
+        wimpt_noerr (wimp_set_icon_state (toolwindow_handle, tools_icons [icons->writeable], 0, 0));
       }
     }
   }
 }
 
-static unsigned int slider_update (int mx, int barIcon, int bgndIcon, int textIcon, char *textString)
-
-{ ftracef0 ("slider_update\n");
-  wimp_wstate wstate;
-  wimp_icon bgndicon, baricon;
-  int dx, width, max, x_eig;
-  unsigned int value = 0;
-
-  wimpt_noerr (wimp_get_wind_state (toolwindow_handle, &wstate));
-  mx -= wstate.o.box.x0 + wstate.o.x;
-  wimpt_noerr (wimp_get_icon_info (toolwindow_handle, tools_icons [bgndIcon], &bgndicon));
-  width = bgndicon.box.x1 - bgndicon.box.x0;
-  dx = mx - bgndicon.box.x0;
-  wimpt_noerr (wimp_get_icon_info (toolwindow_handle, tools_icons [barIcon], &baricon));
-  if (dx > width)
-    dx = width;
-  else if (dx < 0)
-    dx = 0;
-  /* Update value */
-  /* Subtract 2 pixels so pixels for 0th and max value fall
-     well inside the bounds of the icon */
-  x_eig = bbc_vduvar (bbc_XEigFactor);
-  max = width - (2 << x_eig);
-  if (dx > max)
-    dx = max;
-  if (max > 0)
-  { wimp_i txticon = tools_icons [textIcon];
-    value = (unsigned int)(1000 * dx / max);
-    /* Update the text */
-    if (value < 1000)
-      sprintf (textString, "%d.%d", value / 10, value % 10);
-    else
-      strcpy (textString, "100");
-    /* Make the Wimp redraw the writeable icon */
-    wimpt_noerr (wimp_set_icon_state (toolwindow_handle, txticon, 0, 0));
-    /* If we set max or 0, make sure the bar will reflect that */
-    if (value == 1000)
-      dx = width;
-    else if (value == 0)
-      dx = 0;
-  }
-
-  baricon.box.x1 = baricon.box.x0 + dx;
-  wimpt_noerr (os_swix6 (Wimp_ResizeIcon, toolwindow_handle,
-      tools_icons [barIcon], baricon.box.x0,
-      baricon.box.y0, baricon.box.x1, baricon.box.y1));
-  wimp_redrawstr rds;
-  rds.w = toolwindow_handle;
-  rds.box = bgndicon.box;
-  wimp_force_redraw (&rds);
-  return value;
-}
-
-static unsigned int slider_set (unsigned int value, int barIcon, int bgndIcon, int textIcon, char *textString)
+static unsigned int slider_set (unsigned int value, BOOL settext, char *textString, const slider_icons *icons)
 
 { wimp_wstate wstate;
+  wimp_redrawstr rds;
   wimp_icon bgndicon, baricon;
-  int dx, width, max, x_eig;
-  BOOL textChanged = FALSE;
+  int dx, width, max;
 
   ftracef0 ("slider_set\n");
   wimpt_noerr (wimp_get_wind_state (toolwindow_handle, &wstate));
-  wimpt_noerr (wimp_get_icon_info (toolwindow_handle, tools_icons [bgndIcon], &bgndicon));
+  wimpt_noerr (wimp_get_icon_info (toolwindow_handle, tools_icons [icons->bgnd], &bgndicon));
   width = bgndicon.box.x1 - bgndicon.box.x0;
-  wimpt_noerr (wimp_get_icon_info (toolwindow_handle, tools_icons [barIcon], &baricon));
+  wimpt_noerr (wimp_get_icon_info (toolwindow_handle, tools_icons [icons->bar], &baricon));
   /* Correct value if invalid */
   if (value > 1000)
   { value = 1000;
-    textChanged = TRUE;
+    settext = TRUE;
   }
   /* Subtract 2 pixels so pixels for 0th and max value fall
      well inside the bounds of the icon */
-  x_eig = bbc_vduvar (bbc_XEigFactor);
-  max = width - (2 << x_eig);
+  max = width - (2 << bbc_vduvar (bbc_XEigFactor));
   dx = (int)value * max / 1000;
   if (dx > width)
     dx = width;
@@ -1464,12 +1541,13 @@ static unsigned int slider_set (unsigned int value, int barIcon, int bgndIcon, i
     dx = 0;
   if (dx > max)
     dx = max;
-  if (textChanged)
-  { wimp_i txticon = tools_icons [textIcon];
+  if (settext)
+  { wimp_i txticon = tools_icons [icons->writeable];
     /* Update the text */
     if (value < 1000)
       sprintf (textString, "%d.%d", value / 10, value % 10);
-    else strcpy (textString, "100");
+    else
+      strcpy (textString, "100");
     /* Make the Wimp redraw the writeable icon */
     wimpt_noerr (wimp_set_icon_state (toolwindow_handle, txticon, 0, 0));
   }
@@ -1481,9 +1559,8 @@ static unsigned int slider_set (unsigned int value, int barIcon, int bgndIcon, i
 
   baricon.box.x1 = baricon.box.x0 + dx;
   wimpt_noerr (os_swix6 (Wimp_ResizeIcon, toolwindow_handle,
-      tools_icons [barIcon], baricon.box.x0,
+      tools_icons [icons->bar], baricon.box.x0,
       baricon.box.y0, baricon.box.x1, baricon.box.y1));
-  wimp_redrawstr rds;
   rds.w = toolwindow_handle;
   rds.box = bgndicon.box;
   wimp_force_redraw (&rds);
@@ -1491,46 +1568,160 @@ static unsigned int slider_set (unsigned int value, int barIcon, int bgndIcon, i
   return value;
 }
 
-static BOOL slider_drag_processor  (wimp_eventstr *event, void *handle)
+static unsigned int slider_update (int mx, char *textString, const slider_icons *icons)
 
-{ wimp_i icon = event->data.but.m.i;
-  if (event->e != wimp_EUSERDRAG)
-    return FALSE;
-  ftracef0("slider_drag_processor\n");
-  win_remove_unknown_event_processor (slider_drag_processor, handle);
+{ wimp_wstate wstate;
+  wimp_icon bgndicon;
+  int dx, width;
 
-  if (toolwindow_handle == 0)
-  { ftracef0 ("Error: toolwindow_handle NULL in drag processor.\n");
-    return TRUE;
+  ftracef0 ("slider_update\n");
+  wimpt_noerr (wimp_get_wind_state (toolwindow_handle, &wstate));
+  mx -= wstate.o.box.x0 + wstate.o.x;
+  wimpt_noerr (wimp_get_icon_info (toolwindow_handle, tools_icons [icons->bgnd], &bgndicon));
+  width = bgndicon.box.x1 - bgndicon.box.x0;
+  /* Subtract 2 pixels so pixels for 0th and max value fall
+     well inside the bounds of the icon */
+  width -= (2 << bbc_vduvar (bbc_XEigFactor));
+  /* Delta of mouse position from left edge */
+  dx = mx - bgndicon.box.x0;
+  ftracef2 ("slider dragged to %d of possible %d\n", dx, width);
+  /* Update the slider rectangle and text */
+  return slider_set ((1000 * dx) / width, TRUE, textString, icons);
+}
+
+/***********************************************************
+ * Emulation of a Toolbox FontMenu object for the text     *
+ * paint tool using the equivalent bits of RISC_OSLib.     *
+ ***********************************************************/
+
+static menu fontmenu_maker (void *handle)
+
+{ if (toolwindow_current_tool == &tools_textpaint)
+  { wimp_eventstr *e = wimpt_last_event ();
+
+    if ((e->e == wimp_EBUT && e->data.but.m.i == tools_icons [tools_ticon_FontPop] /* Pressed popup */) ||
+        (e->e == wimp_EMENU && event_is_menu_being_recreated () /* Adjust click re-open */))
+    { wimp_eventstr fake;
+      wimp_wstate state;
+      wimp_icon icon;
+      int x, y;
+      char *selected;
+
+      /* Check the menu offset from the popup follows the Style Guide */
+      wimpt_complain (wimp_get_icon_info (e->data.but.m.w, e->data.but.m.i, &icon));
+      wimp_get_wind_state (e->data.but.m.w, &state);
+      x =  state.o.x + state.o.box.x0 + icon.box.x1 + 64;
+      y = -state.o.y + state.o.box.y1 + icon.box.y1 - 4;
+      if ((e->e == wimp_EMENU) || (e->data.but.m.x == x && e->data.but.m.y == y))
+      { /* Recreating or in the right place; generate a font menu */
+        selected = tools_system_font ? (char *)1
+                                     : tools_fontname_buffer;
+        if (font_makemenu (&fontmenustr, selected, fontmenu_WithSystemFont) == NULL)
+        { /* Now we have a Wimp menu and need to make it look like a RISC_OSLib
+             menu via some ugly casting (inspired by same in Edit and Draw) */
+          static struct { wimp_menuhdr *m; } rlibmenu;
+
+          rlibmenu.m = (wimp_menuhdr *)fontmenustr;
+          return (menu)&rlibmenu;
+        }
+        return NULL;
+      }
+      /* Fake a click at the adjusted x,y and come back here later */
+      fake.e = wimp_EBUT;
+      fake.data.but.m = e->data.but.m;
+      fake.data.but.m.x = x;
+      fake.data.but.m.y = y;
+      wimpt_fake_event (&fake);
+    }
+  }
+  IGNORE(handle);
+  return NULL; /* Make no menu */
+}
+
+static void fontmenu_hit (void *handle, char *hit)
+
+{ int i, hits [10];
+  char *fontid, *fontname;
+  BOOL was_system_font = tools_system_font;
+
+  /* Turn the hit list back into Wimp style words */
+  for (i = 0; hit [i] != '\0'; i++)
+    hits [i] = hit [i] - 1;
+  hits [i] = -1;
+
+  tools_font_changed = TRUE; /* Probably need to regenerate the stencil */
+  tools_system_font = TRUE; /* Fallback in case of error */
+  if (hits [0] == 0)
+  { ftracef0 ("fontmenu_hit sys font\n");
+  }
+  else
+  { fontid = NULL; /* No initial allocation */
+    if (wimpt_complain (font_decodemenu (fontmenustr, hits, &fontid)) == NULL)
+    { ftracef1 ("fontmenu_hit on %s\n", fontid);
+      tools_system_font = FALSE;
+    }
   }
 
-  ftracef0("Slider user drag event received.\n");
+  if (was_system_font != tools_system_font)
+  { int tx, ty, xeig, yeig;
+    wimp_caretstr caret;
 
-  if (toolwindow_current_tool == &tools_brushpaint &&
-      (icon == tools_icons [tools_bicon_OpacBar] ||
-       icon == tools_icons [tools_bicon_OpacBgnd]) &&
-       HaveBlendTable())
-  { /* Update the slider */
-    int mx = event->data.but.m.x;
-    ftracef2 ("slider null prev opacity: %d prev text: %s\n", tools_brush_opacity, tools_brush_nopacity);
-    tools_brush_opacity = slider_update (mx, tools_bicon_OpacBar,
-        tools_bicon_OpacBgnd, tools_bicon_Opacity, tools_brush_nopacity);
-    ftracef2 ("slider null new opacity: %d prev text: %s\n", tools_brush_opacity, tools_brush_nopacity);
+    /* Read dialogue in milli-units */
+    toolwindow_readtextsize (&tx, &ty);
+    xeig = bbc_vduvar (bbc_XEigFactor);
+    yeig = bbc_vduvar (bbc_YEigFactor);
+
+    /* Swap units */
+    if (tools_system_font)
+    { /* Switch from pts to nearest whole pixels */
+      tx = MPTS_TO_OSU (tx, xeig);
+      ty = MPTS_TO_OSU (ty, yeig);
+    }
+    else
+    { /* Switch from pixels to pts */
+      tx = OSU_TO_MPTS (tx / 1000, xeig);
+      ty = OSU_TO_MPTS (ty / 1000, yeig);
+    }
+    swap_text_units (tx, ty, tools_system_font);
+
+    /* Trigger dialogue redraw */
+    wimpt_noerr (wimp_get_caret_pos (&caret));
+    if (caret.i == tools_icons [tools_ticon_Size] ||
+        caret.i == tools_icons [tools_ticon_Height])
+      set_tool_caret (caret.i); /* Reposition caret at end */
+    wimpt_noerr (wimp_set_icon_state (toolwindow_handle, tools_icons [tools_ticon_Size], 0, 0));
+    wimpt_noerr (wimp_set_icon_state (toolwindow_handle, tools_icons [tools_ticon_SizeUnits], 0, 0));
+    wimpt_noerr (wimp_set_icon_state (toolwindow_handle, tools_icons [tools_ticon_Height], 0, 0));
+    wimpt_noerr (wimp_set_icon_state (toolwindow_handle, tools_icons [tools_ticon_HeightUnits], 0, 0));
   }
 
-  return TRUE;
+  /* Update display field */
+  if (tools_system_font)
+    strcpy (tools_fontname_buffer, msgs_lookup ("FSys"));
+  else
+  { fontname = fontid;
+    if (strstr (fontname, "\\F")) fontname += 2; /* Trim off any font specifier */
+    strncpy (tools_fontname_buffer, fontname, sizeof (tools_fontname_buffer));
+    free (fontid);
+    /* Terminate on whitespace or another specifier */
+    tools_fontname_buffer [strcspn (tools_fontname_buffer, " \\")] = '\0';
+  }
+  wimpt_noerr (wimp_set_icon_state (toolwindow_handle, tools_icons [tools_ticon_FontName], 0, 0));
+  IGNORE(handle);
 }
 
 static void sprite_tool_event_handler (wimp_eventstr *e, void *handle)
 
 { handle = handle;
   static wimp_w prevnullholder = -1;
-  static int dragging_icon = -1;
-
+  static wimp_i dragging_icon = -1;
+  BOOL slider_showing = toolwindow_current_tool == &tools_brushpaint ||
+                        toolwindow_current_tool == &tools_spraycanpaint;
+  const slider_icons *slider = (toolwindow_current_tool == &tools_brushpaint) ? &brush_slider_icons
+                                                                              : &spray_slider_icons;
   switch (e->e)
   { case wimp_ENULL:
-    { static int lasticon;
-      static int lastmx;
+    { static int lastmx;
       if (dragging_icon > -1)
       { wimp_mousestr mouse;
         wimpt_complain (wimp_get_point_info (&mouse));
@@ -1539,31 +1730,23 @@ static void sprite_tool_event_handler (wimp_eventstr *e, void *handle)
         { /* Stop tracking */
           main_claim_idle (prevnullholder);
           dragging_icon = -1;
-          lasticon = -1;
           lastmx = -1;
           break;
         }
 
-        if (toolwindow_current_tool == &tools_brushpaint &&
+        if (slider_showing &&
             HaveBlendTable() &&
-            (mouse.i == tools_icons [tools_bicon_OpacBar] ||
-            mouse.i == tools_icons [tools_bicon_OpacBgnd]) &&
-            (lasticon == -1 || lasticon == tools_icons [tools_bicon_OpacBar] ||
-            lasticon == tools_icons [tools_bicon_OpacBgnd]) &&
+            (mouse.i == tools_icons [slider->bar] || mouse.i == tools_icons [slider->bgnd]) &&
             (lastmx == -1 || lastmx != mouse.x))
-        { /* Update the slider */
-          tools_brush_opacity = slider_update (mouse.x,
-                  tools_bicon_OpacBar, tools_bicon_OpacBgnd,
-                  tools_bicon_Opacity, tools_brush_nopacity);
+        { /* Update the slider due to pointer move while in the bar/background */
+          opacity_val = slider_update (mouse.x, opacity_valstr, slider);
         }
-        lasticon = mouse.i;
         lastmx = mouse.x;
       }
       else
       { /* Stop tracking */
         main_claim_idle (prevnullholder);
         dragging_icon = -1;
-        lasticon = -1;
         lastmx = -1;
       }
     }
@@ -1617,13 +1800,12 @@ static void sprite_tool_event_handler (wimp_eventstr *e, void *handle)
           ftracef0 ("!!!!!!!!!CR can't have been for us!!!!!!!\n");
       }
       else
-      { wimp_processkey (e->data.key.chcode);
-        if (toolwindow_current_tool == &tools_brushpaint)
-        { wimp_caretstr caret;
-          wimp_get_caret_pos (&caret);
-          if (caret.w == toolwindow_handle)
-          { if (caret.i ==
-                tools_icons [tools_bicon_NewName])
+      { wimp_caretstr caret;
+        wimp_get_caret_pos (&caret);
+        wimp_processkey (e->data.key.chcode);
+        if (caret.w == toolwindow_handle)
+        { if (toolwindow_current_tool == &tools_brushpaint)
+          { if (caret.i == tools_icons [tools_bicon_NewName])
             { /* If the user typed a brush name, scroll to that icon on the
                  brush pane, if it's present */
               char brushname [NAME_LIMIT + 1];
@@ -1634,29 +1816,6 @@ static void sprite_tool_event_handler (wimp_eventstr *e, void *handle)
               if (i >= 0)
                 open_brush_pane (NULL, NULL, i, FALSE);
             }
-            else if (caret.i == tools_icons [tools_bicon_Opacity] && HaveBlendTable())
-            { int s, n, d = 0;
-              const char *decimal;
-              ftracef1 ("Opacity typed '%s'\n", tools_brush_nopacity);
-              decimal = strstr (tools_brush_nopacity, ".");
-              if (decimal != NULL && strlen (decimal) > 1)
-              { if (sscanf (decimal + 1, "%1d%n", &d, &n) < 1 || n == 0)
-                  d = 0;
-              }
-              if (sscanf (tools_brush_nopacity, "%d%n", &s, &n) != 1 ||
-                  n == 0)
-              { ftracef3 ("Opacity. decimal: %s s: %d n: %d\n", (decimal)?decimal:"", s, n);
-                s = 0;
-              }
-              /* Convert the percentage to fixed-point per-thousand */
-              s = s * 10 + d;
-
-              /* Update the slider */
-              tools_brush_opacity = slider_set (s, tools_bicon_OpacBar,
-                                                   tools_bicon_OpacBgnd,
-                                                   tools_bicon_Opacity,
-                                                   tools_brush_nopacity);
-            }
             else if (caret.i == tools_icons [tools_bicon_XNScaleM] ||
                      caret.i == tools_icons [tools_bicon_XNScaleD] ||
                      caret.i == tools_icons [tools_bicon_YNScaleM] ||
@@ -1666,9 +1825,20 @@ static void sprite_tool_event_handler (wimp_eventstr *e, void *handle)
               tools_replace_brush ();
             }
           }
+
+          if (slider_showing)
+          { if (caret.i == tools_icons [slider->writeable] && HaveBlendTable())
+            { /* Convert the percentage to fixed-point per-thousand */
+              int s = strtofp (opacity_valstr, 10);
+
+              /* Update the slider */
+              opacity_val = slider_set (s, FALSE, opacity_valstr, slider);
+            }
+          }
         }
       }
-      slider_validate (tools_bicon_Opacity);
+      /* Bounds check the opacity value */
+      if (slider_showing) slider_validate (slider);
     break;
 
     case wimp_EOPEN:
@@ -1690,21 +1860,11 @@ static void sprite_tool_event_handler (wimp_eventstr *e, void *handle)
     break;
 
     case wimp_EBUT:
-#if 0
-      if (toolwindow_current_tool == &tools_brushpaint) /* TODO Or the spray can */
-      { /* Enable the opacity controls whenever the tool window is clicked *
-         because it's shared across sprites so some may support opacity */
-        wimpt_noerr (wimp_set_icon_state (toolwindow_handle, tools_icons [tools_bicon_Opacity],
-            0, wimp_INOSELECT));
-        wimpt_noerr (wimp_set_icon_state (toolwindow_handle, tools_icons [tools_bicon_OpacBar],
-            0, wimp_INOSELECT));
-      }
-#endif
       if (e->data.but.m.bbits & (wimp_BDRAGLEFT | wimp_BDRAGRIGHT))
-      { if (toolwindow_current_tool == &tools_brushpaint &&
-              HaveBlendTable() &&
-              e->data.but.m.i == tools_icons [tools_bicon_OpacBar] ||
-              e->data.but.m.i == tools_icons [tools_bicon_OpacBgnd])
+      { if (slider_showing &&
+            HaveBlendTable() &&
+            e->data.but.m.i == tools_icons [slider->bar] ||
+            e->data.but.m.i == tools_icons [slider->bgnd])
         { /* Update the slider */
           wimp_dragstr drag;
           ftracef0("Opacity slider drag detected.\n");
@@ -1714,8 +1874,7 @@ static void sprite_tool_event_handler (wimp_eventstr *e, void *handle)
           int width;
           int mx = e->data.but.m.x;
           wimpt_noerr (wimp_get_wind_state (toolwindow_handle, &ws));
-          wimpt_noerr (wimp_get_icon_info (toolwindow_handle,
-              tools_icons [tools_bicon_OpacBgnd], &bgndicon));
+          wimpt_noerr (wimp_get_icon_info (toolwindow_handle, tools_icons [slider->bgnd], &bgndicon));
           width = bgndicon.box.x1 - bgndicon.box.x0;
           drag.box.x0 = mx;
           drag.box.x1 = mx;
@@ -1723,10 +1882,10 @@ static void sprite_tool_event_handler (wimp_eventstr *e, void *handle)
           drag.box.y1 = bgndicon.box.y1 + ws.o.box.y1 - ws.o.y - 4;
           drag.parent.x0 = bgndicon.box.x0 + ws.o.box.x0 - ws.o.x;
           drag.parent.x1 = bgndicon.box.x1 + ws.o.box.x0 - ws.o.x -
-                           2 * bbc_vduvar (bbc_XEigFactor);
+                           (1 << bbc_vduvar (bbc_XEigFactor));
           drag.parent.y0 = bgndicon.box.y0 + ws.o.box.y1 - ws.o.y;
           drag.parent.y1 = bgndicon.box.y1 + ws.o.box.y1 - ws.o.y -
-                           2 * bbc_vduvar (bbc_YEigFactor);
+                           (1 << bbc_vduvar (bbc_YEigFactor));
           drag.window = toolwindow_handle;
           drag.type = wimp_USER_HIDDEN;
           dragging_icon = e->data.but.m.i;
@@ -1735,7 +1894,6 @@ static void sprite_tool_event_handler (wimp_eventstr *e, void *handle)
             prevnullholder = claimer;
           main_claim_idle (toolwindow_handle);
           os_swix4 (Wimp_DragBox, 0, &drag, 0, 0);
-          win_add_unknown_event_processor (slider_drag_processor, (void *)toolwindow_handle);
         }
       }
       else if (e->data.but.m.bbits & (wimp_BLEFT | wimp_BRIGHT))
@@ -1766,18 +1924,10 @@ static void sprite_tool_event_handler (wimp_eventstr *e, void *handle)
 
             update_brush_pane_icons (lasticon, selected_brushpane_icon);
           }
-          else if ((e->data.but.m.i == tools_icons [tools_bicon_OpacBar] ||
-                    e->data.but.m.i == tools_icons [tools_bicon_OpacBgnd]) &&
-                   HaveBlendTable())
-          { /* Update the slider */
-            int mx = e->data.but.m.x;
-            tools_brush_opacity = slider_update (mx, tools_bicon_OpacBar,
-                    tools_bicon_OpacBgnd, tools_bicon_Opacity,
-                    tools_brush_nopacity);
-          } /* Next handle the scale x / y arrow buttons */
           else if (e->data.but.m.i >= tools_icons [tools_bicon_XNScaleMUp] &&
                    e->data.but.m.i <= tools_icons [tools_bicon_YNScaleDDown])
-          { wimp_i texticon = 0;
+          { /* Next handle the scale x / y arrow buttons */
+            wimp_i texticon = 0;
             tools_remove_brush ();
             toolwindow_readbrushscale ();
             if (e->data.but.m.i == tools_icons [tools_bicon_XNScaleMUp])
@@ -1870,8 +2020,28 @@ static void sprite_tool_event_handler (wimp_eventstr *e, void *handle)
         else if (toolwindow_current_tool == &tools_grabberpaint)
         { wimp_icon i;
           wimpt_noerr (wimp_get_icon_info (toolwindow_handle,
-              tools_icons [0], &i));
+              tools_icons [tools_gicon_Wrap], &i));
           tools_grabber_wrap = (i.flags & wimp_ISELECTED) != 0;
+        }
+        else if (toolwindow_current_tool == &tools_textpaint)
+        { if (e->data.but.m.i == tools_icons [tools_ticon_FontPop])
+          { /* Pop up a font menu */
+            wimp_eventstr fake;
+
+            fake.data.but.m = e->data.but.m;
+            fake.e = wimp_EBUT; /* Cause event to call fontmenu_maker */
+            fake.data.but.m.bbits = wimp_BMID;
+            wimpt_fake_event (&fake);
+          }
+        }
+
+        /*Jump the slider on clicking on the bar/background*/
+        if (slider_showing)
+        { if ((e->data.but.m.i == tools_icons [slider->bar] ||
+               e->data.but.m.i == tools_icons [slider->bgnd]) &&
+              HaveBlendTable())
+            opacity_val = slider_update (e->data.but.m.x, opacity_valstr, slider);
+          slider_validate (slider);
         }
 
         /*Set up the new tool.*/
@@ -1881,17 +2051,13 @@ static void sprite_tool_event_handler (wimp_eventstr *e, void *handle)
 
           toolwindow_current_tool = toolarray [e->data.but.m.i];
 
-          if (toolwindow_current_tool == &tools_textpaint)
-            tools_get_default_text_size ();
-
           wimpt_noerr (wimp_set_icon_state (toolwindow_handle,
               e->data.but.m.i, wimp_ISELECTED, wimp_ISELECTED));
             /* might have been ADJUST: make sure icon selected */
           setdescription ();
 
           if (toolwindow_current_tool == &tools_brushpaint)
-          { main_sprite *oldbrushsprite_ptr = tools_brushsprite_ptr;
-            /* SMC: Now look up brush name in Messages file. */
+          { /* SMC: Now look up brush name in Messages file. */
             tools_brushsprite_ptr =
                 psprite_find (msgs_lookup (tools_brushsprite), NULL);
             psprite_set_brush_colour_translations ();
@@ -1906,10 +2072,10 @@ static void sprite_tool_event_handler (wimp_eventstr *e, void *handle)
 
           munge_window ();
         }
-        else if (e->data.but.m.i >= tools_MODE_ICON_BASE &&
-            e->data.but.m.i < tools_MODE_ICON_BASE + 4)
-        { toolwindow_current_mode = e->data.but.m.i - tools_MODE_ICON_BASE;
-          ftracef1 ("Selected %s mode\n",
+        else if (e->data.but.m.i >= tools_ACTION_ICON_BASE &&
+            e->data.but.m.i < tools_ACTION_ICON_BASE + tools_ACTION_COUNT)
+        { toolwindow_current_mode = e->data.but.m.i - tools_ACTION_ICON_BASE;
+          ftracef1 ("Selected %s action\n",
               toolwindow_current_mode == 0? "Set":
               toolwindow_current_mode == 1? "OR":
               toolwindow_current_mode == 2? "AND":
@@ -1919,16 +2085,15 @@ static void sprite_tool_event_handler (wimp_eventstr *e, void *handle)
               /*might have been ADJUST: make sure icon selected*/
         }
         else if (toolwindow_current_tool != &tools_grabberpaint &&
-            e->data.but.m.i >= tools_MODE_ICON_BASE + 4 &&
-            e->data.but.m.i < tools_MODE_ICON_BASE + 6)
-        { ftracef1 ("Selected %s mode\n",
-              e->data.but.m.i == tools_MODE_ICON_BASE + 4? "Local":
-              "Export");
+            e->data.but.m.i >= tools_SCOPE_ICON_BASE &&
+            e->data.but.m.i < tools_SCOPE_ICON_BASE + tools_SCOPE_COUNT)
+        { ftracef1 ("Selected %s scope\n",
+              e->data.but.m.i == tools_SCOPE_ICON_BASE + tools_SCOPE_LOCAL ? "Local"
+                                                                           : "Export");
           wimpt_noerr (wimp_set_icon_state (toolwindow_handle,
               e->data.but.m.i, wimp_ISELECTED, wimp_ISELECTED));
                /*might have been ADJUST: make sure icon selected*/
         }
-        slider_validate (tools_bicon_Opacity);
       }
 
     break;
@@ -2027,6 +2192,8 @@ void toolwindow_display (BOOL atpointer)
     wopener.behind = -1;
     wopener.x = 0;
     wopener.y = 0;
+
+    event_attachmenumaker (toolwindow_handle, fontmenu_maker, fontmenu_hit, NULL);
 
     if (wimpt_complain (wimp_open_wind (&wopener)) == 0)
     { /* Window opened OK - set it up */

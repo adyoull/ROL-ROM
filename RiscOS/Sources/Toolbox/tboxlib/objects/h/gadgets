@@ -21,11 +21,11 @@
 #define __gadgets_h
 
 #ifndef __toolbox_h
-#include "objects/toolbox.h"
+#include "toolbox.h"
 #endif
 
 #ifndef __window_h
-#include "objects/window.h"
+#include "window.h"
 #endif
 
 /* Gadgets SWI calls ****************************************************************************/

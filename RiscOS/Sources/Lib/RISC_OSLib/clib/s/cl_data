@@ -38,4 +38,5 @@ inSignalHandler VariableByte
 dummybyte       VariableByte
                 InitByte 1  ; to force the module version of the data area
                             ; not to be zero-initialised, so it comes first
+__c_language_desc ExportedVariable
    END

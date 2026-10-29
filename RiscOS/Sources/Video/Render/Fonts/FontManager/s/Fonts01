@@ -524,6 +524,11 @@ checkhandles    SETL    false           ; complain about people passing around o
 lessercheckhandles SETL false           ; only check handles in currentfont/futurefont
 blendingOn      SETL    false           ; blending only enabled when Font_Paint bit 11 set
 
+    [ :LNOT: :DEF: standalone
+                GBLL    standalone
+standalone      SETL    false           ; register messages with ResourceFS
+    ]
+
 debug           SETL    false                   ; NB only unset if NO debugging!
 ;debug_file	SETS	"<FontDebug>"
 
@@ -1883,6 +1888,7 @@ lfpr_flags      #       1       ; has block been scanned yet?
 lfpr_prefix     #       0       ; prefix, 0-terminated
 
 lfprf_scanned   *       1 :SHL: 0       ; has block been scanned yet?
+lfprf_isbad     *       1 :SHL: 1       ; block gave an error when being scanned
 
                 ^       0
 lff_link        #       4
@@ -3373,7 +3379,7 @@ Init    Entry   "R0-R3,R12"
         LDR     R3,=minfonts
         MOV     R0,#ModHandReason_Claim
         SWI     XOS_Module
-        BVS     errnoroomforcache
+        BVS     exitnodereg
 
         STR     R2,[R12]                ; store in private word
         MOV     wsptr,R2                ; set up wsptr
@@ -3401,6 +3407,12 @@ Init    Entry   "R0-R3,R12"
 01      STR     R14, [R0], #4
         SUBS    R1, R1, #4
         BNE     %BT01
+      ]
+
+      [ standalone
+        ADRL    R0,resarea
+        SWI     XResourceFS_RegisterFiles
+        BVS     exitnodereg
       ]
 
 ; for compatibility, set the font cache size to the configured default
@@ -3513,15 +3525,17 @@ gotcache
         BLVC    claimvectors
 
 exitinit
+      [ standalone
+        BVC     exitnodereg
+        Push    "R0"
+        ADR     R0,resarea
+        SWI     XResourceFS_DeregisterFiles
+        Pull    "R0"                    ; restore the error pointer
+        SETV                            ; restore the V state
+      ]
+exitnodereg
         STRVS   R0,[sp]                 ; bodge stack if error
         EXIT
-
-errcachetoosmall
-errnoroomforcache
-        PullEnv
-        ADR     R0,ErrorBlock_FontNoRoom
-        B       MyGenerateError
-        MakeErrorBlock FontNoRoom       ; "Not enough room for Font cache"
 
 fontpathcom
         DCB     "IF ""<Font$$Path>""="""" THEN SetMacro Font$$Path <Font$$Prefix>.", 0
@@ -3533,6 +3547,12 @@ fontcache_com3  DCB     "Set Alias$@LoadType_FCF LoadFontCache ", 0
 fc_name         DCB     "Font Cache",0
 
         ALIGN
+
+      [ standalone
+resarea
+        ResourceFile    $MergedMsgs, Resources.Fonts.Messages
+        DCD     0
+      ]
 
 ;-----------------------------------------------------------------------------
 
@@ -3754,6 +3774,11 @@ softdie
 
         BL      closemessagefile        ; Bug fix by Chris: close message file!
 
+      [ standalone
+        ADRL    R0,resarea
+        SWI     XResourceFS_DeregisterFiles
+      ]
+
         LDR     R14,fx3flag             ; Bug fix by Chris: don't release
         TEQ     R14,#0                  ; VDUXV unless we have it claimed
         BEQ     %FT98
@@ -3801,7 +3826,8 @@ checkclaimed    Entry "r1,r2"
         ASSERT  Service_Reset                  < Service_Print
         ASSERT  Service_Print                  < Service_ModeChange
         ASSERT  Service_ModeChange             < Service_WimpReportError
-        ASSERT  Service_WimpReportError        < Service_TerritoryManagerLoaded
+        ASSERT  Service_WimpReportError        < Service_ResourceFSStarting
+        ASSERT  Service_ResourceFSStarting     < Service_TerritoryManagerLoaded
         ASSERT  Service_TerritoryManagerLoaded < Service_TerritoryStarted
 ;
 UServTab
@@ -3811,6 +3837,9 @@ UServTab
         DCD     Service_Print
         DCD     Service_ModeChange
         DCD     Service_WimpReportError
+      [ standalone
+        DCD     Service_ResourceFSStarting
+      ]
         DCD     Service_TerritoryManagerLoaded
         DCD     Service_TerritoryStarted
         DCD     0
@@ -3823,6 +3852,9 @@ Service ROUT
         TEQNE   R1,#Service_Reset
         TEQNE   R1,#Service_ModeChange          ; Added by Chris: see below
         TEQNE   R1,#Service_WimpReportError     ; JRC Thu 24th April 1997
+      [ standalone
+        TEQNE   R1,#Service_ResourceFSStarting
+      ]
         MOVNE   PC,LR
 UService
 
@@ -3849,6 +3881,16 @@ UService
         TEQ     R1,#Service_ModeChange
         MOVEQ   R14,#invalid_oldyco72   ; invalidate old y-coordinate
         STREQ   R14,oldyco72
+
+      [ standalone
+        TEQ     R1,#Service_ResourceFSStarting
+        BNE     %FT10
+        ADRL    R0,resarea
+        MOV     LR,PC
+        MOV     PC,R2                   ; re-register messages with ResourceFS
+        EXIT
+10
+      ]
 
 ; If an error box is open, we mustn't call PDriver_FontSWI, so keep track of
 ; this here. JRC Thu 24th April 1997

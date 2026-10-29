@@ -727,25 +727,25 @@ static void txtedit_normalisepara(txtedit_state *s) {
 
 static void txtedit_donormalisepara(txtedit_state *s) {
   BOOL waswrap = s->wordwrap;
+  txt_index dot = txt_dot(s->t);
 
   visdelay_begin();
-  /* 05-Jan-90 - used to format next para if at end of para */
-  #if FALSE
-    while (txt_charatdot(s->t) == '\n' && txtmisc_paraend(s->t, txt_dot(s->t))) txt_movedot(s->t, 1);
-  #else
-    /* If between paragraphs, move to the start of the next one. */
-    if (txt_dot(s->t) == 0 || txt_charat(s->t, txt_dot(s->t) -1) == '\n')
-      while (txt_charatdot(s->t) == '\n') txt_movedot(s->t, 1);
-  #endif
+
+  if (!txtmisc_parastart(s->t, dot))
+  {
+    /* If mid paragraph, move backward to the start of this one */
+    while (!txtmisc_parastart(s->t, txt_dot(s->t))) txt_movedot(s->t, -1);
+  }
+  else if (dot == 0 || txt_charat(s->t, dot - 1) == '\n')
+  {
+    /* If between paragraphs, move forward to the start of the next one. */
+    while (txt_charatdot(s->t) == '\n') txt_movedot(s->t, 1);
+  }
 
   s->wordwrap = TRUE;
   txtedit_normalisepara(s);
   s->wordwrap = waswrap;
-#if FALSE
-  txt_setdot(s->t, txtmisc_eop(s->t, 1 + txt_dot(s->t)));
-#else
   txt_setdot(s->t, 1 + txtmisc_eop(s->t, txt_dot(s->t)));
-#endif
 
   visdelay_end();
 }

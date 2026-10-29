@@ -57,6 +57,10 @@ addtoiconbar
         ADRL    R14,iconbartab-1
         LDRB    R14,[R14,-handle]       ; R14 = flag byte
 
+        LDRB    R7,iconbar_layout
+        TEQ     R7,#iconbar_layout_flip
+        EOREQ   R14,R14,#icbf_rightside ; flip sense of left and right side
+
         TST     R14,#icbf_rightside
         ADREQ   R7,iconbarleft
         ADRNE   R7,iconbarright
@@ -124,7 +128,7 @@ addtoR1
         SUBVC   R14,R14,R2
         STRVC   R14,iconbarheight       ; used later
  [ HideIconBar
-        MOV     R2, #-3
+        MOVVC   R2, #-3
  |
         LDRVC   R2,iconbarhandle        ; open at same height
  ]
@@ -321,11 +325,24 @@ openiconbar Entry   "R1-R9,R11"
         LDMIA   R14,{cx0,cy0,cx1,cy1}           ; always open iconbar at bottom
         LDR     R14,iconbarheight
         ADD     cy1,cy0,R14
+      [ ThreeDPatch
+        LDR     R14,ThreeDFlags
+        TST     R14,#ThreeDFlags_NoIconBarBorder
+        MOVNE   R14,#255                        ; no border special value
+        MOVEQ   R14,#sc_black
+        STRB    R14,[handle,#w_tfcol]           ; transfer border visual flag to window definition
+
+        MOVNE   R14,#0                          ; no left/right border allowance
+        MOVNE   R11,#0
+        LDREQ   R14,dx
+        LDREQ   R11,dy
+      |
         LDR     R14,dx
+        LDR     R11,dy
+      ]
         ADD     cx0,cx0,R14
         SUB     cx1,cx1,R14
-        LDR     R14,dy
-        ADD     cy0,cy0,R14                     ; cx0,cy0,cx1,cy1 = screen posn
+        ADD     cy0,cy0,R11                     ; cx0,cy0,cx1,cy1 = screen posn
         LDR     x0,[handle,#w_wex0]             ; try to keep extent the same
         SUB     x1,cx1,cx0
         ADD     x1,x0,x1                        ; x0,x1 = extent
@@ -393,7 +410,7 @@ int_removefromiconbar
         BLVC    int_deleteicon          ; no error if not found
 ;
         MOV     R4,R2                   ; R4 = icon handle
-        BL      findicon                ; exit: R2 --> block (if found)
+        BL      findicon                ; R1 -> previous, R2 -> block (if found)
 ;
         LDREQ   R14,[R2,#icb_link]      ; remove from chain
         STREQ   R14,[R1,#icb_link]
@@ -674,6 +691,21 @@ resizeicons_next
         BLPL    mapslotinout
 
         Pull    "R0-R5,R7,handle,userblk,PC"
+
+;
+; exchange all the icons from left to right list and vice-versa
+;
+iconbar_flip_changed
+        Push    "R0,handle,LR"
+        LDR     R0,iconbarleft+icd_list
+        LDR     R14,iconbarright+icd_list
+        CMP     R0,#nullptr
+        CMPEQ   R14,#nullptr
+        Pull    "R0,handle,PC",EQ               ; Both empty
+        STR     R14,iconbarleft+icd_list
+        STR     R0,iconbarright+icd_list
+        BL      openiconbar                     ; Recomputes middle/extent/width/widthoffset
+        Pull    "R0,handle,PC"
 
 mapslotinout
         Push    "R0-R2,R14"

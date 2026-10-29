@@ -29,11 +29,14 @@
 #include <math.h>
 #include <signal.h>
 #include <swis.h>
+#include "Global/VduExt.h"
 #include "Global/OsBytes.h"
 #include "Global/Sprite.h"
 
 #include "bbc.h"
+#include "colourtran.h"
 #include "flex.h"
+#include "font.h"
 #include "visdelay.h"
 #include "werr.h"
 #include "wimpt.h"
@@ -55,58 +58,64 @@
       domungepixel (x, y, c, gcol, sa, sp, sb); \
   }
 
+#define MIX_PIXEL(n, o, chshr, chmsk) ((((n.colour >> chshr) & chmsk) * opacity) + \
+                                       (((o.colour >> chshr) & chmsk) * (256 - opacity)))
+
 static void Set_Marked_Extent (main_sprite *);
 
 /*************************
  *  Static variables     *
  *************************/
 
+wimp_i      tools_icons [tools_bicon_Max];
+static wimp_box Marked_Extent;
+
+/* Text tool */
 char        tools_text_buffer [256] = "";
 static char curr_text_buffer [256];
-char        tools_text_xsize [5] = "8";
-char        tools_text_ysize [5] = "8";
-char        tools_text_xspace [5] = "8";
-static int  textxsize;
-static int  textysize;
-static int  textxspace;
+char        tools_fontname_buffer [64];
+char        tools_text_xsize [6] = "8";
+char        tools_text_ysize [6] = "8";
+char        tools_text_units [5];
+BOOL        tools_system_font = TRUE,
+            tools_fonts_blend = FALSE,
+            tools_font_changed = FALSE;
+int         textxsize;
+int         textysize;
+main_sprite *tools_textstencil_ptr = NULL;
 
+/* Spray tool */
 char        tools_spray_density [5] = "100";
 char        tools_spray_radius [5]  = "30";
 static int  spraydensity;
 static int  sprayradius;
 static int  spraytime = 0;
 
-/* SMC: The following are not sprite names. They are tokens which must be
- * used to look up the real sprite name in the Messages file.
- */
-char        tools_brushsprite [NAME_LIMIT + 1]  = "circle";
-char        tools_newbrushsprite [NAME_LIMIT + 1]  = "circle";
+/* Brush tool */
+char        tools_brushsprite [NAME_LIMIT + 1]  = "circle";    /* This is a message token, not a */
+char        tools_newbrushsprite [NAME_LIMIT + 1]  = "circle"; /* direct sprite name             */
 char        tools_brush_nxscalem [3] = "1";
 char        tools_brush_nxscaled [3] = "1";
 char        tools_brush_nyscalem [3] = "1";
 char        tools_brush_nyscaled [3] = "1";
-char        tools_brush_nopacity [6] = "100";
 char        tools_brush_cxscalem [3] = "1";
 char        tools_brush_cxscaled [3] = "1";
 char        tools_brush_cyscalem [3] = "1";
 char        tools_brush_cyscaled [3] = "1";
-char        tools_brush_copacity [6] = "100";
 main_scaling_block tools_brushscale = { 1, 1, 1, 1 };
-
-wimp_i             tools_icons [tools_bicon_Max];
 main_sprite *tools_brushsprite_ptr = NULL;
 main_sprite *tools_brushmouse_ptr = NULL;
 main_file tools_brushfile = {NULL, NULL, NULL, NULL, ~0, ~0, 0, 0, 1, 0, NULL};
+int tools_brush_use_gcol = 1; /* 0: Sprite stamp, 1: Shape, 2: Tinted sprite stamp */
 
+/* Flood tool */
 BOOL tools_flood_local      = TRUE;
-BOOL tools_exporting_sprite = FALSE;
-BOOL tools_grabber_wrap = FALSE;
-/* 0: Sprite stamp, 1: Shape, 2: Tinted sprite stamp */
-int tools_brush_use_gcol = 1;
-/* This is a fixed-point percentage to 1 decimal place */
-int tools_brush_opacity = 1000;
 
-static wimp_box Marked_Extent;
+/* Move and copy block tools */
+BOOL tools_exporting_sprite = FALSE;
+
+/* Grabber tool */
+BOOL tools_grabber_wrap = FALSE;
 
 /*************************
  * Data tables           *
@@ -450,7 +459,7 @@ static void tabledriven_click (main_window *window,
         sprite->toolspace [state*2 + 2] = x;
         sprite->toolspace [state*2 + 3] = y;
 
-        if (state*2 + 5 < toolspacesize)
+        if (state*2 + 5 < TOOLSPACESIZE)
         { sprite->toolspace [state*2 + 4] = x;
           sprite->toolspace [state*2 + 5] = y;
         }
@@ -1675,6 +1684,43 @@ static void delete_temporary_sprite (main_sprite *tempspriteptr, main_file *file
   flex_free ((flex_ptr) &fileptr->spritearea);
 }
 
+/* For paletted modes ensure there is at least a default palette present *
+ * before switching output to a sprite, otherwise the translucency       *
+ * doesn't blend in the right colours. Also required for outline font    *
+ * colour selection so ColourTrans can find the nearest painting colour. */
+static BOOL ensure_sprite_has_palette (main_sprite *sprite, int *oldoffset)
+
+{ int lb_bpp;
+  sprite_header *hdr = psprite_address (sprite);
+  static struct
+  { sprite_header hdr;
+    int palette [16 * 2];
+  } clone;
+
+  lb_bpp = bbc_modevar (hdr->mode, bbc_Log2BPP);
+  if (lb_bpp <= 3 && !psprite_haspal (sprite))
+  { int *std_pal, *e, i, ne, diffoffset;
+    /* Copy over the sprite header, adjusting the image/mask offsets */
+    clone.hdr = *hdr;
+    diffoffset = (int)hdr - (int)&clone;
+    clone.hdr.image += diffoffset; /* These now point at the sprite */
+    clone.hdr.mask  += diffoffset; /* and mask data held elsewhere. */
+    /* Copy in a standard palette */
+    ne = ENTRIES(lb_bpp);
+    e = (int *)&clone.palette;
+    std_pal = psprite_std_palettes [sprite->file->use_current_palette? 0: 1][lb_bpp];
+    for (i = 0; i < ne; i++)
+    { e[0] = e[1] = std_pal[i];
+      e += 2;
+    }
+    /* Now adjust psprite's view to see the cloned sprite block */
+    *oldoffset = sprite->offset;
+    sprite->offset = (int)&clone - (int)sprite->file->spritearea;
+    return TRUE; /* Cloned */
+  }
+  return FALSE; /* None added */
+}
+
 /* This changes the RGB colour of transparent pixels to the specified    *
  * value. It's a workaround for the fact that translucent painting using *
  * BlendTable / InverseTable only blends with RGB values of pixels       *
@@ -2347,97 +2393,249 @@ finish:
  * The text tool    *
  ********************/
 
-static int saved_tx;
-static int saved_ty;
-static int saved_txs;
-static int saved_tys;
+typedef struct
+{ int xspace;
+  int yspace;
+  int xletter;
+  int yletter;
+  int splitat;
+  font_info box;
+} font_scaninfo; /* For Font_ScanString */
 
-/* get the default text sizes for the mode */
+static main_sprite *make_text_stencil (const main_sprite *dest, BOOL redrawing)
 
-extern void tools_get_default_text_size ( void )
+{ /* Make a sprite with the current text painted into it.
+     As there could be several stencils the sprites are kept in a list
+     and we either create a new one or return a previously computed one.
+     If dest is NULL cached stencils are deleted.
+     Create assumes: tools_system_font or tools_fontname_buffer
+                     tools_text_buffer
+                     dest is the sprite into which this would be painted, needed to
+                               account for variation of dithering with eigen factor
+                     redrawing is TRUE if lookup is mid Wimp redraw and hence
+                               inappropriate to put up an error box
+     Returns: sprite to use from tools_textstencil_ptr list */
+  static main_file parent = {NULL, NULL, NULL, NULL, ~0, ~0, 0, 0, 1, 0, NULL};
+  main_sprite *stencil, *link;
+  os_error *err;
+  font_info box;
+  font handle = -1;
+  int txsz, tysz;
+  int width, height, mode, spacereqd;
+  sprite_ptr hdr;
+  sprite_id sid;
+  char sname [8];
 
-{
-#if 1
-  int  text_x;
-  int  text_y;
-  int  text_xs;
-
-  ftracef0 ("get_default_text_size\n");
-  text_x = bbc_vduvar (162);
-  text_y = bbc_vduvar (163);
-  text_xs = bbc_vduvar (164);
-
-  sprintf (tools_text_xsize, "%d", text_x);
-  sprintf (tools_text_ysize, "%d", text_y);
-  sprintf (tools_text_xspace, "%d", text_xs);
-#endif
-}
-
-
-static void set_text_size (int tx, int ty, int txs)
-
-{ ftracef0 ("set_text_size\n");
-  saved_tx  = bbc_vduvar (162);
-  saved_ty  = bbc_vduvar (163);
-  saved_txs = bbc_vduvar (164);
-  saved_tys = bbc_vduvar (165);
-
- spencer2
- ({int text_x  = bbc_vduvar (162); /* changed from 162 -> 167 */
-   int text_y  = bbc_vduvar (163); /* changed from 163 -> 168 */
-   int text_xs = bbc_vduvar (164); /* changed from 164 -> 169 */
-   int text_ys = bbc_vduvar (175); /* changed from 165 -> 170 */
-
-   ftracef0 ("text_size: setting the text size\n");
-   ftracef4 ("sizes are: x=%d y=%d xs=%d ys=%d\n",
-     text_x, text_y, text_xs, text_ys);
+  if (dest == NULL)
+  { /* Drop old stencils */
+    stencil = tools_textstencil_ptr;
+    tools_textstencil_ptr = NULL; /* Empty list head */
+    ftracef0 ("free old text stencils\n");
+    while (stencil != NULL)
+    { link = stencil->link;
+      psprite_drop_translation (&stencil->transtab);
+      m_FREE (stencil, sizeof (main_sprite));
+      stencil = link;
+    }
+    parent.sprites = NULL;
+    if (parent.spritearea) flex_free ((flex_ptr) &parent.spritearea);
+    return NULL;
   }
- )
 
- bbc_vduq (23, 17, 7, 2, tx, tx>>8, ty, ty>>8, 0, 0);
- bbc_vduq (23, 17, 7, 4, txs, txs>>8, ty, ty>>8, 0, 0);
-}
+  /* See if a suitable one already exists */
+  for (stencil = tools_textstencil_ptr;
+       stencil != NULL;
+       stencil = stencil->link)
+    if (dest->mode.scale_xmul == stencil->mode.scale_xmul &&
+        dest->mode.scale_ymul == stencil->mode.scale_ymul)
+      return stencil;
 
-static void restore_text_size (void)
+  /* Have to render a new one */
+  err = NULL;
+  stencil = NULL;
+  if (strlen (tools_text_buffer) == 0 || !textxsize || !textysize)
+  { ftracef0 ("stencil would be empty\n");
+    goto abandon;
+  }
+  if (tools_system_font)
+  { txsz = textxsize / 1000;
+    tysz = textysize / 1000;
+    box.minx = 0;
+    box.miny = -tysz * dest->mode.scale_ymul;
+    box.maxx = txsz * strlen (tools_text_buffer) * dest->mode.scale_xmul;
+    box.maxy = 0;
+  }
+  else
+  { font_scaninfo sinfo;
 
-{ ftracef0 ("restore_text_size\n");
-  bbc_vduq (23, 17, 7, 2, saved_tx, saved_tx>>8, saved_ty, saved_ty>>8, 0, 0);
- bbc_vduq (23, 17, 7, 4, saved_txs, saved_txs>>8, saved_tys, saved_tys>>8, 0, 0);
+    txsz = (textxsize * 16) / 1000;
+    tysz = (textysize * 16) / 1000;
+    err = font_find (tools_fontname_buffer, txsz, tysz,
+                     180 / dest->mode.scale_xmul,
+                     180 / dest->mode.scale_ymul, &handle);
+    if (!err)
+    { memset (&sinfo, 0, sizeof (sinfo));
+      sinfo.splitat = -1;
+      err = os_swi6 (Font_ScanString, handle, tools_text_buffer,
+                     (1<<5) | (1<<8) | (1<<18), INT_MAX, INT_MAX, &sinfo);
+      if (err) goto abandon;
+      font_converttoos (sinfo.box.minx, sinfo.box.miny, &box.minx, &box.miny);
+      font_converttoos (sinfo.box.maxx, sinfo.box.maxy, &box.maxx, &box.maxy);
+      /* Add 1 pixel all round to allow for Font_ConverttoOS rounding */
+      box.minx -= dest->mode.scale_xmul;
+      box.miny -= dest->mode.scale_ymul;
+      box.maxx += dest->mode.scale_xmul;
+      box.maxy += dest->mode.scale_ymul;
+    }
+  }
+  ftracef4 ("stencil is (%d,%d) to (%d,%d) OSU\n", box.minx, box.miny, box.maxx, box.maxy);
+
+  /* OS units to pixels */
+  width  = (box.maxx - box.minx) / dest->mode.scale_xmul;
+  height = (box.maxy - box.miny) / dest->mode.scale_ymul;
+  ftracef2 ("  sprite %d x %d pixels\n", width, height);
+
+  /* Check for space in the area for this new stencil */
+  mode = (SpriteType_New8bpp << 27) | ((180 / dest->mode.scale_xmul) << 1) |
+                                      ((180 / dest->mode.scale_ymul) << 14) | 1;
+  spacereqd = psprite_size (width, height, mode, TRUE, FALSE);
+  ftracef1 ("  requires %d bytes of store\n", spacereqd);
+  if (parent.spritearea == NULL)
+  { /* Create */
+    spacereqd += sizeof (sprite_area);
+    ftracef1 ("flex_alloc %d for new area\n", spacereqd);
+    if (!flex_alloc ((flex_ptr) &parent.spritearea, spacereqd)) goto abandon;
+    sprite_area_initialise(parent.spritearea, spacereqd);
+  }
+  else
+  { /* Grow */
+    spacereqd += flex_size ((flex_ptr) &parent.spritearea);
+    ftracef1 ("flex_extend to %d for existing area\n", spacereqd);
+    if (!flex_extend ((flex_ptr) &parent.spritearea, spacereqd)) goto abandon;
+    parent.spritearea->size = spacereqd;
+  }
+
+  /* Create the sprite and add a mask */
+  sprintf (sname, "txt%d%d", dest->mode.scale_xmul, dest->mode.scale_ymul);
+  err = sprite_create_rp (parent.spritearea, sname, sprite_nopalette, width, height, mode, &hdr);
+  if (!err)
+  { sid.s.addr = hdr;
+    sid.tag = sprite_id_addr;
+    err = sprite_create_mask (parent.spritearea, &sid);
+    if (err) goto abandon;
+    stencil = psprite_new ((int) hdr - (int) parent.spritearea, parent.spritearea->number - 1, &parent);
+  }
+  if (stencil)
+  { char *image, *mask;
+    int x, y;
+
+    ftracef2 ("stencil %s new main_sprite at %p\n", sname, (void *)stencil);
+    stencil->transtab = psprite_ttab_for_sprite (stencil, -1, (int *)-1, NULL, NULL);
+    stencil->mode = dest->mode;
+    *(font_info *)&stencil->iconsize = box;
+#define STENCIL_FILL 0xC0 /* bg colour number (not one used by antialiasing) */
+
+    /* Plot the text into the stencil sprite */
+    sprwindow_swap_output_to_sprite (stencil);
+    os_swi2 (OS_SetColour, 1 << 4, STENCIL_FILL);
+    bbc_vdu (bbc_ClearGraph);
+    if (tools_system_font)
+    { os_swi2 (OS_SetColour, 1 << 4, 255); /* White */
+      bbc_vdu (bbc_TextToGraph);
+      bbc_vduq (bbc_MultiPurpose, 17, 7, 2,
+          txsz, txsz>>8, tysz, tysz>>8, 0, 0);
+      bbc_vduq (bbc_MultiPurpose, 17, 7, 4, /* Spacing == size */
+          txsz, txsz>>8, tysz, tysz>>8, 0, 0);
+      bbc_move (0, (height - 1 /* exclusive */) * dest->mode.scale_ymul);
+      puts (curr_text_buffer);
+    }
+    else
+    { wimp_paletteword fg, bg;
+      int offset = 14;
+
+      fg.word = (int)0xFFFFFF00; /* White */
+      bg.word = (int)0x80808000; /* Mid grey */
+      colourtran_setfontcolours (&handle, &bg, &fg, &offset);
+      font_paint (curr_text_buffer, font_OSCOORDS, -box.minx, -box.miny);
+    }
+    sprwindow_swap_output_to_screen ();
+
+    /* Post process; anything still in the fill colour should be transparent */
+    sid.s.name = sname;
+    sid.tag = sprite_id_name;
+    sprite_select_rp (parent.spritearea, &sid, &hdr);
+    image = (char *)((int)hdr + ((sprite_header *)hdr)->image);
+    mask = (char *)((int)hdr + ((sprite_header *)hdr)->mask);
+    for (y = 0; y < height; y++)
+    { for (x = 0; x < width; x++)
+        if (image [x] == STENCIL_FILL)
+          mask [x >> 3] &= ~(1 << (x & 7));
+      /* End of a scanline, adjust pointers to next whole word */
+      image = (char *)(((int)image + width + 3) & ~3);
+      mask  = (char *)(((int)mask + ((width + 7) >> 3) + 3) & ~3);
+    }
+
+    /* Add this new main_sprite to list head */
+    stencil->link = parent.sprites;
+    tools_textstencil_ptr = parent.sprites = stencil;
+  }
+abandon:
+  if (err && !redrawing) werr (FALSE, err->errmess);
+  if (handle != -1) font_lose (handle);
+  return stencil;
 }
 
 static void text_drawEOR(main_sprite_window *swind, int *toolspace, int x0, int y0)
-{
-  int tx, ty, txs;
 
-  tx  = tools_pixel_to_extent_x(swind, textxsize)/swind->sprite->mode.scale_xdiv;
-  txs = tools_pixel_to_extent_x(swind, textxspace)/swind->sprite->mode.scale_xdiv;
-  ty  = tools_pixel_to_extent_y(swind, textysize)/swind->sprite->mode.scale_ydiv;
+{ main_sprite *stencil;
+  int x, y;
+  main_scaling_block scale;
+  sprite_info sbi;
+  sprite_id sid;
+  int mul, div;
 
-  set_text_size (tx, ty, txs);
-  x0 += tools_pixel_to_extent_x(swind, toolspace[3]-((strlen(curr_text_buffer)-1)*textxspace+textxsize)/2);
-  y0 += tools_pixel_to_extent_y(swind, toolspace[4]+textysize/2+1)-1;
+  stencil = make_text_stencil (swind->sprite, TRUE);
+  if (stencil == NULL) return; /* No match or no memory, draw nothing */
 
-  os_swi2 (OS_SetColour, 3, -1);
-#if 0
-  /*replaces the following, avoiding need to check full-palette bit*/
-  bbc_gcol (3, 127);
-  bbc_tint (2, 3); /*10 Sept 1991*/
-#endif
-  bbc_move (x0, y0);
-  puts (curr_text_buffer);
-  restore_text_size ();
+  sid.s.addr = psprite_address (stencil);
+  sid.tag = sprite_id_addr;
+
+  sprite_readsize (stencil->file->spritearea, &sid, &sbi);
+
+  scale.scale_xmul =
+      1*swind->blobsize.scale_xmul;
+  scale.scale_xdiv =
+      1*swind->blobsize.scale_xdiv;
+  scale.scale_ymul =
+      1*swind->blobsize.scale_ymul;
+  scale.scale_ydiv =
+      1*swind->blobsize.scale_ydiv;
+
+  /* find bottom left of stencil. Pixel over pointer is aligned
+     to pixel grid. */
+
+  x = tools_pixel_to_extent_x(swind, toolspace [3]);
+  mul=stencil->mode.scale_xmul*1;
+  div=swind->sprite->mode.scale_xmul*1;
+  x -= tools_pixel_to_extent_x(swind,(sbi.width*mul/div)/2);
+
+  y = tools_pixel_to_extent_y(swind, toolspace [4]);
+  mul=stencil->mode.scale_ymul*1;
+  div=swind->sprite->mode.scale_ymul*1;
+  y -= tools_pixel_to_extent_y(swind,(sbi.height*mul/div)/2);
+
+  psprite_plot_scaled (x+x0, y+y0, stencil, &scale, 4 /* Invert */);
 }
 
 static void textEOR (main_sprite *sprite)
 
 { main_sprite_window *swind;
 
+  ftracef0 ("textEOR\n");
   for (swind = sprite->windows; swind != NULL; swind = swind->link)
   {
     int more, x0, y0;
     wimp_redrawstr rds;
-
-    ftracef0 ("textEOR\n");
 
     sprite_update_window(swind,&x0,&y0,&rds,&more);
     while (more)
@@ -2445,42 +2643,30 @@ static void textEOR (main_sprite *sprite)
       text_drawEOR(swind, sprite->toolspace, x0, y0);
       wimpt_noerr (wimp_get_rectangle (&rds, &more));
     }
-
-    restore_text_size ();
   }
 }
 
 static void set_text_parameters (void)
 
 { char *str;
-  int tx, ty, txs, changed, n;
+  int tx, ty;
 
   ftracef0 ("set_text_parameters\n");
   /* ensure termination */
   for (str = tools_text_buffer; *str >= ' '; str++);
   *str = '\0';
 
-  changed = strcmp (tools_text_buffer, curr_text_buffer);
-  if (!(sscanf (tools_text_xsize, "%d%n", &tx, &n) == 1 &&
-      n == strlen (tools_text_xsize)))
-    tx = textxsize;
-  changed |= tx != textxsize;
+  /* get size in milli-units */
+  toolwindow_readtextsize (&tx, &ty);
 
-  if (!(sscanf (tools_text_ysize, "%d%n", &ty, &n) == 1 &&
-      n == strlen (tools_text_ysize)))
-    ty = textysize;
-  changed |= ty != textysize;
-
-  if (!(sscanf (tools_text_xspace, "%d%n", &txs, &n) == 1 &&
-      n == strlen (tools_text_xspace)))
-    txs = textxspace;
-  changed |= txs != textxspace;
-
-  if (changed)
+  /* need to regenerate the stencil if text or font (size) changed */
+  if (strcmp (tools_text_buffer, curr_text_buffer) || tools_font_changed ||
+      (textxsize != tx || textysize != ty))
   { main_window *window;
 
-    /* remove any EORed text on screen */
+    ftracef0 ("set_text_parameters, something changed\n");
 
+    /* remove any EORed text on screen */
     for (window = main_windows; window != NULL; window = window->link)
       if (window->tag == main_window_is_file)
       { main_sprite *sprite;
@@ -2490,11 +2676,24 @@ static void set_text_parameters (void)
           if (sprite->toolspace [0] == 1) textEOR (sprite);
       }
 
+    /* free old stencil(s) */
+    make_text_stencil (NULL, FALSE);
+
     /* update the current data */
     strcpy (curr_text_buffer, tools_text_buffer);
     textxsize = tx;
     textysize = ty;
-    textxspace = txs;
+    tools_font_changed = FALSE;
+
+    /* create stencils suitable for each open sprite in each open file */
+    for (window = main_windows; window != NULL; window = window->link)
+      if (window->tag == main_window_is_file)
+      { main_sprite *sprite;
+        for (sprite = window->data->file.sprites;
+            sprite != NULL;
+            sprite = sprite->link)
+          make_text_stencil (sprite, FALSE);
+      }
 
     /* put the text back */
     for (window = main_windows; window != NULL; window = window->link)
@@ -2517,47 +2716,171 @@ static void textpaint_splot (main_window *window, wimp_mousestr *mpos)
   tools_mouse_to_pixel (window, mpos, &x0, &y1);
 
   if (x0 != sprite->toolspace [3] || y1 != sprite->toolspace [4])
-  { int restore = 0;
-    main_colour gcol = mpos->bbits & wimp_BRIGHT? sprite->gcol2: sprite->gcol;
+  { main_colour gcol = mpos->bbits & wimp_BRIGHT? sprite->gcol2: sprite->gcol;
+    font_info box;
+    main_sprite *stencil;
+    int txsz, tysz, width, height;
+    int oldoffset = 0;
+    os_error *err;
+    BOOL restore = FALSE, addpal = FALSE;
+    BOOL write_image = gcol.alpha ||
+                       (psprite_transparency_type (sprite) == transparency_type_alphachannel);
 
-    sprite->toolspace [3]=x0;
-    sprite->toolspace [4]=y1;
+    /* Only write once at this location */
+    sprite->toolspace [3] = x0;
+    sprite->toolspace [4] = y1;
 
-    x0 = tools_pixel_to_point_x(spritew, x0 - ((strlen (curr_text_buffer)-1)*textxspace + textxsize)/2);
-    y1 = tools_pixel_to_point_y(spritew, y1 + textysize/2+1)-1;
+    /* Recover original bounding box and stencil sprite sizes */
+    stencil = make_text_stencil (sprite, FALSE);
+    if (!stencil) return;
+    box = *(font_info *)&stencil->iconsize;
+    width  = (box.maxx - box.minx) / stencil->mode.scale_xmul;
+    height = (box.maxy - box.miny) / stencil->mode.scale_ymul;
+    ftracef2 ("  stencil was %d x %d pixels\n", width, height);
 
-    BOOL write_image = gcol.alpha || (psprite_transparency_type(sprite) == transparency_type_alphachannel);
-    if (write_image)       /* if not "transparent" */
-    { restore = 1;
-      sprwindow_swap_output_to_sprite (sprite);
+    /* Back calculate the text origin (the stencil was centred on mpos */
+    x0 = tools_pixel_to_point_x (spritew, x0 - width/2);
+    y1 = tools_pixel_to_point_y (spritew, y1 - height/2);
 
-      colours_set_sprite_gcol (gcol, sprite, 0);
-      bbc_vdu (5);
-      bbc_vduq (23, 17, 7, 2,
-          textxsize, textxsize>>8, textysize, textysize>>8, 0, 0);
-      bbc_vduq (23, 17, 7, 4,
-          textxspace, textxspace>>8, textysize, textysize>>8, 0, 0);
-      bbc_move (x0, y1);
-      puts (curr_text_buffer);
+    if (tools_system_font)
+    { /* System font case */
+      txsz = textxsize / 1000;
+      tysz = textysize / 1000;
+      y1 += (height * stencil->mode.scale_ymul); /* Origin at top */
+      ftracef2 ("Text splot system font at %d,%d\n", x0, y1);
+
+      if (write_image)       /* if not "transparent" */
+      { restore = TRUE;
+        sprwindow_swap_output_to_sprite (sprite);
+        colours_set_sprite_gcol (gcol, sprite, 0);
+        bbc_vdu (bbc_TextToGraph);
+        bbc_vduq (bbc_MultiPurpose, 17, 7, 2,
+            txsz, txsz>>8, tysz, tysz>>8, 0, 0);
+        bbc_vduq (bbc_MultiPurpose, 17, 7, 4, /* Spacing == size */
+            txsz, txsz>>8, tysz, tysz>>8, 0, 0);
+        bbc_move (x0, y1 - 1);
+        puts (curr_text_buffer);
+      }
+      if (sprwindow_swap_output_to_mask (sprite, write_image))
+      { restore = TRUE;      /* duplicate paint into mask to reveal */
+        colours_set_gcol (gcol.alpha, 0, 0);
+        bbc_vdu (bbc_TextToGraph);
+        bbc_vduq (bbc_MultiPurpose, 17, 7, 2,
+            txsz, txsz>>8, tysz, tysz>>8, 0, 0);
+        bbc_vduq (bbc_MultiPurpose, 17, 7, 4, /* Spacing == size */
+            txsz, txsz>>8, tysz, tysz>>8, 0, 0);
+        bbc_move (x0, y1 - 1);
+        puts (curr_text_buffer);
+      }
     }
+    else
+    { /* Outline font case */
+      wimp_paletteword fg, bg;
+      int offset = 14, options;
+      font handle;
 
-    if (sprwindow_swap_output_to_mask (sprite, write_image))
-    { restore = 1;
-      colours_set_gcol (gcol.alpha, 0, 0);
-      bbc_vdu (5);
-      bbc_vduq (23, 17, 7, 2,
-          textxsize, textxsize>>8, textysize, textysize>>8, 0, 0);
-      bbc_vduq (23, 17, 7, 4,
-          textxspace, textxspace>>8, textysize, textysize>>8, 0, 0);
-      bbc_move (x0, y1);
-      puts (curr_text_buffer);
+      txsz = (textxsize * 16) / 1000;
+      tysz = (textysize * 16) / 1000;
+      err = font_find (tools_fontname_buffer, txsz, tysz,
+                       180 / sprite->mode.scale_xmul,
+                       180 / sprite->mode.scale_ymul, &handle);
+      if (err) return;
+      ftracef2 ("Text splot outline font at %d,%d\n", x0, y1);
+
+      if (write_image)       /* if not "transparent" */
+      { restore = TRUE;
+        if (psprite_hasmask (sprite))
+        { /* Need to cater for pixels in the sprite which are currently    *
+           * transparent. Unlike for system font, we can't retrospectively *
+           * stamp the same image into the mask because that would reveal  *
+           * whatever colour was previously being masked, and then be used *
+           * to blend into. As for the spray can tool, reveal white.       */
+          sprite_id sid;
+          sprite_colour white;
+          sprite_maskstate solid;
+          sprite_maskstate dstmask;
+          sprite_area *dstarea = sprite->file->spritearea;
+          sprite_header *hdr = psprite_address (stencil);
+          char *mask = (char *)((int)hdr + hdr->mask);
+          int x, y, dstx, dsty, dstmode, nc;
+
+          /* Find corner of destination sprite where the stencil is being  *
+           * stamped, in pixels, knowing eigenfactors are the equal        */
+          dstx = sprite->toolspace [3] - width/2;
+          dsty = sprite->toolspace [4] - height/2;
+          nc = colours_count (sprite);
+          sid.s.addr = psprite_address (sprite);
+          sid.tag = sprite_id_addr;
+          dstmode = ((sprite_header *)sid.s.addr)->mode;
+
+          /* Lookup solid white for destination colour depth and mask type */
+          solid = colours_pack_mask (sprite, (main_colour){ .alpha = 255 });
+          if (nc > 256)
+          { white.colour = nc - 1;
+            white.tint = 0;
+          }
+          else
+          { int lb_bpp, *palette;
+            wimp_paletteword pal_white;
+            BOOL mode8bpp = FALSE;
+
+            if (psprite_hastruecolpal (sprite))
+            { /* Point at the full palette directly */
+              palette = (int *) ((int)sid.s.addr + sizeof (sprite_header));
+            }
+            else
+            { lb_bpp = bbc_modevar (dstmode, bbc_Log2BPP);
+              mode8bpp = lb_bpp == 3; /* ie. 8bpp without true colour palette */
+              palette = psprite_std_palettes [sprite->file->use_current_palette? 0: 1]
+                                             [lb_bpp];
+            }
+            pal_white.word = (int)0xFFFFFF00;
+            wimpt_noerr (colourtran_return_colourformode (pal_white, dstmode,
+                                                          (wimp_paletteword *)palette,
+                                                          &white.colour));
+            if (mode8bpp)
+            { /* Convert to colour/tint */
+              white.tint = (white.colour & 3) << 6;
+              white.colour = colours_gcol_ttab [white.colour >> 2];
+            }
+          }
+          for (y = height - 1; y >= 0; y--)
+          { for (x = 0; x < width; x++)
+              /* IF opaque in the stencil           *
+               * AND transparent in the destination *
+               * THEN make destination solid white  */
+              if ((mask [x >> 3] >> (x & 7)) & 1)
+              { sprite_readmask (dstarea, &sid, dstx + x, dsty + y, &dstmask);
+                if (dstmask == sprite_masktransparent)
+                { sprite_writemask (dstarea, &sid, dstx + x, dsty + y, &solid);
+                  sprite_writepixel (dstarea, &sid, dstx + x, dsty + y, &white);
+                }
+              }
+            /* End of a scanline, adjust pointers to next whole word */
+            mask  = (char *)(((int)mask + ((width + 7) >> 3) + 3) & ~3);
+          }
+        }
+        fg.word = colours_entry_from_gcol (sprite, FALSE, TRUE);
+        bg.word = colours_entry_from_gcol (sprite, TRUE, TRUE);
+
+        /* Ensure there's a palette to blend to before switching output to sprite */
+        addpal = ensure_sprite_has_palette (sprite, &oldoffset);
+
+        sprwindow_swap_output_to_sprite (sprite);
+        options = font_OSCOORDS;
+        if (tools_fonts_blend) options |= font_BLENDED;
+        colourtran_setfontcolours (&handle, &bg, &fg, &offset);
+        font_paint (curr_text_buffer, options, x0 - box.minx, y1 - box.miny);
+      }
+      font_lose (handle);
     }
 
     if (restore)
     { Set_Marked_Extent (sprite);
       sprwindow_swap_output_to_screen ();
+      /* Restore psprite's offset if the palette was a placeholder */
+      if (addpal) sprite->offset = oldoffset;
       psprite_recalculate_offsets (sprite->file);
-
       sprwindow_redisplay (sprite, &Marked_Extent);
     }
   }
@@ -2605,18 +2928,17 @@ static void stoptext (main_sprite *sprite)
 { ftracef0 ("stoptext\n");
   if (sprite->toolspace [0] == 1) textEOR (sprite);
   sprwindow_release_idle_events (sprite);
+  make_text_stencil (NULL, FALSE);
   sprite->toolspace [0] = 0;
   ftracef2 ("0x%X->toolspace [0]: 0x%X\n",
       sprite, sprite->toolspace [0]);
 }
 
-static void textredraw (main_window *window, int x0, int y0)
+static void textpaint_redraw (main_window *window, int x0, int y0)
 
 { main_sprite_window *swind = &window->data->sprite;
-  main_sprite *sprite=window->data->sprite.sprite;
-  ftracef0 ("textredraw\n");
-  /* set_text_parameters ();  don't do this as it may lead to calls which
-    invalidate the surrounding get_rectangle calls! */
+  main_sprite *sprite = swind->sprite;
+  ftracef0 ("textpaint_redraw\n");
 
   if (sprite->toolspace [0] == 1)
     text_drawEOR(swind, sprite->toolspace, x0, y0);
@@ -2665,13 +2987,20 @@ static int myrnd (void)
 
 static void spraycanpaint_splot (main_window *window, wimp_mousestr *mpos)
 
-{ int dopix, domask, i, x, y;
+{ BOOL dopix, domask, doblend;
+  int i, x, y;
   sprite_id sid;
-  sprite_colour colour;
+  sprite_colour colour, white;
   sprite_maskstate mask;
   wimp_box redraw_area;
   main_sprite *sprite = window->data->sprite.sprite;
   sprite_area *sarea = sprite->file->spritearea;
+  int nc = colours_count (sprite);
+  BOOL mode8bpp = nc == 256 && !psprite_hastruecolpal (sprite);
+  BOOL onoffmask = psprite_transparency_type (sprite) == transparency_type_onoffmask;
+  int palette8bpp[256];
+  unsigned char mix8bpp[256];
+  unsigned int opacity;
   main_colour gcol = mpos->bbits == 1? sprite->gcol2: sprite->gcol;
       /* adjust clears to background, select uses current gcol */
 
@@ -2712,6 +3041,16 @@ static void spraycanpaint_splot (main_window *window, wimp_mousestr *mpos)
       pxs=tools_pixel_to_point_x(&window->data->sprite, 1);
       pys=tools_pixel_to_point_y(&window->data->sprite, 1);
 
+      opacity = toolwindow_readopacityslider ();
+      if (opacity < 255 && nc < 256)
+      { /* Blending won't work well with < 256-colours, so disable that */
+        opacity = 255;
+      }
+      opacity = (256 * opacity) / 255; /* Rescale to power-of-two for easier division */
+      ftracef1 ("Opacity: %d\n", opacity);
+      white.colour = nc - 1;
+      ftracef1 ("White defaulting to colour number %d\n", white.colour);
+
       colour = colours_pack_colour(sprite, gcol);
       mask = colours_pack_mask(sprite, gcol);
 
@@ -2723,19 +3062,62 @@ static void spraycanpaint_splot (main_window *window, wimp_mousestr *mpos)
       sid.s.addr = psprite_address (sprite);
       sid.tag = sprite_id_addr;
 
+      /* Do pixels if selected GCOL is not completely transparent
+       * Do mask if there is one of any type
+       * Do blend the spray unless completely opaque
+       */
+      doblend = (opacity < 256);
       dopix  = gcol.alpha || (psprite_transparency_type(sprite) == transparency_type_alphachannel);
       domask = psprite_hasmask (sprite);
 
       visdelay_begin ();
+
+      if (nc == 256 && doblend)
+      { sprite_colour newcolour, entry;
+        wimp_paletteword lookup;
+        unsigned int r, g, b;
+        int num;
+
+        /* Need a fake mode selector because ColourTrans will ignore the full palette given
+         * in 8bpp modes regardless of sprite mode word formulation, and MODE 28 causes
+         * it to use an internal (default) palette.
+         */
+        static const int fakemode[] = { ModeSelectorFlags_ValidFormat,
+                                        640, 480, 3, -1 /* 640x480 8bpp any Hz */,
+                                        VduExt_ModeFlags, ModeFlag_FullPalette,
+                                        -1 /* List terminator */
+                                      };
+        /* For 256 colours, calculate a lookup table (this is a limited 1:N version of
+         * what BlendTable would do for the more general N:N lookup).
+         */
+        wimpt_complain (os_swix5 (ColourTrans_ReadPalette, sarea, sid.s.addr,
+                                  palette8bpp, sizeof (palette8bpp), 1<<0 /* R1 is not a name */));
+        newcolour.colour = palette8bpp [gcol.colour];
+        ftracef1 ("Pre-mixing spray colour %08x with sprite's palette\n", newcolour.colour);
+        for (i = 0; i < sizeof (mix8bpp); i++)
+        { entry.colour = palette8bpp [i];
+          r = MIX_PIXEL(newcolour, entry,  8, 0xFF) >> 8;
+          g = MIX_PIXEL(newcolour, entry, 16, 0xFF) >> 8;
+          b = MIX_PIXEL(newcolour, entry, 24, 0xFF) >> 8;
+          lookup.word = (b << 24) | (g << 16) | (r << 8);
+          colourtran_return_colourformode (lookup, (int)fakemode, (wimp_paletteword *)palette8bpp, &num);
+          mix8bpp [i] = (unsigned char)num;
+        }
+
+        /* Also get best approximation of white */
+        lookup.word = (int)0xFFFFFF00;
+        colourtran_return_colourformode (lookup, (int)fakemode, (wimp_paletteword *)palette8bpp, &white.colour);
+        ftracef2 ("Closest to white is %08x at index %d\n", palette8bpp [white.colour], white.colour);
+        if (mode8bpp)
+        { /* Store as a colour/tint */
+          white.tint = (white.colour & 3) << 6;
+          white.colour = colours_gcol_ttab [white.colour >> 2];
+        }
+      }
+
       for (i = 0; i < adjusted_density; i++)
       { int r, nx, ny;
         double theta;
-
-        /*nx = (myrnd () >> 24) % sprayradius;
-        ny = (myrnd () >> 23) % sprayradius;*/
-
-        /*nx = myrnd ()%sprayradius;
-        ny = myrnd ()%sprayradius;*/
 
         r = myrnd ()%sprayradius;
         theta = fmod ((double) myrnd (), 2*3.1415926);
@@ -2749,6 +3131,69 @@ static void spraycanpaint_splot (main_window *window, wimp_mousestr *mpos)
           MUNGE_PIXEL (nx, ny, &newcolour, &gcol, sarea, &sid, sprite)
           ftracef2 ("sprite_writepixel (GCOL 0x%X, TINT 0x%X)\n",
               newcolour.colour, newcolour.tint);
+          if (doblend)
+          { sprite_colour    oldcolour;
+            sprite_maskstate oldstate;
+            unsigned int r, g, b, rbmsk, gmsk, rsh, gsh;
+
+            if (onoffmask)
+            { sprite_readmask (sarea, &sid, nx, ny, &oldstate);
+              if (oldstate == sprite_masktransparent)
+                oldcolour = white; /* Blend as though over white */
+              else
+                main_read_pixel (sarea, &sid, nx, ny, &oldcolour);
+            }
+            else
+            { /* No mask, or alpha mask, or alpha channel */
+              main_read_pixel (sarea, &sid, nx, ny, &oldcolour);
+            }
+            switch (nc)
+            { case 256:
+                if (mode8bpp)
+                { /* Turn colour/tint into palette index */
+                  oldcolour.colour = colours_gcol_ttab [colours_gcol_ttab [colours_gcol_ttab
+                                       [oldcolour.colour]]] << 2 | oldcolour.tint >> 6;
+                }
+                /* Look up the nearest blended match */
+                newcolour.colour = mix8bpp [oldcolour.colour];
+                if (mode8bpp)
+                { /* Turn back into a colour/tint */
+                  newcolour.tint = (newcolour.colour & 3) << 6;
+                  newcolour.colour = colours_gcol_ttab [newcolour.colour >> 2];
+                }
+              case -1:
+                break;
+
+              case 4096:
+                rbmsk = gmsk = 0xF;
+                rsh = 8, gsh = 4;
+                goto split_mix;
+
+              case 32768:
+                rbmsk = gmsk = 0x1F;
+                rsh = 10, gsh = 5;
+                goto split_mix;
+
+              case 65536:
+                rbmsk = 0x1F, gmsk = 0x3F;
+                rsh = 11, gsh = 5;
+                goto split_mix;
+
+              case 1<<24:
+                rbmsk = gmsk = 0xFF;
+                rsh = 16, gsh = 8;
+                /* Fall through */
+split_mix:
+                /* Split channels, note RGB and BGR are catered by symmetry */
+                r = MIX_PIXEL(newcolour, oldcolour, rsh, rbmsk) >> 8;
+                g = MIX_PIXEL(newcolour, oldcolour, gsh,  gmsk) >> 8;
+                b = MIX_PIXEL(newcolour, oldcolour,   0, rbmsk) >> 8;
+
+                /* Mix channels back together, preserving alpha */
+                newcolour.colour = (newcolour.colour & ~(nc - 1)) | (r << rsh) | (g << gsh) | b;
+                break;
+            }
+          }
           sprite_writepixel (sarea, &sid, nx, ny, &newcolour);
         }
 
@@ -3113,6 +3558,9 @@ void tools_merge_layer_onto (main_sprite *sprite)
   if (translucentlayer != NULL && toolslayer.mergepending)
   { os_error *err = NULL;
     main_scaling_block scale = {1, 1, 1, 1};
+    unsigned char translucency = 255 - (unsigned char)translucentlayer->gcol.alpha;
+    BOOL addpal;
+    int oldoffset = 0;
 
     /* Now set dest mode pixel sizes. */
     /* We don't need to restore the existing values as we're going to   *
@@ -3121,7 +3569,6 @@ void tools_merge_layer_onto (main_sprite *sprite)
     translucentlayer->mode.scale_xdiv = sprite->mode.scale_xmul;
     translucentlayer->mode.scale_ydiv = sprite->mode.scale_ymul;
 
-    unsigned char translucency = 255 - (unsigned char)translucentlayer->gcol.alpha;
     visdelay_begin ();
     ftracef0 ("About to attempt pending merge.\n");
 
@@ -3137,6 +3584,9 @@ void tools_merge_layer_onto (main_sprite *sprite)
           translucentlayer->gcol);
       set_transparent_RGB (sprite, &scol);
     }
+
+    /* Ensure there's a palette before switching output to sprite */
+    addpal = ensure_sprite_has_palette (sprite, &oldoffset);
 
     sprwindow_swap_output_to_sprite (sprite);
 
@@ -3158,6 +3608,7 @@ void tools_merge_layer_onto (main_sprite *sprite)
        mask onto that to make the brush stroke opaque */
     if (psprite_hasmask (sprite))
     { sprwindow_swap_output_to_screen ();
+      if (addpal) sprite->offset = oldoffset;
       sprwindow_swap_output_to_mask (sprite, 1);
       os_swi2 (OS_SetColour, 0, 0); /* set transparent foreground */
       os_swi2 (OS_SetColour, 1 << 4, -1); /* set solid background */
@@ -3166,6 +3617,8 @@ void tools_merge_layer_onto (main_sprite *sprite)
 finish:
     Set_Marked_Extent (sprite);
     sprwindow_swap_output_to_screen ();
+    /* Restore psprite's view and dispose of the palette */
+    if (addpal) sprite->offset = oldoffset;
     /* We're done with that layer until next brush stroke */
     tools_delete_layer ();
     psprite_recalculate_offsets (sprite->file);
@@ -3176,12 +3629,6 @@ finish:
   else
     ftracef2 ("Merge not done. Layer: %x Merge pending?: %d\n",
               translucentlayer, toolslayer.mergepending);
-}
-
-static int slider_to_opacity (int value)
-
-{ int opacity = ((value * 255) + 500) / 1000;
-  return opacity;
 }
 
 static void brushpaint_splot (main_window *window, wimp_mousestr *mpos)
@@ -3234,19 +3681,12 @@ static void brushpaint_splot (main_window *window, wimp_mousestr *mpos)
     y  -= tools_pixel_to_point_y(swind, (sbi.height*mul/div) / 2);
 
     /* Read opacity */
-    translucency = 255 - (unsigned char)slider_to_opacity (tools_brush_opacity);
+    translucency = 255 - toolwindow_readopacityslider ();
     if (translucency > 0)
     { int nc = colours_count (sprite);
-#if 1
-      /* Blending unsupported on 256-colour sprites with no palette
-         and it won't work well with < 256-colours, so disable that */
-      if (nc < 256 || (nc == 256 && !psprite_haspal (sprite)))
-        translucency = 0;
-#else
       /* Blending won't work well with < 256-colours, so disable that */
       if (nc < 256)
         translucency = 0;
-#endif
       ftracef1 ("Translucency: %d\n", translucency);
     }
 
@@ -3272,7 +3712,7 @@ static void brushpaint_splot (main_window *window, wimp_mousestr *mpos)
          * the layer opacity in its gcol.alpha, as this is otherwise *
          * unused since it's not a regular base sprite */
         translucentlayer->gcol = gcol;
-        translucentlayer->gcol.alpha = (char)slider_to_opacity (tools_brush_opacity);
+        translucentlayer->gcol.alpha = (char)toolwindow_readopacityslider ();
         destsprite = translucentlayer;
         toolslayer.mergepending = TRUE;
       }
@@ -3524,17 +3964,15 @@ void tools_replace_brush (void)
   tools_remove_brush ();
 }
 
-static void brushredraw (main_window *window, int x0, int y0)
+static void brushpaint_redraw (main_window *window, int x0, int y0)
 
-{ ftracef0 ("brushredraw\n");
-  if (tools_brushsprite_ptr != NULL)
+{ if (tools_brushsprite_ptr != NULL)
   { main_sprite_window *swind = &window->data->sprite;
     main_sprite *sprite = swind->sprite;
+    ftracef0 ("brushpaint_redraw\n");
 
     if (sprite->toolspace [0] == 1)
-    {
       brush_drawEOR(swind, sprite->toolspace, x0, y0);
-    }
   }
 }
 
@@ -3671,7 +4109,7 @@ toolwindow_block tools_camerapaint
 toolwindow_block tools_textpaint
                       = { &textpaint_click,
                           &textpaint_null,
-                          &textredraw,
+                          &textpaint_redraw,
                           &stoptext,
                           "PntTJ" };
 toolwindow_block tools_spraycanpaint
@@ -3683,7 +4121,7 @@ toolwindow_block tools_spraycanpaint
 toolwindow_block tools_brushpaint
                       = { &brushpaint_click,
                           &brushpaint_null,
-                          &brushredraw,
+                          &brushpaint_redraw,
                           &stopbrush,
                           "PntTL" };
 

@@ -28,11 +28,11 @@
 #include "kernel.h"
 #include "swis.h"
 
-#include "macros.h"
-#include "messages.h"
-#include "objects/gadgets.h"
+#include "tboxlibint/macros.h"
+#include "tboxlibint/messages.h"
+#include "tboxlibint/objects/gadgets.h"
 
-#include "twimp.h"
+#include "tboxlibint/twimp.h"
 #include "MemMan.h"
 #include "TextMan.h"
 

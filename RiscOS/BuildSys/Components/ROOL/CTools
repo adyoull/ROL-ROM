@@ -1,5 +1,5 @@
 #------------------------------------------------------------------------------
-# Components file for C compiler and tool chain CD
+# Components file for the DDE tool chain
 #------------------------------------------------------------------------------
 %BaseAddress   0x00000000
 %Image         Build$ImageName
@@ -49,7 +49,7 @@ IIC                     -type EXP
 Joystick                -type EXP
 ParallelDeviceDriver    -type EXP
 PCI                     -type EXP
-PDumperPCL              -type EXP
+PDumperHdrs             -type EXP
 Podule                  -type EXP
 PortableHAL             -type EXP
 RamFS                   -type EXP
@@ -75,21 +75,19 @@ RTC                     -type EXP
 # Libraries
 #
 SharedCLibrary          -options INSTDIR=Install:DDE.AcornC/C++.Export.<APCS>.Lib INSTTYPE=libraries
-TCPIPheaders            -type EXP
-inetlib                 -type EXP
-rpclib                  -type EXP
-socklib                 -type EXP
-unixlib                 -type EXP
 TCPIPheaders            -options INSTDIR=Install:DDE.AcornC/C++.Export.<APCS>.Lib
+inetlib                 -options INSTDIR=Install:DDE.AcornC/C++.Export.<APCS>.Lib
+rpclib                  -options INSTDIR=Install:DDE.AcornC/C++.Export.<APCS>.Lib
+socklib                 -options INSTDIR=Install:DDE.AcornC/C++.Export.<APCS>.Lib
+unixlib                 -options INSTDIR=Install:DDE.AcornC/C++.Export.<APCS>.Lib
 AsmUtils                -options INSTDIR=Install:DDE.AcornC/C++.Export.<APCS>.Lib
 C++Lib                  -options INSTDIR=Install:DDE.AcornC/C++.Export.<APCS>.Lib
 CLXLite                 -type EXP
 CLX                     -type EXP
-Common                  -type EXP
 DDTLib                  -options INSTDIR=Install:DDE.AcornC/C++.Export.<APCS>.Lib
 DeskLib                 -options INSTDIR=Install:DDE.AcornC/C++.Export.<APCS>.Lib
+F77Lib                  -options INSTDIR=Install:DDE.AcornC/C++.Export.<APCS>.Lib
 ModMallocLib            -options INSTDIR=Install:DDE.AcornC/C++.Export.<APCS>.Lib
-NBLib                   -type EXP
 PDebug                  -options INSTDIR=Install:DDE.AcornC/C++.Export.<APCS>.Lib
 PlainArgvLib            -type EXP
 ToolboxLib              -options INSTDIR=Install:DDE.AcornC/C++.Export.<APCS>.Lib
@@ -108,8 +106,8 @@ UtilLib                 -options INSTDIR=Install:DDE.AcornC/C++.Export.<APCS>.Li
 # Targets - DevSystem
 #
 System                  -options INSTDIR=Install:DDE.AcornC/C++.Developer USERIF=None
-AUNMsgs                 -options INSTDIR=Install:DDE.AcornC/C++.Developer.!System.310.Modules.Network SYSTEM=PlingSystem
-BorderUtils             -options INSTDIR=Install:DDE.AcornC/C++.Developer.!System.310.Modules
+310Support              -options INSTDIR=Install:DDE.AcornC/C++.Developer.!System.310.Modules.310Support
+BorderUtils             -options INSTDIR=Install:DDE.AcornC/C++.Developer.!System.310.Modules MACHINE=Archimedes
 CallASWI                -options INSTDIR=Install:DDE.AcornC/C++.Developer.!System.310.Modules MACHINE=Archimedes
 SharedCLibrary          -options INSTDIR=Install:DDE.AcornC/C++.Developer.!System.310.Modules INSTTYPE= SCL_APCS="-APCS 3/26bit"
 DDEUtils                -options INSTDIR=Install:DDE.AcornC/C++.Developer.!System.310.Modules
@@ -122,6 +120,7 @@ FPEmulator              -options INSTDIR=Install:DDE.AcornC/C++.Developer.!Syste
 FrontEnd                -options INSTDIR=Install:DDE.AcornC/C++.Developer.!System.310.Modules
 Config2Installer        -options INSTDIR=Install:DDE.AcornC/C++.Developer.!System.310.Modules CMDHELP=None
 Config2Installer        -options INSTDIR=Install:DDE.AcornC/C++.Developer.!System.360.Modules
+BootCommands            -options INSTDIR=Install:DDE.AcornC/C++.Developer.!System.310.Modules CMDHELP=None
 ColourPicker            -options INSTDIR=Install:DDE.AcornC/C++.Developer.!System.310.Modules OPTIONS="-DNO_INTERNATIONAL_HELP"
 RedrawManager           -options INSTDIR=Install:DDE.AcornC/C++.Developer.!System.310.Modules
 TaskWindow              -options INSTDIR=Install:DDE.AcornC/C++.Developer.!System.310.Modules MACHINE=Archimedes CMDHELP=None
@@ -139,8 +138,10 @@ PrintDbox               -options INSTDIR=Install:DDE.AcornC/C++.Developer.!Syste
 ProgInfo                -options INSTDIR=Install:DDE.AcornC/C++.Developer.!System.310.Modules.Toolbox
 SaveAs                  -options INSTDIR=Install:DDE.AcornC/C++.Developer.!System.310.Modules.Toolbox
 Scale                   -options INSTDIR=Install:DDE.AcornC/C++.Developer.!System.310.Modules.Toolbox
+Tabs                    -options INSTDIR=Install:DDE.AcornC/C++.Developer.!System.310.Modules.Toolbox
 ToolAction              -options INSTDIR=Install:DDE.AcornC/C++.Developer.!System.310.Modules.Toolbox
 Toolbox                 -options INSTDIR=Install:DDE.AcornC/C++.Developer.!System.310.Modules.Toolbox
+TreeView                -options INSTDIR=Install:DDE.AcornC/C++.Developer.!System.310.Modules.Toolbox
 Window                  -options INSTDIR=Install:DDE.AcornC/C++.Developer.!System.310.Modules.Toolbox
 ddt                     -options INSTDIR=Install:DDE.AcornC/C++.Developer.!System.350.Modules INSTTYPE=tool
 FPEmulator              -options INSTDIR=Install:DDE.AcornC/C++.Developer.!System.350.Modules MACHINE=IOMD FPE_APCS=3/26bit
@@ -161,6 +162,7 @@ cfront                  -options INSTDIR=Install:DDE.AcornC/C++.!SetPaths.Lib32
 cmhg                    -options INSTDIR=Install:DDE.AcornC/C++.!SetPaths.Lib32 INSTTYPE=tool
 decaof                  -options INSTDIR=Install:DDE.AcornC/C++.!SetPaths.Lib32 INSTTYPE=tool
 diff                    -options INSTDIR=Install:DDE.AcornC/C++.!SetPaths.Lib32 INSTTYPE=tool
+f77                     -options INSTDIR=Install:DDE.AcornC/C++.!SetPaths.Lib32 INSTTYPE=tool
 find                    -options INSTDIR=Install:DDE.AcornC/C++.!SetPaths.Lib32 INSTTYPE=tool
 libfile                 -options INSTDIR=Install:DDE.AcornC/C++.!SetPaths.Lib32 INSTTYPE=tool
 link                    -options INSTDIR=Install:DDE.AcornC/C++.!SetPaths.Lib32 INSTTYPE=tool
@@ -179,7 +181,10 @@ xpand                   -options INSTDIR=Install:DDE.AcornC/C++.!SetPaths.Lib32 
 #
 SharedCLibrary          -options INSTDIR=Install:DDE.AcornC/C++.EndUser.!System.310.Modules SCL_APCS="-APCS 3/26bit"
 SharedCLibrary          -options INSTDIR=Install:DDE.AcornC/C++.EndUser.!System.500.Modules
+310Support              -options INSTDIR=Install:DDE.AcornC/C++.EndUser.!System.310.Modules.310Support
+BorderUtils             -options INSTDIR=Install:DDE.AcornC/C++.EndUser.!System.310.Modules MACHINE=Archimedes
 CallASWI                -options INSTDIR=Install:DDE.AcornC/C++.EndUser.!System.310.Modules MACHINE=Archimedes
+DragASprite             -options INSTDIR=Install:DDE.AcornC/C++.EndUser.!System.310.Modules
 FPEmulator              -options INSTDIR=Install:DDE.AcornC/C++.EndUser.!System.310.Modules MACHINE=Archimedes FPE_APCS=3/26bit
 FPEmulator              -options INSTDIR=Install:DDE.AcornC/C++.EndUser.!System.350.Modules MACHINE=IOMD FPE_APCS=3/26bit
 FPEmulator              -options INSTDIR=Install:DDE.AcornC/C++.EndUser.!System.400.Modules MACHINE=All32 FPE_APCS=3/32bit
@@ -196,8 +201,10 @@ PrintDbox               -options INSTDIR=Install:DDE.AcornC/C++.EndUser.!System.
 ProgInfo                -options INSTDIR=Install:DDE.AcornC/C++.EndUser.!System.310.Modules.Toolbox
 SaveAs                  -options INSTDIR=Install:DDE.AcornC/C++.EndUser.!System.310.Modules.Toolbox
 Scale                   -options INSTDIR=Install:DDE.AcornC/C++.EndUser.!System.310.Modules.Toolbox
+Tabs                    -options INSTDIR=Install:DDE.AcornC/C++.EndUser.!System.310.Modules.Toolbox
 ToolAction              -options INSTDIR=Install:DDE.AcornC/C++.EndUser.!System.310.Modules.Toolbox
 Toolbox                 -options INSTDIR=Install:DDE.AcornC/C++.EndUser.!System.310.Modules.Toolbox
+TreeView                -options INSTDIR=Install:DDE.AcornC/C++.EndUser.!System.310.Modules.Toolbox
 Window                  -options INSTDIR=Install:DDE.AcornC/C++.EndUser.!System.310.Modules.Toolbox
 
 #
@@ -218,6 +225,7 @@ cmhg                    -options INSTDIR=Install:DDE.Apps.DDE INSTTYPE=app
 ddt                     -options INSTDIR=Install:DDE.Apps.DDE INSTTYPE=app
 decaof                  -options INSTDIR=Install:DDE.Apps.DDE INSTTYPE=app
 diff                    -options INSTDIR=Install:DDE.Apps.DDE INSTTYPE=app
+f77                     -options INSTDIR=Install:DDE.Apps.DDE INSTTYPE=app
 find                    -options INSTDIR=Install:DDE.Apps.DDE INSTTYPE=app
 libfile                 -options INSTDIR=Install:DDE.Apps.DDE INSTTYPE=app
 link                    -options INSTDIR=Install:DDE.Apps.DDE INSTTYPE=app

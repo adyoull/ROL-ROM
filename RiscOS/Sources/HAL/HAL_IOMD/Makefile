@@ -19,45 +19,10 @@ COMPONENT  = IOMD HAL
 TARGET     = IOMD
 OBJS       = Top Boot ATA IIC Interrupts MachineID NVRAM \
              Timers Video cbits KbdScan Debug Post IOMD21DMA RTC
-HDRS       =
-CMHGFILE   =
-CUSTOMRES  = custom
-CUSTOMROM  = custom
-ROM_TARGET = custom
-LNK_TARGET = custom
-AIFDBG     = aif._IOMD
-GPADBG     = gpa.GPA
 
-include CModule
+include HAL
 
-CCFLAGS   += -ff -APCS 3/32bit/nofp/noswst
+CFLAGS    += -APCS 3/32bit/nofp/noswst
 ASFLAGS   += -APCS 3/nofp/noswst
-AASMFLAGS += -APCS 3/nofp/noswst
-
-resources:
-	@${ECHO} ${COMPONENT}: no resources
-
-rom: aof.${TARGET}
-	@${ECHO} ${COMPONENT}: rom module built
-
-_debug: ${GPADBG}
-	@echo ${COMPONENT}: debug image built
-
-install_rom: linked.${TARGET}
-	${CP} linked.${TARGET} ${INSTDIR}.${TARGET} ${CPFLAGS}
-	@echo ${COMPONENT}: rom module installed
-
-aof.${TARGET}: ${ROM_OBJS_} ${ROM_LIBS} ${DIRS} ${ROM_DEPEND}
-	${LD} -o $@ -aof ${ROM_OBJS_} ${ROM_LIBS}
-
-linked.${TARGET}: aof.${TARGET}
-	${LD} ${LDFLAGS} ${LDLINKFLAGS} -o $@ -bin -base 0xFC000000 aof.${TARGET}
-
-${AIFDBG}: ${ROM_OBJS_} ${ROM_LIBS}
-	${MKDIR} aif
-	${LD} -aif -bin -d -o ${AIFDBG} ${ROM_OBJS_} ${ROM_LIBS}
-
-${GPADBG}: ${AIFDBG}
-	ToGPA -s ${AIFDBG} ${GPADBG}
 
 # Dynamic dependencies:

@@ -19,6 +19,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include "kernel.h"
 #include "swis.h"
 #include "DebugLib/DebugLib.h"
@@ -88,10 +89,6 @@ extern _kernel_oserror *msgtrans_lookup(
    *buf = (char *)r.r[2];
   return NULL;
 }
-
-/*-------------------------------------------------------------------------*/
-
-_kernel_oserror *_syserr ;      /* global error pointer */
 
 /*---------------------------------------------------------------------------*/
 
@@ -167,8 +164,9 @@ void global_error1(int number,char *par1)
 
 void global_errorX(_kernel_oserror *errptr)
 {
+ /* import an external error block into "_syserr" */
  _gerror.errnum = errptr->errnum ;
- sprintf(&(_gerror.errmess[0]),errptr->errmess) ;
+ strcpy(_gerror.errmess, errptr->errmess) ;
  return ;
 }
 

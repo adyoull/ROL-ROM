@@ -29,7 +29,7 @@ XWimp_transfer_block        * &600f1
 
         AREA    |C$$Code|, CODE, READONLY
 
-        GET     hdr.apcs
+        GET     apcs.hdr
 
 
 ; returns int

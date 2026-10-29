@@ -38,7 +38,7 @@
 #undef guard_check
 #undef free_size
 /*------------------------------------------------------------------------*/
-static Allocated_Store = 0, Allocated_Blocks = 0;
+static int Allocated_Store = 0, Allocated_Blocks = 0;
 
 #define GUARD_WORD 0xACCE55ED /*an unlikely value*/
 #define GUARD_BYTE 0xC0       /*first two letters of my name!*/

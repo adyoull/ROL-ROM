@@ -66,7 +66,7 @@ extern _kernel_oserror *make_error (int err_num, int num_args, ...)
       regs.r[i] = (int) ((s && *s) ? s : NULL); /* copy (pointer to args)s into registers */
    }
 
-   sprintf (token, "E%02x", err_num&0x3f);
+   sprintf (token, "E%02x", err_num & 0xff);
 
    DEBUG debug_output ("error", "make_error: looking for %s\n", token);
 
@@ -133,6 +133,8 @@ extern void raise_toolbox_error (int err_num, ObjectID object_id, ComponentID co
 
    error_block.errnum = err_num;
 
+   sprintf(token, "E%02x", err_num & 0xff);
+
    num_args = (num_args>4)?4:num_args;
 
    for (va_start (ap, num_args); num_args--; i++)
@@ -182,9 +184,9 @@ extern void raise_toolbox_error_hex (int err_num, ObjectID object_id, ComponentI
       sprintf (arg[i], "0x%x",n);
    }
 
-   raise_toolbox_error_hex (err_num, object_id, component_id, num_args, arg[0], arg[1], arg[2], arg[3]);
-
    va_end(ap);
+
+   raise_toolbox_error (err_num, object_id, component_id, num_args, arg[0], arg[1], arg[2], arg[3]);
 }
 
 

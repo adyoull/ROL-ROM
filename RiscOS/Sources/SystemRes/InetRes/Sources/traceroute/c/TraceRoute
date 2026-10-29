@@ -1309,7 +1309,11 @@ wait_for_reply(register int sock, register struct sockaddr_in *fromp,
 	struct timeval now, wait;
 	register int cc = 0;
 	register int error;
+#ifdef __riscos /* Correct type for recvfrom() */
+	socklen_t fromlen = sizeof(*fromp);
+#else
 	int fromlen = sizeof(*fromp);
+#endif
 
 	nfds = howmany(sock + 1, NFDBITS);
 	if ((fdsp = malloc(nfds * sizeof(fd_mask))) == NULL)

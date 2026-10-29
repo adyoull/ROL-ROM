@@ -468,7 +468,7 @@ dbmsg("%s\n", "set IODIRTIED");
             stream->__flag = (flag |= _IONBF);
         } else {
             /* allocate default system buffer */
-            stream->__ptr = stream->__base = _sys_alloc(stream->__bufsiz);
+            stream->__ptr = stream->__base = _kernel_client_is_module() && (stream->__flag & _IOUSERFILE) == 0 ? _sys_rma_alloc(stream->__bufsiz) : _sys_alloc(stream->__bufsiz);
             stream->__flag |= (flag |= _IOSBF);
             if ((flag & _IOLBF+_IOFBF) == 0) stream->__flag |= (flag |= _IOFBF);
         }
@@ -532,7 +532,8 @@ dbmsg("%s\n", "__filbuf");
     if ((stream->__base == NULL) && ((stream->__flag & _IODIRTIED) == 0))
     {
             /* allocate default system buffer */
-            stream->__ptr = stream->__base = _sys_alloc(stream->__bufsiz);
+            stream->__ptr = stream->__base = _kernel_client_is_module() && (stream->__flag & _IOUSERFILE) == 0 ? _sys_rma_alloc(stream->__bufsiz)
+                                                                                                               : _sys_alloc(stream->__bufsiz);
             stream->__flag |= _IOSBF;
             if ((stream->__flag & _IOLBF+_IOFBF) == 0) stream->__flag |= _IOFBF;
     }
@@ -848,7 +849,12 @@ void _terminateio(void)
         FILE *f = &__iob[i];
         if (closeall || (f->__flag & _IOUSERFILE)) {
             fclose(f);
-            if (!closeall) freopen(TTYFILENAME, (f == stdin ? "r" : "w"), f);
+            if (!closeall) {
+              freopen(TTYFILENAME, (f == stdin ? "r" : "w"), f);
+              /* Ensure any subsequent system buffers are allocated from RMA
+                 even though we are in USR mode here */
+              f->__flag &= ~_IOUSERFILE;
+            }
         }
     }
     if (closeall) {

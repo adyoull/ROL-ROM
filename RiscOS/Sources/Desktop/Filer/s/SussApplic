@@ -12,20 +12,6 @@
 ; See the License for the specific language governing permissions and
 ; limitations under the License.
 ;
-; +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
-; In    r4 -> dirviewer block
-;       r5 -> fileinfo block
-;
-; Try converting Net directory datestamps
-; If object is a directory with leafname !Applic, mark as dft_appl else exit
-; If !Applic.!Boot exists, Run it
-; else IconSprites !Applic.!Sprites
-; If !Applic.!Help exists, mark application help available
-; Read datestamp of !Applic.!RunImage (as !Run unlikely to change often)
-; If any of the above return an error then the processing is aborted for
-; that application
-
-; No error comes out of this ...
 
 
 star_run_prefix DCB     "WimpTask Run ", 0
@@ -132,6 +118,21 @@ AddApplicToApplicList Entry "r0,r1,r2,r3,r8,r9"
         CLRV
         EXIT
 
+; +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+; SussPlingApplic
+;
+; In    r4 -> dirviewer block
+;       r5 -> fileinfo block
+;
+; Try converting Net directory datestamps
+; If object is a directory with leafname !Applic, mark as dft_appl else exit
+; If !Applic.!Boot exists, Run it
+; else IconSprites !Applic.!Sprites
+; If !Applic.!Help exists, mark application help available
+; Read datestamp of !Applic.!RunImage (as !Run unlikely to change often)
+; If any of the above return an error then the processing is aborted for
+; that application
+;
 SussPlingApplic Entry "r0"
         BL      SussPlingApplic_ReturnError
         BLVS    LocalReportError

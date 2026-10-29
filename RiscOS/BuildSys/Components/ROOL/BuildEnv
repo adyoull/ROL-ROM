@@ -47,15 +47,12 @@ HostFS                  -type EXP       # Programmer.HostFS
 Hourglass               -type EXP       # Video.Render.Hourglass
 IIC                     -type EXP       # HWSupport.IIC
 Joystick                -type EXP       # HWSupport.Joystick
-KeyWatch                -type EXP       # Programmer.KeyWatch
 MakePSFont              -type EXP       # Printing.Modules.MakePSFont
 MessageTrans            -type EXP       # Internat.MsgTrans
 ParallelDeviceDriver    -type EXP       # HWSupport.Parallel
 PCI                     -type EXP       # HWSupport.PCI
 PDriver                 -type EXP       # Printing.Modules.PDriver
-PDriverDP               -type EXP       # Printing.Modules.PDModules
-PDumperLJ               -type EXP       # Printing.PDumpers.PDumperLJ
-PDumperSpt              -type EXP       # Printing.Modules.PDumperSpt
+PDumperHdrs             -type EXP       # Printing.PDumpers
 Podule                  -type EXP       # HWSupport.Podule
 Portable75              -type EXP       # HWSupport.Portable75
 PortManager             -type EXP       # HWSupport.PortMan

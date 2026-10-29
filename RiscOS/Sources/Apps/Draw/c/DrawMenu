@@ -2273,6 +2273,10 @@ menu draw_menu_filler (void *handle)
 
   ftracef0 ("draw_menu_filler: [\n");
 
+  /* Save pointer position in case paste is selected later */
+  wimp_get_point_info(&vuue->mouse);
+  wimp_get_wind_state(vuue->w, &vuue->wind);
+
   main_window = vuue->w;
 
   ftracef2 ("draw_menu_filler (diag=%d,view=%d)\n", (int)diag, (int)vuue);
@@ -3086,7 +3090,12 @@ void draw_menu_processkeys (diagrec *diag, viewrec *vuue, int key)
     case 22 /* ^V or Insert */:
     case akbd_InsertK:
       if (edit) {}
-      else      do_select(1, s_Select_Paste, NULL, diag, vuue);
+      else
+      { /* Save pointer position to paste at */
+        wimp_get_point_info(&vuue->mouse);
+        wimp_get_wind_state(vuue->w, &vuue->wind);
+        do_select(1, s_Select_Paste, NULL, diag, vuue);
+      }
     break;
 
     case akbd_Fn + 8:                             /* Undo */

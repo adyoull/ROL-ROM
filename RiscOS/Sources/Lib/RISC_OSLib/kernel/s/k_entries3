@@ -12,7 +12,10 @@
 ; See the License for the specific language governing permissions and
 ; limitations under the License.
 ;
-; Add new entries ONLY AT THE END of the list
+; DO NOT ADD ENTRIES TO EXISTING CHUNKS WHICH HAVE BEEN RELEASED TO USERS!
+; Old versions of CLib will plant a ticking time bomb in apps by filling the
+; entries with garbage.
+;
 
         ; C11/C18 atomic routines
         Entry   _kernel_atomic_is_lock_free               , , |_kernel_atomic_is_lock_free$variant|              , unveneered

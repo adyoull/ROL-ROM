@@ -50,7 +50,7 @@
 #include "DOSdirs.h"
 #include "MultiFS.h"
 #include "Statics.h"
-#include "DOSFShdr.h"
+#include "DOSFSHdr.h"
 #include "Accessors.h"
 
 /*-------------------------------------------------------------------------*/
@@ -61,10 +61,10 @@ mapentry    *maplist = NULL ;             /* DOS/RISC OS filetype mapping chain 
 int         discopswi = FileCore_DiscOp;  /* Choice of whether we attempt a DiscOp64 or just DiscOp */
 int         module_flags = 0 ;            /* Global flags */
 
-/* The following are used for parameter returns to the RISC OS world. They
- * are provided as static structures to ensure they are not de-allocated
- * when we leave the C world (since normal variables are allocated from the
- * stack).
+/* The following are used to return parameters whose lifetime needs to
+ * last after a function returns (they are provided as static structures
+ * to ensure they are not de-allocated like normal variables allocated
+ * from the stack are).
  */
 FS_open_block fblock ;
 FS_datestamp  tstamp ;
@@ -85,16 +85,14 @@ FS_free_space fspace ;
 
 static _kernel_oserror *declare_FS(void *privateword)
 {
- _kernel_swi_regs rset ;
  _kernel_oserror *err;
+ int              setting ;
  word             infoblock[9] ; /* nasty constant */
 
  /* Read the CMOS RAM truncate bit state */
- rset.r[0] = OsByte_ReadCMOS;
- rset.r[1] = FileSwitchCMOS;
- if ((err = _kernel_swi(OS_Byte, &rset, &rset)) != NULL)
-  return err;
- if (rset.r[2] & FileSwitchTruncateNamesCMOSBit) {
+ err = _swix(OS_Byte, _INR(0,1)|_OUT(2), OsByte_ReadCMOS, FileSwitchCMOS, &setting) ;
+ if (err) return err ;
+ if (setting & FileSwitchTruncateNamesCMOSBit) {
   dprintf(("","File names will be truncated.\n"));
   module_flags |= TRUNCATE_NAMES;
  } else {
@@ -103,23 +101,18 @@ static _kernel_oserror *declare_FS(void *privateword)
  }
 
  /* register our module as an image filing system */
- /* "OS_FSControl" reason 35 */
- infoblock[0] = (word)0x00000000 ; /* bit27 is only significant flag */
- infoblock[1] = (word)FileType_MSDOSDisc ;
- infoblock[2] = ((word)DOSFS_Open     - (word)Image_RO_Base) ;
- infoblock[3] = ((word)DOSFS_GetBytes - (word)Image_RO_Base) ;
- infoblock[4] = ((word)DOSFS_PutBytes - (word)Image_RO_Base) ;
- infoblock[5] = ((word)DOSFS_Args     - (word)Image_RO_Base) ;
- infoblock[6] = ((word)DOSFS_Close    - (word)Image_RO_Base) ;
- infoblock[7] = ((word)DOSFS_File     - (word)Image_RO_Base) ;
- infoblock[8] = ((word)DOSFS_Func     - (word)Image_RO_Base) ;
+ infoblock[0] = 0x00000000 ; /* bit27 is only significant flag */
+ infoblock[1] = FileType_MSDOSDisc ;
+ infoblock[2] = (word)((unsigned long)dosctl_fsentry_open     - Image_RO_Base) ;
+ infoblock[3] = (word)((unsigned long)dosctl_fsentry_getbytes - Image_RO_Base) ;
+ infoblock[4] = (word)((unsigned long)dosctl_fsentry_putbytes - Image_RO_Base) ;
+ infoblock[5] = (word)((unsigned long)dosctl_fsentry_args     - Image_RO_Base) ;
+ infoblock[6] = (word)((unsigned long)dosctl_fsentry_close    - Image_RO_Base) ;
+ infoblock[7] = (word)((unsigned long)dosctl_fsentry_file     - Image_RO_Base) ;
+ infoblock[8] = (word)((unsigned long)dosctl_fsentry_func     - Image_RO_Base) ;
 
- rset.r[0] = FSControl_RegisterImageFS;
- rset.r[1] = (word)Image_RO_Base ;
- rset.r[2] = ((word)infoblock - (word)Image_RO_Base) ;
- rset.r[3] = (word)privateword ;
-
- return(_kernel_swi(OS_FSControl,&rset,&rset)) ;
+ return _swix(OS_FSControl, _INR(0,3), FSControl_RegisterImageFS,
+              Image_RO_Base, (unsigned long)infoblock - Image_RO_Base, privateword) ;
 }
 
 /*-------------------------------------------------------------------------*/
@@ -145,16 +138,16 @@ static _kernel_oserror *FSSWI_DiscFormat(_kernel_swi_regs *rset,void *privatewor
   *      r3 = format specifier
   * out: r0 = pointer to disc format specification structure (updated)
   */
- _kernel_swi_regs  urset ;
- _kernel_oserror  *rerror = NULL ;
- format_spec      *fspec ;
+ _kernel_swi_regs   urset ;
+ _kernel_oserror   *rerror = NULL ;
+ const format_spec *fspec ;
 
  dprintf(("","DOSFS: FSSWI_DiscFormat: r0 = &%08X, r1 = &%08X, r2 = &%08X, r3 = &%08X\n",
              rset->r[0],rset->r[1],rset->r[2],rset->r[3]));
 
  /* see "format_spec" structure in "MultiFS.h" */
  /* place the desired disk format specification into the referenced structure */
- fspec = &(DOS_formatinfo[DOS_formats[rset->r[3]].findex]) ;
+ fspec = &DOS_formatinfo[DOS_formats[rset->r[3]].findex] ;
  dprintf(("","DOSFS: FSSWI_DiscFormat: found format_spec &%08X\n",(word)fspec)) ;
  (void)memmove((void *)rset->r[0],fspec,sizeof(format_spec)) ;
 
@@ -828,15 +821,6 @@ void fs_service(int service_number,_kernel_swi_regs *rset,void *privateword)
  /* Note: We should NOT perform any IO from these functions */
  switch (service_number)
   {
-   case 0x11 : /* Service_Memory */
-               /* if (rset->r[2] == module base addr) then claim this call */
-               if (rset->r[2] == Image_RO_Base)
-                {
-                 dprintf(("","DOSFS: Service_Memory (0x11): matched\n")) ;
-                 rset->r[1] = Service_Serviced ; /* claim this service */
-                }
-               break ;
-
    case 0x12 : /* Service_StartUpFS */
                select_FS() ;
                break ;
@@ -992,17 +976,17 @@ void fs_service(int service_number,_kernel_swi_regs *rset,void *privateword)
                        finfo->layout_SWI = DOSFS_LayoutStructure ;
                        finfo->layout_r0 = loop ;
                        finfo->flags = EnumFormats_HasFormatParam;
-                       finfo->format_desc = DOS_formats[loop].idtext;
+                       finfo->format_desc = (void *)DOS_formats[loop].idtext;
 
                        /* add this description onto the end of the list */
                        *next = finfo;
                        next = &(finfo->link);
                      } else {
-                       free(finfo->menu_text);
-                       free(finfo);
+                       _kernel_RMAfree(finfo->menu_text);
+                       _kernel_RMAfree(finfo);
                      }
                    } else {
-                    free(finfo);
+                    _kernel_RMAfree(finfo);
                    }
                   }
                }
@@ -1028,7 +1012,7 @@ void fs_service(int service_number,_kernel_swi_regs *rset,void *privateword)
                  */
                 for (loop = 0; (DOS_formats[loop].magic_ID != 0x00); loop++)
                  if (DOS_formats[loop].idtext != NULL)
-                  if (wild_card_compare((char *)rset->r[0],DOS_formats[loop].idtext,ROwcmult,ROwcsing))
+                  if (wild_card_compare((const char *)rset->r[0],DOS_formats[loop].idtext,ROwcmult,ROwcsing))
                    break ;
 
                 if (DOS_formats[loop].magic_ID != 0x00)

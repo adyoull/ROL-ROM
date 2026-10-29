@@ -37,6 +37,7 @@
 #include <string.h>
 #include "kernel.h"
 #include "swis.h"
+#include "Global/ModHand.h"
 
 #include "debug.h"
 
@@ -52,7 +53,7 @@
 #include "toolboxmem.h"
 #define calloc(m,s) toolbox_memory_alloc_c((m)*(s))
 #define free(p) toolbox_memory_free_c(p)
-#define reallocate(b,by) toolbox_memory_extend_c(b,by)
+#define realloc(b,by) toolbox_memory_extend_c(b,by)
 
 typedef struct block
 {
@@ -101,46 +102,18 @@ extern void mem_init (void)
         }
 }
 
-static void *(reallocate)(void *p, int by)
-{
-    /*
-     * own implementation of realloc, cos broken in 3.10
-     */
-
-     DEBUG debug_output ("memory", "Reallocating %p to %d\n", p, by);
-
-    if (p == 0 || by == 0)  /* not like real realloc! */
-        return 0;
-    else
-    {
-        void *newp;
-
-        if (_swix (OS_Module, _IN(0)|_INR(2,3)|_OUT(2),
-                              13,  /* extend RMA block */
-                              p,
-                              by,
-                              &newp
-                  ) != 0)
-        {
-           DEBUG debug_output ("memory", "Failed\n");
-            return 0;
-        }
-        else
-        {
-           DEBUG debug_output ("memory", "Old p %p, new p %p\n", p, newp);
-            return newp;
-        }
-    }
-
-}
-
-
 static void *toolbox_memory_alloc_c(int s)
 {
 	if (memory_sys_flag == memorysys_USE_TOOLBOX)
         	return toolbox_memory_alloc(s);
-	else if (memory_sys_flag == memorysys_USE_OWN_CODE)
-		return (calloc)(s, 1);
+	else if (memory_sys_flag == memorysys_USE_OWN_CODE) {
+		void *block = NULL; /* In case of error */
+
+		DEBUG debug_output ("memory", "Allocating %d\n", s);
+		_swix (OS_Module, _IN(0)|_IN(3)|_OUT(2), ModHandReason_Claim, s, &block);
+		if (block) memset(block, 0, s);
+		return block;
+	}
 	else {
 	        mem_init();
 	        return toolbox_memory_alloc_c(s);
@@ -151,8 +124,10 @@ static void toolbox_memory_free_c(void *p)
 {
 	if (memory_sys_flag == memorysys_USE_TOOLBOX)
         	toolbox_memory_free(p);
-	else if (memory_sys_flag == memorysys_USE_OWN_CODE)
-		(free)(p);
+	else if (memory_sys_flag == memorysys_USE_OWN_CODE) {
+		DEBUG debug_output ("memory", "Freeing block at %p\n", p);
+		_swix (OS_Module, _IN(0)|_IN(2), ModHandReason_Free, p);
+	}
 	else {
 	        mem_init();
 	        toolbox_memory_free_c(p);
@@ -163,8 +138,20 @@ static void *toolbox_memory_extend_c(void *b, int by)
 {
 	if (memory_sys_flag == memorysys_USE_TOOLBOX)
 	        return toolbox_memory_extend(b, by);
-	else if (memory_sys_flag == memorysys_USE_OWN_CODE)
-		return (reallocate)(b, by);
+	else if (memory_sys_flag == memorysys_USE_OWN_CODE) {
+		void *newp;
+
+		DEBUG debug_output ("memory", "Reallocating %p to %d\n", b, by);
+		if (b == 0 || by == 0)  /* not like real realloc! */
+			return NULL;
+		if (_swix (OS_Module, _IN(0)|_INR(2,3)|_OUT(2), ModHandReason_ExtendBlock,
+		                                                b, by, &newp) == NULL) {
+			DEBUG debug_output ("memory", "Old at %p, new %p\n", b, newp);
+			return newp;
+		}
+		DEBUG debug_output ("memory", "Failed\n");
+		return NULL;
+	}
 	else {
 	        mem_init();
 	        return toolbox_memory_extend_c(b, by);
@@ -564,7 +551,7 @@ extern void *mem_extend (void *block, int by)
                   mem__total_size());
 
     /* --- extend existing block --- */
-    if ((b = (mem__Block *)reallocate((void *)b, by)) == 0)
+    if ((b = (mem__Block *)realloc((void *)b, by)) == 0)
         return 0;
 
     /* --- check to see if block has moved, and if so, update pointers --- */
@@ -671,7 +658,7 @@ extern void *mem_extend (void *block, int by)
     old_b = b;
 
     /* --- extend existing block --- */
-    if ((b = (mem__Block *)reallocate((void *)b, by)) == 0)
+    if ((b = (mem__Block *)realloc((void *)b, by)) == 0)
         return 0;
 
     /* --- check to see if block has moved, and if so, update pointers --- */

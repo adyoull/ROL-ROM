@@ -883,7 +883,7 @@ HandleServiceEnumerateScreenModes ROUT
         ADD     r9, r9, r1 ; -> VIDC list
         ; Get X, Y, Hz
         ; Adjust vertical size when two distinct fields
-        LDR     r10, [r9, #VIDCList3_ControlList]
+        LDR     r10, [r9, #VIDCList3_SyncPol]
         TST     r10, #SyncPol_InterlaceFields
         LDR     r10, [r9, #VIDCList3_VertiDisplaySize]
         MOVNE   r10, r10, LSL #1
@@ -992,9 +992,9 @@ HSES_PushedSize * VIDCList3Size + 8*4 + 12 ; VIDC list, 8 words for body of Serv
         STR     r8, [sp, #VIDCList3_PixelDepth]
         ; Vet the mode
         MOV     r0, sp
-        Push    "r2,r3"
+        Push    "r2,r3,r5"
         BL      DoBasicVetMode ; R0-R5 corrupt
-        Pull    "r2,r3"
+        Pull    "r2,r3,r5"
         BEQ     %BT45
         ; Mode supported
         SUBS    r2, r2, #1

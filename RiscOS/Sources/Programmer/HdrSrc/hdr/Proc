@@ -201,6 +201,17 @@ $label
         ; branch over on opposite condition
         DCD     &1A000000 :EOR: Cond_$cond + ((%FT01 - (. + 8))/4)
   ]
+ [ NoARMv3
+        TEQ     r0, r0
+        TEQ     pc, pc
+        ; Discard the SavedCPSR stacked during EntryS, since it's invalid prior to ARMv3
+        ADDNE   sp, sp, #Proc_LocalStack + 4
+ [ "$Proc_RegList" = ""
+        Pull    pc,NE,^
+ |
+        Pull    "$Proc_RegList, pc",NE,^
+ ]
+ ]
  [ Proc_LocalStack <> 0
         ADD     sp, sp, #Proc_LocalStack
  ]
@@ -422,9 +433,10 @@ $label
 
 
 ; *****************************************************************************
-; *** FramLDR/FramSTR macros                                                ***
+; *** FramLDR/FramSTR/FramADR macros                                        ***
 ; *** That let you access the register values stacked on Entry              ***
 ; *** to replace LDR     r1, [sp, #Proc_LocalStack + 1*4]                   ***
+; *** or         ADD     r1,  sp, #Proc_LocalStack + 1*4                    ***
 ; ***                                                                       ***
 ; *** The new macros allow non-continuous regs to be used, and will generate***
 ; *** an error if you try to access a register not stored on the stack      ***
@@ -541,6 +553,12 @@ $label  FramCOM $dstreg,$framereg
         MACRO
 $label  FRAMSTR $dstreg,$cond,$framereg
 $label  FramSTR $dstreg,$cond,$framereg
+        MEND
+
+        MACRO
+$label  FramADR $dstreg,$cond,$framereg
+$label  FramCOM $dstreg,$framereg
+        ADD$cond $dstreg, sp ,#Proc_RegOffset +Fram_SpecRegOffset
         MEND
 ; *****************************************************************************
 

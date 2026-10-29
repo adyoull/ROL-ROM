@@ -16,41 +16,63 @@
 #
 
 COMPONENT     = ToolAction
-OBJS          = main toolact utils
+OBJS          = main toolact
 CMHGDEPENDS   = main
 ROMCDEFINES   = -DROM
-CINCLUDES     = -IOS:,C:tboxlibint,tbox:,C:
+CINCLUDES     = -I${CEXPORTDIR} ${OSINC} ${TBOXINC}
 CUSTOMEXP     = custom
-ROM_DEPEND    = h.ToolAction 
-SA_DEPEND     = h.ToolAction 
 LIBS          = ${TBOXINTLIB}
+SOURCES_TO_SYMLINK = Documents/def/ToolAction
 
 include CModule
+
+ifeq (,${MAKE_VERSION})
+
+# RISC OS / amu case
+
+DEF_TOOLACTION = Documents.def.ToolAction
+PREFIX_HEADER  = .h
+PREFIX_LIBRARY = .o
+VIA_FILE       = -via ViaFile
 
 clean::
 	${RM} h.ToolAction
 	${RM} hdr.ToolAction
+	${RM} ViaFile
+	${XWIPE} DefMod ${WFLAGS}
 
-export: h.ToolAction hdr.ToolAction o.ToolAction
-	${MKDIR} ${CEXPDIR}.h
-	${MKDIR} ${CEXPDIR}.o
-	${MKDIR} ${EXPDIR}.Interface2
-	${CP} h.ToolAction   ${CEXPDIR}.h.ToolAction ${CPFLAGS}
-	${CP} o.ToolAction   ${CEXPDIR}.o.ToolAction ${CPFLAGS}
-	${CP} hdr.ToolAction ${EXPDIR}.Interface2.ToolAction ${CPFLAGS}
-	@echo ${COMPONENT}: header export complete
+else
 
-h.ToolAction: Documents.def.ToolAction
-	${DEFMOD} -h > h.ToolAction < Documents.def.ToolAction
+# Posix / gmake case
 
-hdr.ToolAction: Documents.def.ToolAction
-	${DEFMOD} -hdr > hdr.ToolAction < Documents.def.ToolAction
+DEF_TOOLACTION = Documents/ToolAction.def
+SUFFIX_LIBRARY = .a
+VIA_FILE       = DefMod/*.o
 
-o.ToolAction: Documents.def.ToolAction
+endif
+
+export_hdrs_custom: h.ToolAction hdr.ToolAction
+	${MKDIR} ${CEXPORTDIR}${PREFIX_HEADER}
+	${MKDIR} ${EXPORTDIR}
+	${CP} h.ToolAction   ${CEXPORTDIR}${PREFIX_HEADER}${SEP}ToolAction${SUFFIX_HEADER} ${CPFLAGS}
+	${CP} hdr.ToolAction ${EXPORTDIR}${SEP}ToolAction ${CPFLAGS}
+	@${ECHO} ${COMPONENT}: header export complete
+
+export_libs_custom: o.ToolAction
+	${MKDIR} ${CEXPORTDIR}${PREFIX_LIBRARY}
+	${CP} o.ToolAction   ${CEXPORTDIR}${PREFIX_LIBRARY}${SEP}ToolAction${SUFFIX_LIBRARY} ${CPFLAGS}
+	@${ECHO} ${COMPONENT}: library export complete
+
+h.ToolAction: ${DEF_TOOLACTION}
+	${DEFMOD} -h > h.ToolAction < ${DEF_TOOLACTION}
+
+hdr.ToolAction: ${DEF_TOOLACTION}
+	${MKDIR} hdr
+	${DEFMOD} -hdr > hdr.ToolAction < ${DEF_TOOLACTION}
+
+o.ToolAction: ${DEF_TOOLACTION}
 	${MKDIR} o
-	${DEFMOD} -l -o DefMod < Documents.def.ToolAction
-	${AR} -c -o o.ToolAction -via viafile
-	${RM} viafile
-	${XWIPE} Defmod ${WFLAGS}
+	${DEFMOD} -l -o DefMod < ${DEF_TOOLACTION}
+	${AR} ${ARFLAGS} o.ToolAction ${VIA_FILE}
 
 # Dynamic dependencies:

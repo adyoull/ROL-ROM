@@ -49,7 +49,7 @@ typedef u_char		sa_family_t;
 #endif
 #ifndef _SOCKLEN_T_DECLARED 
 #define _SOCKLEN_T_DECLARED
-typedef u_int32_t	socklen_t;
+typedef int32_t	socklen_t;
 #endif
 
 /*
@@ -124,7 +124,7 @@ struct  linger {
 #define AF_IMPLINK      3               /* arpanet imp addresses */
 #define AF_PUP          4               /* pup protocols: e.g. BSP */
 #define AF_CHAOS        5               /* mit CHAOS protocols */
-#define AF_NS           6               /* XEROX NS protocols */
+#define AF_NETBIOS      6               /* SMB protocols */
 #define AF_ISO          7               /* ISO protocols */
 #define	AF_OSI		AF_ISO
 #define AF_ECMA         8               /* european computer manufacturers */
@@ -162,16 +162,7 @@ struct  linger {
  * Structure used by kernel to store most
  * addresses.
  */
-#ifdef COMPAT_INET4
 struct sockaddr {
-	u_short	sa_family;		/* address family */
-	char	sa_data[14];		/* up to 14 bytes of direct address */
-};
-
-struct nsockaddr {
-#else
-struct sockaddr {
-#endif
 	u_char	sa_len;			/* total length */
 	u_char	sa_family;		/* address family */
 	char	sa_data[14];		/* actually longer; address value */
@@ -214,8 +205,9 @@ struct sockaddr_storage {
 #define PF_IMPLINK      AF_IMPLINK
 #define PF_PUP          AF_PUP
 #define PF_CHAOS        AF_CHAOS
-#define PF_NS           AF_NS
+#define PF_NETBIOS      AF_NETBIOS
 #define PF_ISO          AF_ISO
+#define PF_OSI          AF_ISO
 #define PF_ECMA         AF_ECMA
 #define PF_DATAKIT      AF_DATAKIT
 #define PF_CCITT        AF_CCITT
@@ -231,7 +223,7 @@ struct sockaddr_storage {
 #define	PF_COIP		AF_COIP
 #define	PF_CNT		AF_CNT
 #define	PF_SIP		AF_SIP
-#define	PF_IPX		AF_IPX		/* same format as AF_NS */
+#define	PF_IPX		AF_IPX
 #define PF_RTIP		pseudo_AF_FTIP	/* same format as AF_INET */
 #define PF_PIP		pseudo_AF_PIP
 #define	PF_ISDN		AF_ISDN
@@ -313,21 +305,9 @@ struct sockaddr_storage {
 
 /*
  * Message header for recvmsg and sendmsg calls.
+ * Used value-result for recvmsg, value only for sendmsg.
  */
-#ifdef COMPAT_INET4
 struct msghdr {
-	caddr_t	msg_name;		/* optional address */
-	int	msg_namelen;		/* size of address */
-	struct	iovec *msg_iov;		/* scatter/gather array */
-	int	msg_iovlen;		/* # elements in msg_iov */
-	caddr_t	msg_accrights;		/* access rights sent/received */
-	int	msg_accrightslen;
-};
-
-struct nmsghdr {
-#else
-struct msghdr {
-#endif
         caddr_t msg_name;               /* optional address */
         u_int   msg_namelen;            /* size of address */
         struct  iovec *msg_iov;         /* scatter/gather array */
@@ -389,26 +369,6 @@ struct cmsghdr {
 #define	SCM_CREDS	0x03		/* process creds (struct cmsgcred) */
 
 /*
- * 4.3 compat sockaddr, move to compat file later
- */
-struct osockaddr {
-	u_short	sa_family;		/* address family */
-	char	sa_data[14];		/* up to 14 bytes of direct address */
-};
-
-/*
- * 4.3-compat message header (move to compat file later).
- */
-struct omsghdr {
-	caddr_t	msg_name;		/* optional address */
-	int	msg_namelen;		/* size of address */
-	struct	iovec *msg_iov;		/* scatter/gather array */
-	int	msg_iovlen;		/* # elements in msg_iov */
-	caddr_t	msg_accrights;		/* access rights sent/received */
-	int	msg_accrightslen;
-};
-
-/*
  * howto arguments for shutdown(2), specified by Posix.1g.
  */
 #define	SHUT_RD		0		/* shut down the reading side */
@@ -419,21 +379,21 @@ struct omsghdr {
 
 #include <sys/cdefs.h>
 
-extern int	accept(int, struct sockaddr *, int *);
-extern int	bind(int, const struct sockaddr *, int);
-extern int	connect(int, const struct sockaddr *, int);
-extern int	getpeername(int, struct sockaddr *, int *);
-extern int	getsockname(int, struct sockaddr *, int *);
-extern int	getsockopt(int, int, int, void *, int *);
+extern int	accept(int, struct sockaddr *, socklen_t *);
+extern int	bind(int, const struct sockaddr *, socklen_t);
+extern int	connect(int, const struct sockaddr *, socklen_t);
+extern int	getpeername(int, struct sockaddr *, socklen_t *);
+extern int	getsockname(int, struct sockaddr *, socklen_t *);
+extern int	getsockopt(int, int, int, void *, socklen_t *);
 extern int	listen(int, int);
 extern int	recv(int, void *, size_t, int);
-extern int	recvfrom(int, void *, size_t, int, struct sockaddr *, int *);
+extern int	recvfrom(int, void *, size_t, int, struct sockaddr *, socklen_t *);
 extern int	recvmsg(int, struct msghdr *, int);
 extern int	send(int, const void *, size_t, int);
 extern int	sendto(int, const void *,
-	    size_t, int, const struct sockaddr *, int);
+	    size_t, int, const struct sockaddr *, socklen_t);
 extern int	sendmsg(int, const struct msghdr *, int);
-extern int	setsockopt(int, int, int, const void *, int);
+extern int	setsockopt(int, int, int, const void *, socklen_t);
 extern int	shutdown(int, int);
 extern int	socket(int, int, int);
 extern int	socketpair(int, int, int, int *);

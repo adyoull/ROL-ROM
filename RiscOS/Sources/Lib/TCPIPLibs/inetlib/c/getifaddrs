@@ -27,11 +27,7 @@
  * try-and-error for region size.
  */
 
-/*
- * We currently REQUIRE Internet 5. Maybe have run-time fallback to
- * SIOCGIFCONF?
- */
-#undef COMPAT_INET4
+#undef COMPAT_INET4 /* We REQUIRE Internet 5 because of SIOCGIFCONF */
 
 #define _socket socket
 #define _ioctl  socketioctl

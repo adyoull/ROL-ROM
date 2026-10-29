@@ -29,7 +29,7 @@
  */
 #define PANICBUFLEN	81
 
-#define SOCKTABSIZE	96
+#define SOCKTABSIZE	256
 
 /*
  * function prototypes

@@ -45,7 +45,7 @@
 /***   Function definitions                                                            ***/
 /***                                                                                   ***/
 /*****************************************************************************************/
-int                     PCCardFS_DiscOp(_kernel_swi_regs *);
+int                     Do_DiscOp(_kernel_swi_regs *);
 
 int                     DiscOp__ReadSectors(_kernel_swi_regs *);
 int                     DiscOp__WriteSectors(_kernel_swi_regs *);

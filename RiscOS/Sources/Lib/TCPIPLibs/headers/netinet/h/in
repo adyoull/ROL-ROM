@@ -52,7 +52,7 @@ typedef u_char		sa_family_t;
 #endif
 #ifndef _SOCKLEN_T_DECLARED 
 #define _SOCKLEN_T_DECLARED
-typedef u_int32_t	socklen_t;
+typedef int32_t	socklen_t;
 #endif
 
 /*
@@ -316,18 +316,7 @@ struct in_addr {
 /*
  * Socket address, internet style.
  */
-#ifdef COMPAT_INET4
 struct sockaddr_in {
-	u_short	sin_family;
-	u_short	sin_port;
-	struct	in_addr sin_addr;
-	char	sin_zero[8];
-};
-
-struct nsockaddr_in {
-#else
-struct sockaddr_in {
-#endif
 	u_char	sin_len;
 	u_char	sin_family;
         u_short sin_port;

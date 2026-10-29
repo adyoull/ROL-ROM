@@ -27,7 +27,7 @@ ROMCDEFINES   = -DROM
 CDEFINES      = -D${SYSTEM} ${STYLE}
 CDFLAGS       = -Ddebugging=1
 CMHGDFLAGS    = -Ddebugging=1
-CINCLUDES     = -IC:tboxlibint,tbox:,C:
+CINCLUDES     = -Itbox:,C:
 HDRS          =
 LIBS          = ${TBOXINTLIB} ${WIMPLIB}
 DBG_LIBS      = ${TBOXINTDBGLIB}

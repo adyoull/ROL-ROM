@@ -14,25 +14,18 @@
 #
 # Makefile for International module
 #
-# ***********************************
-# ***    C h a n g e   L i s t    ***
-# ***********************************
-# Date       Name         Description
-# ----       ----         -----------
-# 25-May-94  AMcC         Created.
-# 21-Nov-00  SBF          Added StripDepnd support.
-# 15-Mar-01  SNB          Recreated.
-#
 
 COMPONENT   = International
 TARGET      = Inter
 ROM_SOURCE  = InterBody.s
-RESFSDIR    = ${RESDIR}.Internatio
-HELPSRC     = s.HelpSrc
+RESFSDIR    = ${RESDIR}${SEP}Internatio
+HELPSRC     = HelpSrc
 HEADER1     = Internatio
+ASMCHEADER1 = Internatio
+EXPORTS     = ${C_EXP_HDR}${SEP}${ASMCHEADER1}${SUFFIX_HEADER}
 TOKHELPSRC  = ${TOKENSOURCE}
+SOURCES_TO_SYMLINK = HelpSrc
 
-include StdTools
 include AAsmModule
 
 # Dynamic dependencies:

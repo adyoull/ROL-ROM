@@ -67,10 +67,10 @@ endif
 ifeq ("${COMPONENT}","Debugger")
 include CModule
 
-# We don't want to link to CLib (but link to Linux HAL)
+# We don't want to link to CLib
 ROM_LIBS =
 SA_LIBS  =
-ROM_SYMS = ${PVLIBS}
+ROM_SYMS =
 
 CFLAGS += -apcs /nofp
 else

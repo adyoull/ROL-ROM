@@ -13,6 +13,13 @@
 ; limitations under the License.
 ;
 
+
+; Default to RISC OS 3.60+ internationalisation
+    [ :LNOT: :DEF: international_help
+        GBLL    international_help
+international_help      SETL    {TRUE}
+    ]
+
 ; !Help support
         GBLL    interactive_help
 interactive_help        SETL    {TRUE}

@@ -59,6 +59,8 @@
 ;               7       For EnsureThingIsDirectory. This causes entry into a partition
 ;                       if a partition itself is specified. DoBusinessToPath ignores
 ;                       this flag bit.
+;               8       File length not required (use fsfile_ReadInfoNoLen if
+;                       possible)
 ;       r6 = Place to put linked special field
 ;
 ; Out
@@ -82,6 +84,7 @@ TopPath_DontMindNuls    *       1:SHL:4
 TopPath_Canonicalise    *       1:SHL:5
 TopPath_NoWildCards     *       1:SHL:6
 TopPath_WantPartition   *       1:SHL:7
+TopPath_NoLen           *       1:SHL:8
 
         ^       0, sp
 FSPath_Context  #       4
@@ -323,7 +326,13 @@ TopPath_DoBusinessToPathFSPrefix Entry "r0-r9",:INDEX:TopPath_ContextSize
         B       %FT60
 
 40
+        LDR     r14, [sp, #Proc_LocalStack + 5*4]
+        TST     r14, #TopPath_NoLen
+        Push    "r7"
+        MOVEQ   r7, #fsfile_ReadInfo
+        MOVNE   r7, #fsfile_ReadInfoNoLen
         BL      EnsureObjectCommon      ; (r1,r6,fscb)->(r0-r6,fscb)
+        Pull    "r7"
  [ debugpath
         BVC     %FT01
         DLINE   "Error from EnsureObjectCommon"
@@ -383,7 +392,13 @@ TopPath_DoBusinessToPathFSPrefix Entry "r0-r9",:INDEX:TopPath_ContextSize
  [ debugheapK
         CheckLinkedHeapBlock r1,F
  ]
+        LDR     r14, [sp, #Proc_LocalStack + 5*4]
+        TST     r14, #TopPath_NoLen
+        Push    "r7"
+        MOVEQ   r7, #fsfile_ReadInfo
+        MOVNE   r7, #fsfile_ReadInfoNoLen
         BL      EnsureCanonicalObject
+        Pull    "r7"
         BVS     %FT70                   ; Once again go around for another go if bad
 
         ; Reject anything but pure files
@@ -524,13 +539,13 @@ TopPath_DoBusinessForDirectoryRead Entry "r0,r2,r3,r4,r5,r6"
 
         ; nul-filename passed in - default to relativity indicator
         ; This avoids the silly "Directory '' not found" error
-        TST     r5, #1
+        TST     r5, #TopPath_RelativeToLib
         ADREQ   r1, %FT97
         ADRNE   r1, %FT98
 
 10
         ADR     r4, FullFilename
-        ORR     r5, r5, #TopPath_DontMindNuls
+        ORR     r5, r5, #TopPath_DontMindNuls :OR: TopPath_NoLen
         ADR     r6, SpecialField
         BL      TopPath_DoBusinessToPath
         EXIT    VS
@@ -654,7 +669,7 @@ TopPath_CopyCleanTransAndPoliceWithError Entry "r0,r1,r2,r4,r5,r6"
         MOV     r0, r1
         MOV     r1, sp
         ORR     r2, r5, #2_011 :SHL: 29
-        fvSWI   XOS_GSTrans
+        SWI     XOS_GSTrans
         BLVS    CopyErrorExternal
         BVS     %FT85
 

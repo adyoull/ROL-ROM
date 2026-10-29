@@ -1441,8 +1441,8 @@ checkiconbarpop
         TEQ     R14, #0
         Pull    "R0, PC", EQ    ; don't bring to front if configured off
 
-        CMP     R1, #20         ; are we at the bottom of the screen?
-        Pull    "R0, PC", HI
+        TEQ	R1,#0		; are we at the bottom of the screen?
+	Pull	"R0,PC",NE
 
       [ Autoscr
         ; Don't bring to front if autoscrolling
@@ -1473,10 +1473,10 @@ checkiconbarpop
 	Pull	"R0,PC"
 
 ; Icon bar is delaying
-20	CMP	R1,#25
-	MOVHI	R14,#pop_Back
-	STRHI	R14,iconbar_pop_state
-	Pull	"R0,PC",HI
+20	TEQ	R1,#0
+	MOVNE	R14,#pop_Back
+	STRNE	R14,iconbar_pop_state
+	Pull	"R0,PC",NE
 	SWI	XOS_ReadMonotonicTime
 	LDR	R14,iconbar_pop_time
 	CMP	R0,R14
@@ -2023,8 +2023,9 @@ cantchange
 ; obtain 'button type' of user icon
 ;
 01      CMP     R4,#nullptr
-        LDREQ   R5,[handle,#w_workflags]; look up work area button type
-        LDRNE   R5,[handle,#w_icons]
+        Abs     R14,R3
+        LDREQ   R5,[R14,#w_workflags]   ; look up work area button type
+        LDRNE   R5,[R14,#w_icons]
         ADDNE   R5,R5,#i_flags
         LDRNE   R5,[R5,R4,ASL #i_shift] ; R5 = flag word
 ;
@@ -3449,11 +3450,25 @@ nullexit
 
 triggercallbacks
         ; No null events to deliver, so try triggering callbacks
+      [ UseLeaveOS
         SWI     XOS_LeaveOS
-        TEQVSP  pc, #0
+      |
+      [ Medusa
+        MRS     r0, CPSR
+        BIC     r0, r0, #&F             ; drop to same 32-bitness of USR mode
+        MSR     CPSR_c, r0
+      |
+        TEQP    pc, #0
+        NOP
+      ]
         SWI     XOS_IntOn               ; callbacks will be triggered on exit
+<<<<<<< port
         SWI     OS_EnterOS
         BL      powersave_tick
+=======
+      ]
+        SWI     XOS_EnterOS
+>>>>>>> rool
         B       repollwimp
 
 ;-----------------------------------------------------------

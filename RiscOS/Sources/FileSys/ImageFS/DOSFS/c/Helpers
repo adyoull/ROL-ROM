@@ -23,6 +23,7 @@
 #include "kernel.h"
 #include "swis.h"
 #include "Global/FileTypes.h"
+#include "Global/ModHand.h"
 #include "Interface/MimeMap.h"
 #include "Interface/HighFSI.h"
 #include "DebugLib/DebugLib.h"
@@ -195,7 +196,7 @@ void update_loadexec(DOS_direntry *dentry,word ld,word ex)
  *      gptr -> wildcarded object name (NULL terminated)
  * out: boolean flag - TRUE (matched) - FALSE (failed match)
  */
-int wild_card_compare(char *fptr, char *gptr, char wcmult, char wcsing)
+int wild_card_compare(const char *fptr, const char *gptr, char wcmult, char wcsing)
 {
 
 // dprintf(("","WCC: fptr = \"%s\", gptr = \"%s\"\n",fptr,gptr));
@@ -329,3 +330,38 @@ unsigned char RISCOStoDOSattributes(word ROSattr)
  return(aval) ;
 }
 
+/*---------------------------------------------------------------------------*/
+/* A handful of RMA alloc bits */
+
+void *_kernel_RMAalloc(size_t size)
+{
+  void *p = NULL ; /* In case of error, or 0 size request */
+  if (size != 0)
+    _swix(OS_Module, _IN(0)|_IN(3)|_OUT(2), ModHandReason_Claim, size, &p) ;
+  return p ;
+}
+
+void _kernel_RMAfree(void *p)
+{
+  if (p != NULL)
+    _swix(OS_Module, _IN(0)|_IN(2), ModHandReason_Free, p) ;
+}
+
+/*---------------------------------------------------------------------------*/
+/* Unaligned word access */
+
+void writeWORD(void *address, word datavalue)
+{
+  if (((word)address & 3) == 0)
+    *(word *)address = datavalue ; /* Word aligned case */
+  else
+    *(__packed volatile word *)address = datavalue ;
+}
+
+word loadWORD(const void *address)
+{
+  if (((word)address & 3) == 0)
+    return *(word *)address ; /* Word aligned case */
+  else
+    return *(__packed volatile word *)address ;
+}

@@ -62,9 +62,6 @@ DRIVER__SCSIUserOp         #        1                      ; 36
 
 ;***************************************************************************
 
-OAK                   *       1
-ACORN                 *       0
-
 ON * 1
 OFF * 0
 
@@ -73,6 +70,11 @@ debug        * OFF              ; prints debugging information
 commanddebug * OFF              ; Keeps a list of SWI's called
 
 CheckConfiguredDrives   * OFF   ; don't start up if no drives configured
+
+ [ :LNOT::DEF:standalone
+                GBLL standalone
+standalone      SETL {FALSE}
+ ]
 
 ;------------------------------------------------------------------
 

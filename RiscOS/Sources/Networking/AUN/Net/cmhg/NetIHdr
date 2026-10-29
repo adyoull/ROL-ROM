@@ -85,5 +85,5 @@ swi-decoding-table:     Econet,
                         InetRxDirect, EnumerateMap, EnumerateTransmit,
                         HardwareAddresses, NetworkParameters
 
-irq-handlers:           tick_entry/tick_handler,
+generic-veneers:        tick_entry/tick_handler,
                         callb_entry/callb_handler

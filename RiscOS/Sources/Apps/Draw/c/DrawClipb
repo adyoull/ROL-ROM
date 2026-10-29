@@ -648,9 +648,9 @@ void draw_clipboard_paste(diagrec *diag, viewrec *vuue)
     mouseD.y = selbound.y0;
   }
   else
-  { /*Get destination pointer location*/
-    wimp_get_point_info(&mouse);
-    wimp_get_wind_state(vuue->w, &r);
+  { /*Get destination pointer location, saved earlier*/
+    mouse = vuue->mouse;
+    r = vuue->wind;
     draw_displ_scalefactor = vuue->zoomfactor;
 
     draw_make_origin(&org, &r.o.box, &r.o.x);

@@ -201,7 +201,7 @@ Read_BlockSize
         MOV     r2, #NULL
         addr    r3, anull
         ADR     r4, FullFilename
-        MOV     r5, #0
+        MOV     r5, #TopPath_NoLen
         ADR     r6, SpecialField
         BL      TopPath_DoBusinessToPath
         SwiExit VS
@@ -324,7 +324,7 @@ Load_UnrecognisedFile
         BL      ReadActionVariable      ; Leaves r0 -> action vbl (pushed)
         BVS     JunkStringsOSFileExit
 
-        fvSWI   XOS_CLI
+        SWI     XOS_CLI
         BLVS    CopyErrorExternal
 
         ADR     r0, ActionVariable
@@ -400,7 +400,7 @@ StampSetTypeFileOp
         MOV     r2, #NULL
         addr    r3, anull
         ADR     r4, FullFilename
-        MOV     r5, #0
+        MOV     r5, #TopPath_NoLen
         ADR     r6, SpecialField
         BL      TopPath_DoBusinessToPath
         SwiExit VS
@@ -464,7 +464,7 @@ DeleteCreateFileOp
         ADR     r4, FullFilename
         TEQ     r7, #OSFile_Delete
         MOVEQ   r5, #TopPath_NoWildCards
-        MOVNE   r5, #TopPath_NoMultiParts :OR: TopPath_NoWildCards
+        MOVNE   r5, #TopPath_NoMultiParts :OR: TopPath_NoWildCards :OR: TopPath_NoLen
         ADR     r6, SpecialField
         BL      TopPath_DoBusinessToPath
         ADDVS   sp, sp, #4*4
@@ -513,7 +513,7 @@ SaveFileOp
         MOV     r2, #NULL
         addr    r3, anull
         ADR     r4, FullFilename
-        MOV     r5, #TopPath_NoMultiParts :OR: TopPath_NoWildCards
+        MOV     r5, #TopPath_NoMultiParts :OR: TopPath_NoWildCards :OR: TopPath_NoLen
         ADR     r6, SpecialField
         BL      TopPath_DoBusinessToPath
         ADDVS   sp, sp, #4*4
@@ -526,7 +526,6 @@ SaveFileOp
 
 UpdatingJunkStringsOSFileExit
         ; Frame contains r0-r5, r6-r10
-        BIC     r0, r0, #object_image
         STR     r0, [fp]
         ADD     r14, fp, #2 * 4
         STMIA   r14, {r2,r3,r4,r5}
@@ -557,7 +556,7 @@ WriteInfoFileOp
         MOV     r2, #NULL
         addr    r3, anull
         ADR     r4, FullFilename
-        MOV     r5, #0
+        MOV     r5, #TopPath_NoLen
         ADR     r6, SpecialField
         BL      TopPath_DoBusinessToPath
         ADDVS   sp, sp, #3*4

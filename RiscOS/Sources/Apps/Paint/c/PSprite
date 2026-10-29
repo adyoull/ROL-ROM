@@ -82,6 +82,7 @@
 #include "main.h"
 #include "SprWindow.h"
 #include "PSprite.h"
+#include "PaintLib.h"
 #include "ToolWindow.h"
 #include "Tools.h"
 #include "ColourPanel.h"
@@ -167,6 +168,33 @@ BOOL psprite_hastruecolpal (main_sprite *sprite)
   return MIN (addr->image, addr->mask) == truecolpalsize + 44;
 }
 
+/*************************************
+ * Is the palette entirely greyscale *
+ *************************************/
+
+BOOL psprite_hasgreypal (main_sprite *sprite)
+
+{ sprite_header *s = psprite_address (sprite);
+  int i, entries = (MIN (s->image, s->mask) - spPalette) / (2 * sizeof (unsigned int));
+  unsigned int *palette;
+
+  /* if no palette, might not be greyscale */
+  if (entries == 0) return FALSE;
+
+  /* if has a palette, check that all non-flashing entries are grey tones (R==G==B) */
+  palette = (unsigned int *)(s + 1);
+  for (i = 0; i < entries; i++)
+    if ((palette[i*2] ^ palette[i*2] << 8) >> 16 != 0) return FALSE; /* not a grey shade */
+
+  /* for 1bpp & 2bpp also require ascending shades of grey as default colours are monochrome */
+  if (entries < 16)
+  { for (i = 1; i < entries; i++)
+      if (((palette[(i-1)*2]) >> 8) > (palette[i*2] >> 8)) return FALSE; /* descends */
+  }
+
+  return TRUE;
+}
+
 /********************************
  * Has the sprite got a mask    *
  ********************************/
@@ -229,6 +257,16 @@ BOOL psprite_havealphachannels (void)
 
 { /* Check if 32k-colour alpha channels are supported, as 4k colour may be unavailable */
   return bbc_modevar (0x78508051u, bbc_Log2BPP) != 5;
+}
+
+/************************************************************************************
+ * Does the OS support Medusa extensions (256 entry palette, BGR555/BGR888 sprites) *
+ ************************************************************************************/
+
+BOOL psprite_havemedusa (void)
+
+{ /* Passing a sprite type on OS 3.10 gives C set */
+  return bbc_modevar (SpriteType_New32bpp << 27 | 1, bbc_Log2BPP) != -1;
 }
 
 /********************************
@@ -495,7 +533,7 @@ main_sprite *psprite_new (int offset, int spriteno, main_file *parent)
   sprite->gcol2.alpha  = 255;
   sprite->gcol2.ecf    = FALSE;
 
-  for (i = 0; i < toolspacesize; i++) sprite->toolspace [i] = 0;
+  for (i = 0; i < TOOLSPACESIZE; i++) sprite->toolspace [i] = 0;
   ftracef2 ("0x%X->toolspace [0]: 0x%X\n", sprite, sprite->toolspace [0]);
   for (i = 0; i < 4; i++) sprite->ECFs [i].sarea = NULL;
 
@@ -644,7 +682,7 @@ static int Current_Palette [256];
     ftracef (NULL, 0, "} smode %d, table2 {", ttab->smode);
     for (i = 0; i < ttab->ttab2_size; i++)
       ftracef (NULL, 0, i == 0? "%d": ", %d", ttab->table2 [i]);
-    ftracef (NULL, 0, "} dlog2bpp %d\n", ttab->dlog2bpp);
+    ftracef (NULL, 0, "} dlog2bpp %d\n", ttab->d.log2bpp);
   }
 #else
   #define Trace_Ttab(ttab) ((void) 0)
@@ -744,7 +782,7 @@ main_ttab *psprite_ttab_for_sprite (main_sprite *sprite, int dmode,
     /*If the table already exists, reuse it.*/
     ftracef0 ("looking for table\n");
     for (tb = tbchain; tb != NULL; tb = tb->link)
-      if (tb->smode == smode && tb->dlog2bpp == dlb_bpp && tb->dncolour == dncolour && tb->dmodeflags == dmodeflags && tb->spalsize == spalsize &&
+      if (tb->smode == smode && tb->d.log2bpp == dlb_bpp && tb->d.ncolour == dncolour && tb->d.modeflags == dmodeflags && tb->spalsize == spalsize &&
           tb->transfunc == transfunc && (!tb->transfunc || memcmp (tb->workspace, workspace, sizeof (tb->workspace)) == 0) &&
           (sbpp <= 8? memcmp (tb->spal, spal,    4 << sbpp) == 0: TRUE) &&
           (dbpp <= 8? memcmp (tb->dpal, destpal, 4 << dbpp) == 0: TRUE))
@@ -895,9 +933,9 @@ main_ttab *psprite_ttab_new (main_sprite *sprite, int dmode, int *dpal,
     else
       tb->spal = 0;
 
-    tb->dlog2bpp = dlb_bpp;
-    tb->dncolour = dncolour;
-    tb->dmodeflags = dmodeflags;
+    tb->d.log2bpp = dlb_bpp;
+    tb->d.ncolour = dncolour;
+    tb->d.modeflags = dmodeflags;
     if (dbpp <= 8)
     { if (!flex_alloc ((flex_ptr) &tb->dpal, 4 << dbpp))
       { tb->dpal = 0;
@@ -1090,10 +1128,12 @@ os_error *psprite_set_default_translations (void)
     }
   }
   else
-  {
+  { wimp_paletteword entry;
     int black,white;
-    os_swi3r(ColourTrans_ReturnColourNumberForMode,0,-1,-1,&black,NULL,NULL);
-    os_swi3r(ColourTrans_ReturnColourNumberForMode,0xffffff00,-1,-1,&white,NULL,NULL);
+    entry.word = 0x00000000; /* Black */
+    colourtran_return_colourformode (entry, -1, (wimp_paletteword *)-1, &black);
+    entry.word = (int)0xFFFFFF00; /* White */
+    colourtran_return_colourformode (entry, -1, (wimp_paletteword *)-1, &white);
     if (mode_bpp == 16)
     { *(short *) &ecfstring [12] = *(short *) &ecfstring [16] = white;
       *(short *) &ecfstring [14] = *(short *) &ecfstring [18] = black;
@@ -1117,6 +1157,112 @@ os_error *psprite_set_default_translations (void)
   #endif
 
   return error;
+}
+
+/***************************************************
+ *  Try to find a more backwards compatible mode   *
+ *  word than the equivalent one proposed          *
+ ***************************************************/
+
+unsigned int psprite_reduce_mode_word (unsigned int mode)
+
+{ int type, xeig, yeig, xres, yres;
+  ftracef1("Try to reduce mode %x\n", mode);
+  if ((mode & 0x780FF00F) == 0x78000001)
+  { /* RISC OS 5 TBGR data format */
+    type = (mode >> 20) & 0x7F;
+    if ((type >= 1 && type <= 6) || type == SpriteType_New64K)
+    { /* Reformulate this as RISC OS 3.50 compatible */
+      xeig = (mode >> 4) & 3;
+      yeig = (mode >> 6) & 3;
+      mode = (mode & 0x80000000u) | (type << 27) | 1 |
+             ((180 >> xeig) << 1) | ((180 >> yeig) << 14);
+      ftracef1(" -> reduced to 3.50 compat %x\n", mode);
+    }
+  }
+  type = (mode >> 27) & 0xF;
+  if (mode >= 256u && type >= 1 && type <= 4)
+  { /* RISC OS 3.50 'new' sprite 1/2/4/8bpp */
+    xres = (mode >> 1) & 0x1FFF;
+    yres = (mode >> 14) & 0x1FFF;
+    if ((xres == yres && (xres == 90 || xres == 45)) ||
+        (xres == 90 && yres == 45))
+    { /* Reformulate this as a mode number */
+      int *table = modes_1x2;
+      if (xres == yres) table = (xres == 45) ? modes_2x2
+                                             : modes_1x1;
+      if (table [type - 1] != -1)
+      { mode = table [type - 1];
+        ftracef1(" -> reduced to numbered %x\n", mode);
+      }
+    }
+  }
+  return mode; /* Possibly unchanged */
+}
+
+/***************************************************
+ *  Change the bits per pixel storage used by an   *
+ *  on/off mask, the source and destination masks  *
+ *  are known to be different representations      *
+ ***************************************************/
+
+void psprite_resample_onoffmask (int *dst, int dbpp, const int *src, int sbpp,
+                                 const sprite_header *header)
+
+{ int y, x, ilb_bpp = bbc_modevar (header->mode, bbc_Log2BPP);
+  int sbits, dbits, smask, dmask;
+  unsigned int sword = 0, dword = 0;
+
+  smask = (1 << sbpp) - 1;
+  dmask = (int)(1u << 31) >> (dbpp - 1);
+  ftracef2 ("Resample on/off mask using src=%x and dst=%x masks\n", smask, dmask);
+
+  for (y = 0; y <= header->height; y++)
+  { /* There's never any lefthand wastage to consider here because
+     * either a) the src is a 'new' sprite
+     *        b) the dst is 'new' and the caller removed src wastage
+     * Count rows in bits, convert to a word boundary; since this
+     * is a mask it's OK to ignore rbit because the mask state after
+     * rbit is never displayed.
+     */
+    sbits = 0;
+    dbits = 32;
+
+    /* Upper limit should be based on image pixels not available mask bits due
+     * to possible rounding up. Example: a 9px image @ 8bpp is maximum 12 bytes
+     * of mask (image is word aligned) not 32 bytes (due to mask alignment).
+     */
+    x = (header->width + 1) << (5 - ilb_bpp);
+    while (x)
+    { /* Check for exhausted input word */
+      if ((sbits & 31) == 0)
+      { sword = *src;
+        src++;
+      }
+      /* Convert one more src mask pixel to a dst mask pixel */
+      dword = dword >> dbpp;
+      if (sword & smask)
+        dword |= dmask;
+      else
+        dword &= ~dmask;
+      sword = sword >> sbpp;
+      sbits += sbpp;
+      /* Check for full output word */
+      dbits -= dbpp;
+      if (dbits == 0)
+      { *dst = dword;
+        dst++;
+        dbits = 32;
+      }
+      x--;
+    }
+    /* Flush partial buffered output word */
+    if (dbits < 32)
+    { dword = dword >> dbits;
+      *dst = dword;
+      dst++;
+    }
+  }
 }
 
 /****************************************************
@@ -1396,8 +1542,8 @@ BOOL psprite_read_size (main_sprite *sprite, sprite_info *infoblock)
  *  Plot sprite at coordinate given                  *
  *   using sprites colour table, and scaled by       *
  *   sprites modescale*given scaling.                *
- *   same parameters as ppsprite_plot_scaled_centred *
- *   new 2007 CG                                     *
+ *   Also handles mask, translucent, colour mapped   *
+ *   plotting compared with psprite_plot_scaled().   *
  ****************************************************/
 
 os_error *psprite_plot_scaled_m (int x, int y, main_sprite *sprite,
@@ -1483,89 +1629,6 @@ os_error *psprite_plot_scaled_m (int x, int y, main_sprite *sprite,
     regs.r[7] = 0;
   }
   regs.r[5] = flags;
-  error = os_swix (OS_SpriteOp, &regs);
-  ftracef0 ("putting sprite scaled ... done\n");
-
-#ifdef DUMPING
-  if (error != NULL)
-  { Dump_Ttab (sprite->transtab);
-  }
-#endif
-
-  return error;
-}
-
-/***************************************************
- *  Plot sprite centred at coordinate given        *
- *   using sprites colour table, and scaled by     *
- *   sprites modescale*given scaling               *
- ***************************************************/
-
-os_error *psprite_plot_scaled_centred (int x, int y, main_sprite *sprite,
-    main_scaling_block *scale, int mode, int maskreally)
-
-{ sprite_info infoblock;
-  main_scaling_block scaling;
-  os_error *error = NULL;
-  os_regset regs;
-  int op, flags = 0;
-  char *table = NULL;
-
-  ftracef1 ("psprite_plot_scaled_centred \"%.12s\"\n",
-      psprite_address (sprite)->name);
-  psprite_read_size (sprite, &infoblock);
-
-  scaling.scale_xmul = sprite->mode.scale_xmul*scale->scale_xmul;
-  scaling.scale_xdiv = sprite->mode.scale_xdiv*scale->scale_xdiv;
-  scaling.scale_ymul = sprite->mode.scale_ymul*scale->scale_ymul;
-  scaling.scale_ydiv = sprite->mode.scale_ydiv*scale->scale_ydiv;
-
-  infoblock.width  *= scale->scale_xmul;
-  infoblock.height *= scale->scale_ymul;
-  infoblock.width  /= scale->scale_xdiv*2;
-  infoblock.height /= scale->scale_ydiv*2;
-
-  Trace_Ttab (sprite->transtab);
-
-  if (!maskreally)
-  { op = 512 | 52;
-
-    flags = mode | 1 << 3 /*use mask if present*/ |
-        1 << 5 /*ttab is wide*/; /*JRC 30th Jan 1995*/
-#ifdef TRACE
-    if (sprite->transtab == NULL)
-    { ftracef0 ("ERROR sprite->transtab is NULL!\n");
-      return NULL;
-    }
-#endif
-    table = sprite->transtab->table;
-  }
-  else
-  { op = 512 | 50;
-    flags = mode;
-    table = NULL;
-  }
-
-  ftracef0 ("putting sprite scaled ...\n");
-  ftracef1 ("R0 0x%X\n", op);
-  ftracef1 ("R1 0x%X\n", sprite->file->spritearea);
-  ftracef1 ("R2 0x%X\n", psprite_address (sprite));
-  ftracef1 ("R3 0x%X\n", x - infoblock.width);
-  ftracef1 ("R4 0x%X\n", y - infoblock.height);
-  ftracef1 ("R5 0x%X\n", flags);
-  ftracef1 ("R6 0x%X\n", &scaling);
-  ftracef1 ("R7 0x%X\n", table);
-  ftracef4 ("factors (%d:%d, %d:%d)\n", scaling.scale_xmul,
-      scaling.scale_xdiv, scaling.scale_ymul, scaling.scale_ydiv);
-
-  regs.r[0] = op;
-  regs.r[1] = (int)sprite->file->spritearea;
-  regs.r[2] = (int)psprite_address (sprite);
-  regs.r[3] = x - infoblock.width;
-  regs.r[4] = y - infoblock.height;
-  regs.r[5] = flags;
-  regs.r[6] = (int)&scaling;
-  regs.r[7] = (int)table;
   error = os_swix (OS_SpriteOp, &regs);
   ftracef0 ("putting sprite scaled ... done\n");
 
@@ -2833,7 +2896,7 @@ static menu calculate_menu_position(menu mn, wimp_mousestr *m)
   wimpt_complain(wimp_get_icon_info(m->w, m->i, &icon));
 
   winfo.w = m->w;
-  wimp_get_wind_info((wimp_winfo *)((uintptr_t)&winfo | 1 /* No icons */));
+  paintlib_get_wind_info(&winfo);
 
   wimp_get_wind_state(m->w, &state);
   x = (state.o.x + state.o.box.x0 + icon.box.x1 + 64) - (winfo.info.scx * 2);
@@ -2906,7 +2969,7 @@ static void create_menu_handler( void *handle, char *items)
   handle = handle;
   BOOL extd_16bpp = Have4k64k ();
   /*Check for Medusa hardware and up (supports colours > 256).*/
-  BOOL gt256cols = (bbc_modevar (6 << 27 | 1, bbc_Log2BPP) != -1);
+  BOOL gt256cols = psprite_havemedusa ();
   BOOL havealphachannels = psprite_havealphachannels ();
   BOOL havealphamasks = psprite_havealphamasks ();
 
@@ -3201,8 +3264,6 @@ static void make_popup_menus (void)
 { char init_colours[255];
   char init_palette[255];
   char init_transparency[255];
-  char *msg;
-  int i = 0, len;
 
   ftracef0 ("make_popup_menus\n");
 
@@ -3216,85 +3277,12 @@ static void make_popup_menus (void)
     menu_dispose (&transparency_menu, 0);
 
   /* Read menu text from Messages */
-  strcpy (init_colours, "");
-  strcpy (init_palette, "");
-  strcpy (init_transparency, "");
-
-  i = 0;
-  len = 0;
-
-  while (i < 100)
-  { char tag[9];
-    sprintf (tag, "NEWCOL%d", i);
-    msg = msgs_lookup (tag);
-    if (!msg || strcmp (msg, tag) == 0)
-      break;
-    len += strlen (msg) + 1;
-    if (len >= 255)
-    { werr (TRUE, "Colours menu items text too long.");
-      break;
-    }
-    strcat (init_colours, msg);
-    strcat (init_colours, ",");
-    i++;
-  }
-  /* Remove the trailing comma */
-  if (len > 0)
-    init_colours[len - 1] = '\0';
-
-  i = 0;
-  len = 0;
-
-  while (i < 100)
-  { char tag[9];
-    sprintf (tag, "NEWPAL%d", i);
-    msg = msgs_lookup (tag);
-    if (!msg || strcmp (msg, tag) == 0)
-      break;
-    /* Allow a | separator. Remove comma, if found */
-    if (msg[0] == '|' && len > 0)
-    { init_palette[len - 1] = '\0';
-      len--;
-    }
-    len += strlen (msg) + 1;
-    if (len >= 255)
-    { werr (TRUE, "Palette menu items text too long.");
-      break;
-    }
-    strcat (init_palette, msg);
-    strcat (init_palette, ",");
-    i++;
-  }
-  /* Remove the trailing comma */
-  if (len > 0)
-    init_palette[len - 1] = '\0';
-
-  i = 0;
-  len = 0;
-
-  while (i < 100)
-  { char tag[9];
-    sprintf (tag, "NEWTRA%d", i);
-    msg = msgs_lookup (tag);
-    if (!msg || strcmp (msg, tag) == 0)
-      break;
-    /* Allow a | separator. Remove comma, if found */
-    if (msg[0] == '|' && len > 0)
-    { init_transparency[len - 1] = '\0';
-      len--;
-    }
-    len += strlen (msg) + 1;
-    if (len >= 255)
-    { werr (TRUE, "Transparency menu items text too long.");
-      break;
-    }
-    strcat (init_transparency, msg);
-    strcat (init_transparency, ",");
-    i++;
-  }
-  /* Remove the trailing comma */
-  if (len > 0)
-    init_transparency[len - 1] = '\0';
+  if (make_menustring_from_msgs ("NEWCOL", init_colours, sizeof (init_colours)))
+    werr (TRUE, "Colours menu items text too long.");
+  if (make_menustring_from_msgs ("NEWPAL", init_palette, sizeof (init_palette)))
+    werr (TRUE, "Palette menu items text too long.");
+  if (make_menustring_from_msgs ("NEWTRA", init_transparency, sizeof (init_transparency)))
+    werr (TRUE, "Transparency menu items text too long.");
 
   ftracef1 ("Colours menu string: '%s'.\n", init_colours);
   ftracef1 ("Palette menu string: '%s'.\n", init_palette);
@@ -3309,8 +3297,6 @@ static void make_popup_menus (void)
   /* We don't set menu flags here. They will be handled afterwards. */
 
   event_attachmenumaker (dbox_syshandle (Create), alter_popup_menu, create_menu_handler, NULL);
-
-  return;
 }
 
 /* this function will close the create dbox if it the window
@@ -3969,9 +3955,8 @@ void psprite_create_show (main_window *window, BOOL auto_open,
   menu_setflags(palette_menu, 2, selected_palette == palette_type_colour, selected_colours > 256);
   menu_setflags(palette_menu, 3, selected_palette == palette_type_greyscale, selected_colours > 256);
 
-  ftracef1 ("bbc_modevar (6 << 27 | 1, bbc_Log2BPP) %d\n",
-      bbc_modevar (6 << 27 | 1, bbc_Log2BPP));
-  if (bbc_modevar (6 << 27 | 1, bbc_Log2BPP) == -1)
+  ftracef1 ("Do %shave Medusa extensions\n", psprite_havemedusa () ? "" : "not ");
+  if (!psprite_havemedusa ())
   { /*This is not Medusa hardware - shade colours > 256.*/
     menu_setflags(colours_menu, 6, 0, 1); /*32k*/
     menu_setflags(colours_menu, 8, 0, 1); /*16M*/
@@ -4065,6 +4050,238 @@ char *psprite_get_colours(int mode)
   return ncol;
 }
 
+/* Fill a textual description of the given sprite        *
+ * suitable for a full info display.                     *
+ * When 'labelled' is true the text for mask/palette is  *
+ * phrased as though placed alongside a label            */
+
+void psprite_describe_sprite (psprite_description *desc, main_sprite *spr, BOOL labelled)
+{ psprite_info info;
+  transparency_type tt;
+  char temp[64];
+  int  modeflags, colours, alphabits, type;
+  BOOL numbered;
+  const char *token;
+
+  ftracef0 ("psprite_describe_sprite\n");
+  psprite_read_full_info (spr, &info);
+
+  /* Name */
+  strcpy (desc->name, info.name);
+
+  /* Width and height */
+  sprintf (desc->width, (info.width == -1) ? "?" : "%d", info.width);
+  sprintf (desc->height, (info.height == -1) ? "?" : "%d", info.height);
+  desc->swidth = info.width;
+  desc->sheight = info.height;
+
+  /* Colours */
+  numbered = ((unsigned) info.mode) < 256u; /* Old style numbered mode */
+  strcpy (temp, psprite_get_colours (info.mode));
+
+  /* Attempt to extract the mode flags manually, so that we can display     *
+   * somewhat sensible information even if the kernel doesn't recognise the *
+   * format. E.g. prior to full CMYK support in the kernel+SpriteExtend,    *
+   * RISC OS 5 will report CMYK sprites as being RGB                        */
+  if (numbered)
+  { /* Mode number - ask the OS, just in case something special */
+    modeflags = bbc_modevar (info.mode,bbc_ModeFlags);
+  }
+  else if (((info.mode >> 27) & 15) == SpriteType_RISCOS5)
+  { /* RISC OS 5 mode word */
+    modeflags = info.mode & 0xff00;
+  }
+  else
+  { /* RISC OS 3.5 mode word */
+    if (((info.mode >> 27) & 15) == SpriteType_CMYK)
+      modeflags = ModeFlag_DataFormatFamily_Misc;
+    else
+      modeflags = 0;
+  }
+  colours = colours_count (spr);
+  if ((modeflags != -1) && ((colours > 256) || (modeflags & ModeFlag_DataFormat_Mask)))
+  { switch(modeflags & ModeFlag_DataFormatFamily_Mask)
+    {
+    case ModeFlag_DataFormatFamily_RGB:
+      if (modeflags & ModeFlag_DataFormatSub_Alpha)
+        strcat (temp," A");
+      else
+        strcat (temp," ");
+      if (modeflags & ModeFlag_DataFormatSub_RGB)
+        strcat (temp,"RGB");
+      else
+        strcat (temp,"BGR");
+      break;
+    case ModeFlag_DataFormatFamily_Misc:
+      if (!(modeflags & ModeFlag_DataFormatSub_Mask))
+        strcat (temp," CMYK");
+      break;
+    case ModeFlag_DataFormatFamily_YCbCr:
+      strcat (temp," YCbCr"); /* Skip giving sub-format info */
+      break;
+    }
+  }
+  strcpy (desc->colours, temp);
+
+  /* Mask and mask type */
+  tt = psprite_transparency_type (spr);
+  alphabits = 8;
+  if (tt == transparency_type_alphachannel)
+  { switch (colours)
+    {
+    case 4096:  alphabits = 4; break;
+    case 32768: alphabits = 1; break;
+    }
+  }
+  if (labelled)
+  { static const char *masktypes[] =
+    { "PntG2", "PntG4", /* transparency_type_none         */
+      "PntG2", "PntG3", /* transparency_type_onoffmask    */
+      "PntG2", "PntGI", /* transparency_type_alphamask    */
+      "PntG7", "PntGE", /* transparency_type_alphachannel */
+    };
+    token = masktypes[(tt * 2) + 1];
+    strcpy (desc->masktype, msgs_lookup ((char *)masktypes[(tt * 2) + 0]));
+  }
+  else
+  { static const char *masktypes[] =
+    { "PntW4b",         /* transparency_type_none         */
+      "PntW4a",         /* transparency_type_onoffmask    */
+      "PntW4c",         /* transparency_type_alphamask    */
+      "PntW4d",         /* transparency_type_alphachannel */
+    };
+    token = masktypes[tt];
+  }
+  sprintf (desc->mask, msgs_lookup ((char *)token), alphabits);
+
+  /* Palette */
+  if ((colours == 256) && info.palette)
+  { static const char *palettetypes[] =
+    { "PntW3d", "PntW3c", /* unlabelled */
+      "PntGD",  "PntGH",  /* partial, full 256 */
+    };
+    token = palettetypes[(labelled * 2) + info.truepalette];
+  }
+  else
+  { static const char *palettetypes[] =
+    { "PntW3b", "PntW3a", /* unlabelled */
+      "PntG4",  "PntG3",  /* no, yes */
+    };
+    token = palettetypes[(labelled * 2) + info.palette];
+  }
+  strcpy (desc->palette, msgs_lookup ((char *)token));
+
+  /* DPI */
+  if (!numbered && (((info.mode >> 27) & 15) != SpriteType_RISCOS5))
+  { /* Looks like RISC OS 3.5 mode word, extract DPI manually, in case there's something unusual there */
+    int xdpi = (info.mode >> 1) & 8191;
+    int ydpi = (info.mode >> 14) & 8191;
+
+    sprintf (desc->dpi, msgs_lookup ("PntGF"), (float)xdpi, (float)ydpi);
+  }
+  else
+  { int xeig = bbc_modevar (info.mode, bbc_XEigFactor);
+    int yeig = bbc_modevar (info.mode, bbc_YEigFactor);
+
+    if ((xeig == -1) || (yeig == -1))
+      strcpy (desc->dpi, "?");
+    else
+      sprintf(desc->dpi, msgs_lookup ("PntGF"), 180.0f / (float)(1L<<xeig), 180.0f / (float)(1L<<yeig));
+  }
+
+  /* Bytes */
+  sprintf (desc->bytesize, "%d", info.size);
+
+  /* Mode */
+  sprintf (desc->mode, numbered ? "%d" : "&%08x", info.mode);
+
+  /* Compatibility level */
+  token = NULL;
+  type = (info.mode >> 27) & 31;
+  if(type && !(info.mode & 1))
+    type = -1;
+  switch(type)
+  {
+  case SpriteType_Old:
+    /* Arc */
+    if (((unsigned) info.mode) < 128u)
+      token = "PntG8"; /* Valid looking mode number, shadow bit unset */
+    break;
+  case SpriteType_New1bpp:
+  case SpriteType_New2bpp:
+  case SpriteType_New4bpp:
+  case SpriteType_New8bpp:
+  case SpriteType_New16bpp:
+  case SpriteType_New32bpp:
+    /* 3.5 or 3.6 (3.5 doesn't allow palettes) */
+    token = (info.palette) ? "PntGJ" : "PntG9";
+    break;
+  case SpriteType_CMYK:
+  case 16+SpriteType_CMYK:
+    /* CMYK -> Select */
+    token = "PntGC";
+    break;
+  case 16+SpriteType_New1bpp:
+  case 16+SpriteType_New2bpp:
+  case 16+SpriteType_New4bpp:
+  case 16+SpriteType_New8bpp:
+  case 16+SpriteType_New16bpp:
+  case 16+SpriteType_New32bpp:
+    /* Alpha masks -> Select, 5.21 */
+    token = "PntGG";
+    break;
+  case SpriteType_New64K:
+  case 16+SpriteType_New64K:
+    /* 64K -> RISC OS 5.21, 6 */
+    token = "PntGB";
+    break;
+  case SpriteType_RISCOS5:
+  case 16+SpriteType_RISCOS5:
+    /* RISC OS 5 types */
+    /* However, only list types which are known to be fully supported */
+    type = (info.mode >> 20) & 127;
+    if ((info.mode & 0xf000f) != 1)
+      type = -1;
+    switch(type)
+    {
+    case SpriteType_New1bpp:
+    case SpriteType_New2bpp:
+    case SpriteType_New4bpp:
+    case SpriteType_New8bpp:
+      /* Nonstandard but valid: palettised sprite with RO 5 mode word */
+      if (!(info.mode & 0xff00)) /* Can't have any mode flags set */
+        token = "PntGA";
+      break;
+    case SpriteType_New16bpp:
+    case SpriteType_New32bpp:
+    case SpriteType_New4K:
+      /* RGB flag possible. Alpha flag only possible if no mask. */
+      if (!(info.mode & 0x3f00)
+         && !((info.mode & ModeFlag_DataFormatSub_Alpha) && (info.mask || (info.mode & 0x80000000))))
+        token = "PntGA";
+      break;
+    case SpriteType_New64K:
+      /* Only RGB flag possible */
+      if (!(info.mode & 0xbf00))
+        token = "PntGA";
+      break;
+    case SpriteType_CMYK:
+      /* Nonstandard but valid. Make sure mode flags agree with colourspace. */
+      if ((info.mode & 0xff00) == 0x1000)
+        token = "PntGA";
+      break;
+    default:
+      /* Not defined or not fully supported yet */
+      break;
+    }
+    break;
+  default:
+    /* Not defined or not fully supported yet */
+    break;
+  }
+  strcpy (desc->compat, (token != NULL) ? msgs_lookup ((char *)token) : "?");
+}
+
 transparency_type psprite_transparency_type(main_sprite *spr)
 { if (spr == NULL)
     return transparency_type_none;
@@ -4081,6 +4298,21 @@ transparency_type psprite_transparency_type(main_sprite *spr)
   return transparency_type_none;
 }
 
+palette_type psprite_palette_type(main_sprite *spr)
+{ palette_type type = palette_type_none;
+  if (spr && psprite_haspal (spr))
+  { type = psprite_hasgreypal (spr) ? palette_type_greyscale
+                                    : palette_type_colour;
+    if (colours_count (spr) == 256)
+    { sprite_header *s = psprite_address (spr);
+      int entries = (MIN (s->image, s->mask) - spPalette) / (2 * sizeof (unsigned int));
+      if (entries == 16)      type = palette_type_16fixed;
+      else if (entries == 64) type = palette_type_64fixed;
+    }
+  }
+  return type;
+}
+
 /* Gets window handle of the Create New Sprite dialogue, *
  * or NULL if not present.                               */
 
@@ -4090,7 +4322,8 @@ wimp_w psprite_get_create_handle (void)
 }
 
 /* Returns true if everything needed is available to plot sprites   *
- * translucently using BlendTable or InverseTable from SpriteExtend */
+ * translucently using BlendTable or InverseTable from SpriteExtend *
+ * including 256 colour ones with no palette attached               */
 
 BOOL HaveBlendTable (void)
 

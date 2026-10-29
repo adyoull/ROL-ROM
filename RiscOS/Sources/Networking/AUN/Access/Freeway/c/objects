@@ -153,6 +153,9 @@ static void send_fw_message(struct fwtype *f, u_long dest, short mtype,
 	nvec = 2;
     }
     sin.sin_family	 = AF_INET;
+#ifndef COMPAT_INET4
+    sin.sin_len		 = sizeof(sin);
+#endif
     sin.sin_port	 = (format == 1) ?
 	htons((u_short)FWPORT1) : htons((u_short)FWPORT);
     sin.sin_addr.s_addr	 = dest;
@@ -160,8 +163,14 @@ static void send_fw_message(struct fwtype *f, u_long dest, short mtype,
     msg.msg_namelen	 = sizeof(sin);
     msg.msg_iov		 = &msgvec[0];
     msg.msg_iovlen	 = nvec;
+#ifndef COMPAT_INET4
+    msg.msg_control	 = NULL;
+    msg.msg_controllen	 = 0;
+    /*  msg_flags	 = ignored */
+#else
     msg.msg_accrights	 = 0;
     msg.msg_accrightslen = 0;
+#endif
 
     if( dest == INADDR_BROADCAST )
     {

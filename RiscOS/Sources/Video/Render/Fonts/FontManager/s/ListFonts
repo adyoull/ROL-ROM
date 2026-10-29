@@ -312,7 +312,7 @@ rescanprefix Entry "R0-R2"
 00
       ]
         LDREQB  R14,[R2,#lfpr_flags]
-        BICEQ   R14,R14,#lfprf_scanned
+        BICEQ   R14,R14,#lfprf_scanned:OR:lfprf_isbad
         STREQB  R14,[R2,#lfpr_flags]
 
         LDR     R2,[R2,#lfpr_link]
@@ -1131,7 +1131,21 @@ go_listfonts_recache
 
         SavePSR LR
         Push    "R1,LR"
-        TEQ     R4,#0
+        BVC     %FT08
+
+; copy away any error so that errors during the service call don't risk the
+; original error block being recycled leaving us reporting the wrong message
+
+        ADR     R3,errorbuffer
+        LDR     R14,[R0],#4
+        STR     R14,[R3],#4             ; errnum
+07      LDRB    R14,[R0],#1
+        STRB    R14,[R3],#1             ; errmess
+        TEQ     R14,#0
+        BNE     %BT07
+        ADR     R0,errorbuffer
+
+08      TEQ     R4,#0
         MOVNE   R1,#Service_FontsChanged
         SWINE   XOS_ServiceCall
         Pull    "R1,LR"
@@ -1400,7 +1414,7 @@ listfonts_recache EntryS "R1-R3"
         EXITS   EQ
 
 01      LDRB    R14,[R3,#lfpr_flags]
-        TST     R14,#lfprf_scanned
+        TST     R14,#lfprf_scanned:OR:lfprf_isbad
         ADDEQ   R4,R4,#1                ; increment R4 => another prefix scanned
         BLEQ    listfonts_scanprefix
         BVS     %FT02
@@ -1602,10 +1616,11 @@ golf_recurseout
 
 99      MOV     sp,R8                   ; restore stack pointer
 
-        LDRVC   R3,[sp,#2*4]            ; R3 -> original prefix block
-        LDRVCB  R14,[R3,#lfpr_flags]
+        LDR     R3,[sp,#2*4]            ; R3 -> original prefix block
+        LDRB    R14,[R3,#lfpr_flags]
         ORRVC   R14,R14,#lfprf_scanned  ; mark 'scanned' if no errors
-        STRVCB  R14,[R3,#lfpr_flags]
+        ORRVS   R14,R14,#lfprf_isbad    ; mark 'bad' if errored
+        STRB    R14,[R3,#lfpr_flags]
 
         BL      sortfontblocks          ; resort fonts even if error
 

@@ -29,7 +29,7 @@ For details of how to setup up a !Boot sequence for your OMAP3 machine, please
 see the 'Putting the HardDisc4 image onto a USB drive' section of this wiki
 page:
 
-  http://www.riscosopen.org/wiki/documentation/show/Generic%20OMAP%20port%20setup%20information
+  https://www.riscosopen.org/wiki/documentation/show/Generic%20OMAP%20port%20setup%20information
 
 The 'InstallHD4' script supplied with this archive is intended to be used in
 conjunction with the installation steps given on the above page.
@@ -43,7 +43,7 @@ memory chip so that they are kept when the power is turned off. This
 requires a small carrier board to be plugged in, which you can obtain for
 a few pounds from
 
-  http://www.riscosopen.org/content/sales/cmos-widgets
+  https://www.riscosopen.org/content/sales/cmos-widgets
 
 or your RISC OS dealer.
 

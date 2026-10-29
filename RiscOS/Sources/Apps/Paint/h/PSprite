@@ -43,6 +43,11 @@ extern main_sprite *psprite_new (int offset, int, main_file *);
 
 extern void psprite_delete (main_window*, main_sprite *);
 
+extern unsigned int psprite_reduce_mode_word (unsigned int);
+
+extern void psprite_resample_onoffmask (int *, int, const int *, int,
+    const sprite_header *);
+
 extern os_error *psprite_set_plot_info (main_file *);
 
 extern os_error *psprite_set_colour_info (main_file *);
@@ -57,9 +62,6 @@ extern os_error *psprite_plot_scaled (int, int, main_sprite *,
 extern os_error *psprite_plot_scaled_m (int, int, main_sprite *,
     main_scaling_block *, int, int maskreally, unsigned char);
 
-extern os_error *psprite_plot_scaled_centred (int, int,
-    main_sprite *, main_scaling_block *, int, int);
-
 extern int psprite_read_size (main_sprite *, sprite_info *);
 
 extern void psprite_recalculate_offsets (main_file *);
@@ -67,6 +69,8 @@ extern void psprite_recalculate_offsets (main_file *);
 extern sprite_palflag psprite_haspal (main_sprite *);
 
 extern BOOL psprite_hastruecolpal (main_sprite *);
+
+extern BOOL psprite_hasgreypal (main_sprite *);
 
 extern int  psprite_palsize (main_sprite *);
 
@@ -81,6 +85,8 @@ extern BOOL psprite_canalphablend (main_sprite *);
 extern BOOL psprite_havealphamasks (void);
 
 extern BOOL psprite_havealphachannels (void);
+
+extern BOOL psprite_havemedusa (void);
 
 extern int psprite_size (int, int, int, BOOL, int);
 
@@ -159,6 +165,20 @@ typedef enum
   palette_type_16fixed
 } palette_type;
 
+extern palette_type psprite_palette_type(main_sprite *spr);
+
+typedef struct
+{
+  char name[NAME_LIMIT + 1];
+  char width[9], height[9];
+  int  swidth, sheight; /* Same again as integers */
+  char colours[16], masktype[16], mask[32];
+  char palette[32], dpi[16];
+  char bytesize[12], mode[12];
+  char compat[32];
+} psprite_description; /* Textual description of psprite_info */
+
+extern void psprite_describe_sprite(psprite_description *, main_sprite *, BOOL);
 
 /*-- dummy menu structure --*/
 

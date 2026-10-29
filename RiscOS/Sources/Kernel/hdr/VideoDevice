@@ -31,6 +31,12 @@ Included_Hdr_VideoDevice SETL {TRUE}
 HALDevice_VDUDeviceSpecificField #       4
 HALDevice_VDU_Size               *       :INDEX: @
 
+; VIDC20 Device Specific Field bits
+
+VDUVIDC20DeviceSpecific_DontUseVCO *     1      ; If set, VIDC20 driver shouldn't use the VCO
+VDUVIDC20DeviceSpecific_TVOutput *       2      ; If set, output is a TV
+VDUVIDC20DeviceSpecific_TVOutputNTSC *   4      ; If set, output is NTSC, else PAL (only valid if TVOutput set)
+
  ]
 
         OPT     OldOpt

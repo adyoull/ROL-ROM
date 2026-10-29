@@ -103,6 +103,29 @@ CONT_Break
 ; Entry point from HALInit
 
 Continue_after_HALInit
+; Initialise the RW data segment
+        IMPORT  |Image$$RW$$Base|
+        IMPORT  |Image$$RO$$Limit|
+        IMPORT  |Image$$ZI$$Base|
+        LDR     R0, =|Image$$RW$$Base|
+        LDR     R1, =|Image$$RO$$Limit|
+        LDR     R2, =|Image$$ZI$$Base|
+31
+        CMP     R0, R2
+        LDRNE   R3, [R1], #4
+        STRNE   R3, [R0], #4
+        BNE     %BT31
+
+ [ USE_SYNCLIB
+; Initialise synclib
+        IMPORT  synclib_init
+        BL      synclib_init
+ ]
+
+; AbortTrap
+        DebugTX "aborttrap_init"
+        IMPORT  aborttrap_init
+        BL      aborttrap_init
 
 ; OK, there is quite a bit of code poking below, to various addresses. We'll
 ; defer IMB consideration till the poking's done, then do a full IMB (full
@@ -154,8 +177,7 @@ DatCopy
         LDR     r0, =ZeroPage
         STR     r2, [r0, #ResetIndirection]
 
-        MOV     r3, #0                  ; zero-initialise abort list, and other key workspace
-        STR     r3, [r0, #AbortIndirection]
+        MOV     r3, #0                  ; zero-initialise key bits of workspace
  [ CompatibilityPage
         STRB    r3, [r0, #CompatibilityPageEnabled]
  ]
@@ -282,7 +304,7 @@ conversionSWIfill
         MOV     R0, #ChangeDyn_FreePool ; 512k of RAM in AplSpace should be plenty for ROM init.
         MOV     R1, #512*1024           ; Theoretically we don't need any at all, but having some there
         RSB     R1, R1, #0              ; should make it easier to debug any ROM init failures.
-        KSWI    XOS_ChangeDynamicArea
+        SWI     XOS_ChangeDynamicArea
         LDR     R1, =ZeroPage
         LDR     R2, [R1, #AplWorkSize]
         STR     R2, [R1, #MemLimit]
@@ -374,7 +396,7 @@ clearmswis
         BL      DEFHN2
         MOV     R0, #ExceptionDumpArea
         LDR     R1, =ZeroPage+DUMPER
-        KSWI    XOS_ChangeEnvironment
+        SWI     XOS_ChangeEnvironment
 
         VDWS    WsPtr                   ; main MOS initialisation
         DebugTX "VduInit"
@@ -391,14 +413,14 @@ clearmswis
         DebugTX "IRQs on"
 
  [ DebugTerminal
-        MOV     R0, #2
-        MOV     R1, #4
-        KSWI    XOS_Byte
+        MOV     R0, #RdchV
+        ADRL    R1, DebugTerminal_Rdch
         LDR     R2, =ZeroPage
         LDR     R2, [R2, #HAL_Workspace]
+        SWI     XOS_Claim
         MOV     R0, #WrchV
         ADRL    R1, DebugTerminal_Wrch
-        KSWI    XOS_Claim
+        SWI     XOS_Claim
         DebugTX "Debug terminal on"
  ]
 
@@ -437,14 +459,13 @@ clearmswis
 ; scan keyboard for interesting keypresses R/T/Delete/End + Ctrl/Shift or timeout
 
         LDR     r3, =ZeroPage
-        LDR     r0, [r3, #HAL_StartFlags]
-        TST     r0, #OSStartFlag_RAMCleared
+        LDR     r6, [r3, #HAL_StartFlags]
+        TST     r6, #OSStartFlag_RAMCleared
         MOVEQ   r6, #0                  ; RAM clear from start of free pool
         MOVNE   r6, #-1                 ; RAM clear not needed
 
         LDR     r3, [r3, #MetroGnome]
-        TST     r0, #OSStartFlag_FastBoot
-        ADDEQ   r3, r3, #300            ; timeout (cs)
+        ADD     r3, r3, #300            ; timeout (cs)
 02
         CMP     r5, #-1                 ; HAL gave no KbdScan details
         BEQ     %FT04
@@ -463,7 +484,7 @@ clearmswis
         MOV     r0, #OsByte_INKEY
         MOV     r1, #0 :EOR: &7F        ; scan from shift upwards
         MOV     r2, #255
-        KSWI    XOS_Byte
+        SWI     XOS_Byte
         TEQ     r1, #0
         ORREQ   r4, r4, #KbdFlag_Shift
         TEQ     r1, #1
@@ -477,12 +498,15 @@ clearmswis
         TEQ     r1, #105
         ORREQ   r4, r4, #KbdFlag_Copy
 04
+<<<<<<< port
         DebugTX "Before callbacks 1"
         KSWI    XOS_LeaveOS
+=======
+        SWI     XOS_LeaveOS
+>>>>>>> rool
         SWI     XOS_EnterOS             ; callbacks
         DebugTX "After callbacks 1"
 
- [ PagedMemory
         ; Prior to getting here, ClearWkspRAM cleared low OS workspace & ScratchSpace, and
         ; Init_MapInRAM_Clear has selectively cleared other early allocations. That leaves
         ; everything from InitDynamicAreas
@@ -497,7 +521,6 @@ clearmswis
         MOV     r6, r0
         CMP     r6, #-1
         BNE     %BT02                   ; the show's not over until the RAM clear is done
- ]
 
         CMP     r5, #-1
         BEQ     %FT05                   ; HAL gave no KbdScan details
@@ -623,56 +646,62 @@ init_other_modules
 
         MOV     R0, #0                  ; shrink sysheap as far as will go.
         SUB     R1, R0, #4*1024*1024
-        KSWI    XOS_ChangeDynamicArea
+        SWI     XOS_ChangeDynamicArea
         MOV     R0, #ReadCMOS
         MOV     R1, #SysHeapCMOS
-        KSWI    XOS_Byte
+        SWI     XOS_Byte
         AND     R2, R2, #2_111111       ; mask to same size as status
         LDR     R0, =ZeroPage
         LDR     R0, [R0, #Page_Size]
         MUL     R3, R0, R2              ; size spare wanted
         BL      ClaimSysHeapNode
         MOV     R0, #HeapReason_Free
-        KSWI    XOS_Heap
+        SWI     XOS_Heap
 
         MOV     R0, #ReadCMOS
         MOV     R1, #FileLangCMOS
-        KSWI    XOS_Byte
+        SWI     XOS_Byte
         MOV     R1, R2
         MOV     R0, #FSControl_SelectFS ; set configured filing system
-        KSWI    XOS_FSControl
+        SWI     XOS_FSControl
 
         ; Update territory in case it changed after ModuleInitForKbdScan
         MOV     R0, #ReadCMOS
         MOV     R1, #TerritoryCMOS
-        KSWI    XOS_Byte
+        SWI     XOS_Byte
         EOR     R0, R2, #1              ; encoded so that 0 => TerritoryNum_UK
-        KSWI    XTerritory_Select
+        SWI     XTerritory_Select
 
         ; Update RTC now all the modules are running
-        KSWI    XOS_ResyncTime
+        SWI     XOS_ResyncTime
 
   [ DebugROMInit
-        pvSWI   XOS_WriteS
+        SWI     XOS_WriteS
         =       "Service_PostInit",0
-        KSWI    XOS_NewLine
+        SWI     XOS_NewLine
   ]
         MOV     r1, #Service_PostInit   ; issue post-initialisation service
         BL      Issue_Service
 
   [ DebugROMInit
+<<<<<<< port
         KSWI    XOS_WriteS
         =       "Callbacks 2",13,10,0
         ALIGN
+=======
+        SWI     XOS_WriteS
+        =       "callbacks",0
+        SWI     XOS_NewLine
+>>>>>>> rool
   ]
-        KSWI    XOS_LeaveOS
+        SWI     XOS_LeaveOS
         SWI     XOS_EnterOS             ; switch back to SVC mode (IRQs, FIQs enabled)
 
       [ International                   ; Open the kernel messages file.
         LDR     r0, =ZeroPage+KernelMessagesBlock+4
         ADRL    r1, MessageFileName
         MOV     r2, #0                  ; Use file directly.
-        KSWI    XMessageTrans_OpenFile
+        SWI     XMessageTrans_OpenFile
         MOVVC   r0, #-1
         LDRVC   lr, =ZeroPage
         STRVC   r0, [lr, #KernelMessagesBlock]  ; Message file is now open.
@@ -693,7 +722,7 @@ init_other_modules
         ; to load disc based territories.
         MOV     R0, #9
         MOV     R1, #2
-        KSWI    XOS_ReadSysInfo
+        SWI     XOS_ReadSysInfo
 
       [ UseNewFX0Error
         ; Also, *FX 0
@@ -703,7 +732,7 @@ init_other_modules
         ; Enable low zero page compatibility page
         MOV     R0, #OSMemReason_Compatibility
         MOV     R1, #1
-        KSWI    XOS_Memory
+        SWI     XOS_Memory
       ]
 
         BL      InitialiseMode
@@ -712,31 +741,31 @@ init_other_modules
         TEQ     R14, #0
         BEQ     %FT12
       [ International
-        KSWI    XOS_WriteI+10
+        SWI     XOS_WriteI+10
         BVS     %FT09
         BL      WriteS_Translated
         =       "CmosRst:CMOS RAM reset, press ESCAPE to continue",0
         ALIGN
 09
       |
-        KSWI    XOS_WriteS
+        SWI     XOS_WriteS
         =       10,"CMOS RAM reset, press ESCAPE to continue",0
         ALIGN
       ]
 10
-        KSWI    XOS_ReadEscapeState
+        SWI     XOS_ReadEscapeState
         BCC     %BT10
         MOV     R0, #OsByte_ClearEscape
-        KSWI    XOS_Byte                ; Clear the condition
-        KSWI    XOS_WriteI+12           ; Clear the screen
+        SWI     XOS_Byte                ; Clear the condition
+        SWI     XOS_WriteI+12           ; Clear the screen
 12
-        KSWI    XOS_WriteS
+        SWI     XOS_WriteS
         =       10, "$SystemName ", 0   ; now RISC OS (no +) again
         ALIGN
 
         MOV     R0, #8
         ORR     R0, R0, #&500
-        KSWI    XOS_Memory              ; returns amount of soft ROM (pages) in r1
+        SWI     XOS_Memory              ; returns amount of soft ROM (pages) in r1
         MOVVS   R1, #0
 
         LDR     R0, =ZeroPage
@@ -746,9 +775,9 @@ init_other_modules
         MOV     R0, R0, LSR #20-Log2PageSize ; down to megabytes
         LDR     R1, =GeneralMOSBuffer
         MOV     R2, #?GeneralMOSBuffer
-        KSWI    XOS_ConvertInteger4
-        KSWI    XOS_Write0
-        KSWI    XOS_WriteS
+        SWI     XOS_ConvertInteger4
+        SWI     XOS_Write0
+        SWI     XOS_WriteS
         =       "MB", 10,13, 10, 0      ; title complete
         ALIGN
 
@@ -765,19 +794,19 @@ init_other_modules
 ; issue reset service call
 
         MOV     R1, #Service_Reset
-        KSWI    XOS_ServiceCall
+        SWI     XOS_ServiceCall
 
 ; now set up the default FIQ owner
 
         MOV     R1, #Service_ClaimFIQ
-        KSWI    XOS_ServiceCall
+        SWI     XOS_ServiceCall
 
         MOV     R1, #Service_ReleaseFIQ
-        KSWI    XOS_ServiceCall
+        SWI     XOS_ServiceCall
 
         BL      PostInit
 
-        KSWI    XOS_WriteI+7            ; go beep! Yaay!
+        SWI     XOS_WriteI+7            ; go beep! Yaay!
 
 ; Now that ROM modules have mostly finished allocating memory, move a large
 ; chunk of the free memory from the free pool into application space so that
@@ -796,12 +825,12 @@ init_other_modules
         SUB     r1, r1, r0
         MOV     r1, r1, ASR #1          ; 50% each sounds fair
         MOV     r0, #ChangeDyn_FreePool
-        KSWI    XOS_ChangeDynamicArea
+        SWI     XOS_ChangeDynamicArea
 
         MOV     r0, #OsByte_RW_LastResetType
         MOV     r1, #0
         MOV     r2, #&FF
-        KSWI    XOS_Byte
+        SWI     XOS_Byte
         CMP     r1, #PowerOnReset
         BNE     %FT70
 
@@ -817,7 +846,7 @@ init_other_modules
 60
         ADD     r1, r1, #1
         AND     r1, r1, #&FF
-        KSWI    XOS_Byte
+        SWI     XOS_Byte
         TEQ     r1, #&FF                        ; if no key down
         BEQ     %FT70                           ; then give up
 
@@ -831,11 +860,11 @@ init_other_modules
         LDRB    r3, [r2, #-1]                   ; get corresponding CMOS bits
         MOV     r0, #ReadCMOS
         MOV     r1, #VduCMOS
-        KSWI    XOS_Byte
+        SWI     XOS_Byte
         BIC     r2, r2, #MonitorTypeBits
         ORR     r2, r2, r3
         MOV     r0, #WriteCMOS
-        KSWI    XOS_Byte
+        SWI     XOS_Byte
 
         TEQ     r3, #MonitorTypeAuto            ; if we're setting monitortype auto
         BNE     %FT64
@@ -850,14 +879,14 @@ init_other_modules
         BL      InitialiseMode
 
       [ International
-        KSWI    XOS_WriteI+10
+        SWI     XOS_WriteI+10
         BVS     %FT65
         BL      WriteS_Translated
         =       "MonType:Monitor type reconfigured",10,13,10,0
         ALIGN
 65
       |
-        KSWI    XOS_WriteS
+        SWI     XOS_WriteS
         =       10,"Monitor type reconfigured",10,13,10,0
         ALIGN
       ]
@@ -906,7 +935,7 @@ MessageFileName DCB     "Resources:$.Resources.Kernel.Messages",0
         =       "NoKbd:No keyboard present - autobooting", 10,13,0
         ALIGN
       |
-        KSWI    XOS_WriteS
+        SWI     XOS_WriteS
         =       7, "No keyboard present - autobooting", 10,13,0
         ALIGN
       ]
@@ -916,7 +945,7 @@ shifty_boot
         MOV     R0, #OsByte_RW_StartupOptions
         MOV     R1, #0
         MOV     R2, #&FF                ; read shifty state
-        KSWI    XOS_Byte
+        SWI     XOS_Byte
         TST     R4, #KbdFlag_Shift
         EORNE   R1, R1, #8              ; invert sense
         TST     R1, #8
@@ -924,7 +953,7 @@ shifty_boot
 
 Hortoculture_Kicking
         MOV     R0, #FSControl_BootupFS
-        KSWI    XOS_FSControl
+        SWI     XOS_FSControl
         BVC     %FT80
 
         Push    "r3,r4"
@@ -934,9 +963,15 @@ Hortoculture_Kicking
         MOV     r3, #0
         MOV     r4, #VarType_String
         SWI     XOS_SetVarVal
+<<<<<<< port
         SUB     r0, r1, #4              ; Always print error
         BL      PrintError
         SWI     XOS_NewLine
+=======
+        SUBVS   r0, r1, #4              ; If setting Boot$Error failed then report original error as before.
+        BLVS    PrintError
+        SWIVS   XOS_NewLine
+>>>>>>> rool
         Pull    "r3,r4"
 80
 ; if keypad-* pressed, drop into * prompt
@@ -944,7 +979,7 @@ Hortoculture_Kicking
         MOV     r0, #OsByte_INKEY
         MOV     r1, #KeyScan_NumPadStar :AND: &FF
         MOV     r2, #&FF
-        KSWI    XOS_Byte
+        SWI     XOS_Byte
         TEQ     r1, #&FF
         TEQEQ   r2, #&FF
         BEQ     DoStartSuper            ; EQ -> start up supervisor
@@ -953,12 +988,18 @@ Hortoculture_Kicking
 
         MOV     R0, #ReadCMOS
         MOV     R1, #LanguageCMOS
-        KSWI    XOS_Byte
+        SWI     XOS_Byte
 
-        MOV     R0, #ModHandReason_GetNames
+; Because some modules may have been started early for keyboard detection, there's
+; a possibility the configured language number is at a different position in the module
+; chain than expected. Look up name by ROM module position first and find that in the chain.
+        MOV     R0, #ModHandReason_EnumerateROM_Modules
         SUB     R1, R2, #1
-        MOV     R2, #0                  ; preferred incarnation
-        KSWI    XOS_Module
+        MVN     R2, #0                  ; system ROM
+        SWI     XOS_Module
+        MOVVC   R0, #ModHandReason_LookupName
+        MOVVC   R1, R3
+        SWIVC   XOS_Module
         ADRVSL  R3, UtilityMod
         LDR     R2, [R3, #Module_TitleStr]
         CMP     R2, #0
@@ -967,7 +1008,7 @@ DoStartSuper
         ADREQL  R1, UtilModTitle        ; ALWAYS enter via SWI: sets CAO etc.
         MOV     R0, #ModHandReason_Enter
         ADRL    R2, crstring            ; no environment
-        KSWI    XOS_Module
+        SWI     XOS_Module
         CMP     r0, r0                  ; set EQ if failed to enter config.lang
         B       DoStartSuper            ; -> force Super entry
 

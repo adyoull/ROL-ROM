@@ -228,11 +228,11 @@ FileType_FontCache_Name         SETS    "Cache"
 
                                 GBLS    FileType_FileCoreFloppyDisc_Name
 FileType_FileCoreFloppyDisc     EQU     &00000FCE
-FileType_FileCoreFloppyDisc_Name SETS    "FT_FCE"
+FileType_FileCoreFloppyDisc_Name SETS    "Floppy"
 
                                 GBLS    FileType_FileCoreHardDisc_Name
 FileType_FileCoreHardDisc       EQU     &00000FCD
-FileType_FileCoreHardDisc_Name  SETS    "FT_FCD"
+FileType_FileCoreHardDisc_Name  SETS    "HardDisc"
 
                                 GBLS    FileType_Device_Name
 FileType_Device                 EQU     &00000FCC
@@ -558,6 +558,14 @@ FileType_JSON_Name              SETS    "JSON"
 FileType_YAML                   EQU     &00000F74
 FileType_YAML_Name              SETS    "YAML"
 
+                                GBLS    FileType_RAR_Name
+FileType_RAR                    EQU     &00000F73
+FileType_RAR_Name               SETS    "RAR"
+
+                                GBLS    FileType_7z_Name
+FileType_7z                     EQU     &00000F72
+FileType_7z_Name                SETS    "7z"
+
                                 GBLS    FileType_EconetUtilities_Name
 FileType_EconetUtilities        EQU     &00000F0E
 FileType_EconetUtilities_Name   SETS    "EcontUtl"
@@ -846,6 +854,10 @@ FileType_SQLiteDB_Name          SETS    "SQLiteDB"
 FileType_GEDCOM                 EQU     &00000A6D
 FileType_GEDCOM_Name            SETS    "GEDCOM"
 
+                                GBLS    FileType_ICM_Name
+FileType_ICM                    EQU     &00000A69
+FileType_ICM_Name               SETS    "ICM"
+
                                 GBLS    FileType_WebP_Name
 FileType_WebP                   EQU     &00000A66
 FileType_WebP_Name              SETS    "WebP"
@@ -862,6 +874,50 @@ FileType_MP4_Name               SETS    "MP4"
 FileType_MKV                    EQU     &00000A63
 FileType_MKV_Name               SETS    "MKV"
 
+                                GBLS    FileType_ADTS_Name
+FileType_ADTS                   EQU     &00000A62
+FileType_ADTS_Name              SETS    "ADTS"
+
+                                GBLS    FileType_QOI_Name
+FileType_QOI                    EQU     &00000A61
+FileType_QOI_Name               SETS    "QOI"
+
+                                GBLS    FileType_DICOM_Name
+FileType_DICOM                  EQU     &00000A60
+FileType_DICOM_Name             SETS    "DICOM"
+
+                                GBLS    FileType_HDR_Name
+FileType_HDR                    EQU     &00000A5F
+FileType_HDR_Name               SETS    "HDR"
+
+                                GBLS    FileType_PSP_Name
+FileType_PSP                    EQU     &00000A5E
+FileType_PSP_Name               SETS    "PSP"
+
+                                GBLS    FileType_PSPImage_Name
+FileType_PSPImage               EQU     &00000A5D
+FileType_PSPImage_Name          SETS    "PSPImage"
+
+                                GBLS    FileType_3DS_Name
+FileType_3DS                    EQU     &00000A5C
+FileType_3DS_Name               SETS    "3DS"
+
+                                GBLS    FileType_POVRay_Name
+FileType_POVRay                 EQU     &00000A5B
+FileType_POVRay_Name            SETS    "POVRay"
+
+                                GBLS    FileType_DWG_Name
+FileType_DWG                    EQU     &00000A5A
+FileType_DWG_Name               SETS    "DWG"
+
+                                GBLS    FileType_IGES_Name
+FileType_IGES                   EQU     &00000A59
+FileType_IGES_Name              SETS    "IGES"
+
+                                GBLS    FileType_STL_Name
+FileType_STL                    EQU     &00000A58
+FileType_STL_Name               SETS    "STL"
+
                                 GBLS    FileType_Translator_CUR_Name
 FileType_Translator_CUR         EQU     &000006A5
 FileType_Translator_CUR_Name    SETS    "CUR"
@@ -873,6 +929,10 @@ FileType_Translator_BMP_Name    SETS    "BMP"
                                 GBLS    FileType_Translator_GIF_Name
 FileType_Translator_GIF         EQU     &00000695
 FileType_Translator_GIF_Name    SETS    "GIF"
+
+                                GBLS    FileType_BZip2_Name
+FileType_BZip2                  EQU     &0000016E
+FileType_BZip2_Name             SETS    "BZip2"
 
         OPT     OldOpt
 

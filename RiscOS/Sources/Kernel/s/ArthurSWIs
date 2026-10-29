@@ -761,7 +761,7 @@ Application_Relink ROUT
       ExitSWIHandler EQ
 
       LDMDB   R10!, {R0-R2}
-      KSWI    XOS_AddToVector
+      SWI     XOS_AddToVector
       BVC     %BT02
       STR     R0, [stack]
       Pull   "R0-R3, lr"
@@ -775,7 +775,7 @@ Application_Relink ROUT
       ExitSWIHandler EQ
 
       LDMIA   R10!, {R1, R2}
-      KSWI    XOS_AddToVector
+      SWI     XOS_AddToVector
       BVC     %BT02
       STR     R0, [stack]
       Pull   "R0-R2, lr"
@@ -1067,24 +1067,24 @@ checkmoshandlers
  ; Display the title of the current module in the chain.
  ; R9 contains the module pointer.
 display_pre_postinit_calls
-       KSWI    XOS_WriteS
+       SWI     XOS_WriteS
        =       "postinit service call to mod ",0
        Push    "r0-r7"
        LDR     R0, [R9, #Module_TitleStr]
        ADD     R0, R9, R0
-       KSWI    XOS_Write0
-       KSWI    XOS_WriteS
+       SWI     XOS_Write0
+       SWI     XOS_WriteS
        =       " sent"
-       KSWI    XOS_NewLine
+       SWI     XOS_NewLine
        Pull    "r0-r7"
        B        %BT83
 
  ; Display a message stating that we have finished the postinit service call.
  ; This will appear once for every module called on postinit.
 display_post_postinit_calls
-       KSWI    XOS_WriteS
+       SWI     XOS_WriteS
        =       "returned from postinit service call.",0
-       KSWI    XOS_NewLine
+       SWI     XOS_NewLine
        B        %BT87
  ]
 
@@ -1133,7 +1133,7 @@ ClaimSysHeapNode ROUT ; size in R3
        Push   "R0, lr"
 IntoSysHeapOp
        LDR     R1, =SysHeapStart
-       KSWI    XOS_Heap
+       SWI     XOS_Heap
        Pull   "R0, PC", VC
 
        LDR     r14, [r0]                   ; look at error number
@@ -1169,10 +1169,10 @@ notsysheapextendblock
        Pull    r3
        ADD     R1, R1, #8          ; plus safety space.
        MOV     R0, #0
-       KSWI    XOS_ChangeDynamicArea
+       SWI     XOS_ChangeDynamicArea
        LDRVC   R0, [stack]  ; and retry.
        LDRVC   R1, =SysHeapStart
-       KSWIVC  XOS_Heap
+       SWIVC   XOS_Heap
        Pull   "R0, PC", VC
 SysClaimFail
        ADD     stack, stack, #4
@@ -1196,7 +1196,7 @@ SysClaimFail
 FreeSysHeapNode Entry
         MOV     R0, #HeapReason_Free
         LDR     R1, =SysHeapStart
-        KSWI    XOS_Heap
+        SWI     XOS_Heap
         EXIT
 
 ;**************************************************************************
@@ -1210,7 +1210,7 @@ ValidateAddress_Code ROUT
         MOV     r2, r1
         MOV     r1, r0
         MOV     r0, #24
-        KSWI    XOS_Memory
+        SWI     XOS_Memory
         ; Pre-RISC OS 3.5, OS_ValidateAddress would return OK if the region was:
         ; (a) valid RAM in logical address space
         ; (b) the 2nd mapping of screen memory at the start of physical address space

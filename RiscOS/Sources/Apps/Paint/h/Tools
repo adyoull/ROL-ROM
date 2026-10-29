@@ -45,10 +45,11 @@ extern toolwindow_block
     tools_brushpaint;
 
 extern char
-    tools_text_buffer [],
-    tools_text_xsize [],
-    tools_text_ysize[],
-    tools_text_xspace[],
+    tools_text_buffer [256],
+    tools_text_xsize [6],
+    tools_text_ysize [6],
+    tools_text_units [5],
+    tools_fontname_buffer [64],
     tools_spray_density[],
     tools_spray_radius[],
     tools_brushsprite[],
@@ -57,14 +58,13 @@ extern char
     tools_brush_nyscalem[],
     tools_brush_nxscaled[],
     tools_brush_nyscaled[],
-    tools_brush_nopacity[],
     tools_brush_cxscalem[],
     tools_brush_cyscalem[],
     tools_brush_cxscaled[],
-    tools_brush_cyscaled[],
-    tools_brush_copacity[];
+    tools_brush_cyscaled[];
 
 extern wimp_i tools_icons [];
+extern main_sprite *tools_textstencil_ptr;
 extern main_sprite *tools_brushsprite_ptr;
 extern main_sprite *tools_brushmouse_ptr;
 extern main_file tools_brushfile;
@@ -72,9 +72,13 @@ extern main_scaling_block tools_brushscale;
 extern BOOL
     tools_flood_local,
     tools_exporting_sprite,
+    tools_system_font,
+    tools_fonts_blend,
+    tools_font_changed,
     tools_grabber_wrap;
-extern int tools_brush_use_gcol;
-extern int tools_brush_opacity;
+extern int textxsize,
+           textysize,
+           tools_brush_use_gcol;
 
 typedef enum
 { tools_bicon_BrushText,
@@ -108,6 +112,39 @@ typedef enum
   tools_bicon_Max                /* use as a limit */
 } tools_brushicon_number;
 
+typedef enum
+{ tools_sicon_DensityText,
+  tools_sicon_Density,
+  tools_sicon_RadiusText,
+  tools_sicon_Radius,
+  tools_sicon_OpacText,
+  tools_sicon_OpacBrdr,
+  tools_sicon_OpacBgnd,
+  tools_sicon_OpacBar,
+  tools_sicon_Opacity,
+  tools_sicon_Max                /* use as a limit */
+} tools_sprayicon_number;
+
+typedef enum
+{
+  tools_ticon_SizeText,
+  tools_ticon_Size,
+  tools_ticon_SizeUnits,
+  tools_ticon_HeightText,
+  tools_ticon_Height,
+  tools_ticon_HeightUnits,
+  tools_ticon_FontName,
+  tools_ticon_FontPop,
+  tools_ticon_Text,
+  tools_ticon_Max                /* use as a limit */
+} tools_text_number;
+
+typedef enum
+{
+  tools_gicon_Wrap,
+  tools_gicon_Max                /* use as a limit */
+} tools_grab_number;
+
 typedef struct tools_layer
 { main_sprite *layersprite;
   main_sprite *basesprite;
@@ -140,7 +177,16 @@ extern tools_layer toolslayer;
 /* note the following must allow for any dynamic icons too */
 #define tools_COUNT 22
 #define tools_DESC_ICON 22
-#define tools_MODE_ICON_BASE 24
+#define tools_ACTION_ICON_BASE 24
+#define tools_ACTION_SET 0 /* Maps directly to GCOL plot actions 0-3 */
+#define tools_ACTION_OR  1
+#define tools_ACTION_AND 2
+#define tools_ACTION_EOR 3
+#define tools_ACTION_COUNT (tools_ACTION_EOR - tools_ACTION_SET + 1)
+#define tools_SCOPE_ICON_BASE 28
+#define tools_SCOPE_LOCAL 0
+#define tools_SCOPE_EXPORT 1
+#define tools_SCOPE_COUNT (tools_SCOPE_EXPORT - tools_SCOPE_LOCAL + 1)
 #define tools_ICON_COUNT (tools_COUNT + tools_bicon_Max + 6)
 #define tools_MAX_BRUSH_ICONS 21
 #define tools_MAX_BUILTIN_BRUSHES 20
@@ -166,7 +212,6 @@ extern tools_brush_pane_template tools_brushpane_template;
 
 #define tools_BRUSH_MAGIC ('X' << 24 | 'L' << 16 | 'E' << 8 | 'F')
 
-extern void tools_get_default_text_size (void);
 extern void Temporary_Name(sprite_area *, char *);
 
 #endif

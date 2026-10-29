@@ -86,7 +86,7 @@ ServiceUrsula
 
 
 Filer_Service_StartedWimp Entry
-        LDR     r14, [r12]
+        LDR     r12, [r12]
         LDR     r14, mytaskhandle
         CMP     r14, #0
         MOVLT   r14, #0
@@ -197,6 +197,7 @@ Filer_Init Entry
 
         MOV     r0, #0
         STRB    r0, layout_options
+        STRB    r0, filtervis_options
         STR     r0, dclickhold_delay
 
         ; Zero out the various lists we have

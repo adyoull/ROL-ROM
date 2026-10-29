@@ -16,14 +16,9 @@
 #ifndef VENEER_H
 #define VENEER_H
 
-#include "os.h"
-
 extern void exit_veneer(void);
 extern void error_veneer(void);
 extern void _my_entermodule(void);
 extern void _my_exitmodule(void *stack);
-
-extern os_error *xshell_create(void);
-extern os_error *xshell_destroy(void);
 
 #endif

@@ -157,10 +157,10 @@ ReleaseVectors
        ;MOV     r2, r12
         SWI     XOS_Release
 
-        ADRL    r0, PS2_KoreanUp6B
+        ADRL    r0, PS2_KoreanUpHanja
         MOV     r1, r12
         SWI     XOS_RemoveTickerEvent
-        ADRL    r0, PS2_KoreanUp6D
+        ADRL    r0, PS2_KoreanUpHangul
        ;MOV     r1, r12
         SWI     XOS_RemoveTickerEvent
 
@@ -369,7 +369,7 @@ PointerRequest
         TST     r10, #4
         MOVEQ   r0, #KeyV_KeyUp
         MOVNE   r0, #KeyV_KeyDown
-        MOV     r1, #&70
+        MOV     r1, #KeyNo_LeftMouse
         MOV     r9, #KEYV
         SWI     XOS_CallAVector
 10
@@ -379,7 +379,7 @@ PointerRequest
         TST     r10, #2
         MOVEQ   r0, #KeyV_KeyUp
         MOVNE   r0, #KeyV_KeyDown
-        MOV     r1, #&71
+        MOV     r1, #KeyNo_CentreMouse
         MOV     r9, #KEYV
         SWI     XOS_CallAVector
 20
@@ -389,7 +389,7 @@ PointerRequest
         TST     r10, #1
         MOVEQ   r0, #KeyV_KeyUp
         MOVNE   r0, #KeyV_KeyDown
-        MOV     r1, #&72
+        MOV     r1, #KeyNo_RightMouse
         MOV     r9, #KEYV
         SWI     XOS_CallAVector
         Pull    "r0,r1,r9-r11,pc"                ; Claim call.
@@ -1393,10 +1393,10 @@ PS2_GetKBD_NP                                   ;EP from keyboard, to avoid dupl
         BEQ     PS2_HandleKorean
 
  [ StorkExtraKeys
-        ASSERT (SpecialTable - KeyTable) = &A0
+        ASSERT (SpecialTable - KeyTable) / 2 = &A0
         CMP     r0, #&A0                        ; If outside table then
  |
-        ASSERT (SpecialTable - KeyTable) = &88
+        ASSERT (SpecialTable - KeyTable) / 2 = &88
         CMP     r0, #&88                        ; If outside table then
  ]
         MOVCS   r3, #0                          ;   reset state
@@ -1407,7 +1407,7 @@ PS2_GetKBD_NP                                   ;EP from keyboard, to avoid dupl
         BICNE   r3, r3, #state_SPECIAL          ;   and clear special code flag
         ADREQL  r2, KeyTable                    ; else use normal key table.
 20
-        LDRB    r1, [r2, r0]                    ; Get the internal key code.
+        LDHA    r1, r2, r0, r2                  ; Get the internal key code.
         TEQ     r1, #&FF                        ; If key does not translate then
         MOVEQ   r3, #0                          ;   reset state
         BEQ     RXIRQExitState                  ;   and throw away code.
@@ -1455,8 +1455,8 @@ PS2_HandleKorean
         BNE     RXIRQExitState                  ; Only interested in plain key downs
 
         TEQ     r0, #keybd_HANJA
-        MOVEQ   r1, #&6B                        ; Same code as Japanese Muhenkan
-        MOVNE   r1, #&6D                        ; Same code as Japanese Kana
+        MOVEQ   r1, #KeyNo_NoConvert            ; Same code as Japanese Muhenkan
+        MOVNE   r1, #KeyNo_Kana                 ; Same code as Japanese Kana
         ADR     r9, KeyFlags
         LDR     r0, [r9, #12]                   ; Check key down state
         MOVEQ   r2, #&80000000:SHR:&B
@@ -1473,9 +1473,9 @@ PS2_HandleKorean
         Push    "lr"
         SWI     XOS_CallAVector                 ; Call KEYV
         MOV     r0, #2
-        TEQ     r1, #&6B
-        ADREQ   r1, PS2_KoreanUp6B              ; Arrange for key up in 2cs
-        ADRNE   r1, PS2_KoreanUp6D
+        TEQ     r1, #KeyNo_NoConvert
+        ADREQ   r1, PS2_KoreanUpHanja           ; Arrange for key up in 2cs
+        ADRNE   r1, PS2_KoreanUpHangul
         MOV     r2, r12
         SWI     XOS_CallAfter
         Pull    "lr"
@@ -1483,15 +1483,15 @@ PS2_HandleKorean
         NOP
         B       %BT50
 
-PS2_KoreanUp6B
+PS2_KoreanUpHanja
         Push    "r0,r1,r9,lr"
         MOV     lr, #&80000000:SHR:&B
-        MOV     r1, #&6B
+        MOV     r1, #KeyNo_NoConvert
         B       %FT10
-PS2_KoreanUp6D
+PS2_KoreanUpHangul
         Push    "r0,r1,r9,lr"
         MOV     lr, #&80000000:SHR:&D
-        MOV     r1, #&6D
+        MOV     r1, #KeyNo_Kana
 10
         ADR     r9, KeyFlags                    ; Check key down state
         LDR     r0, [r9, #12]
@@ -1516,55 +1516,95 @@ PS2_SinkBytes
 ;       Table for converting PC-AT codes to key numbers.
 ;
 KeyTable
-        DCB     &FF, &09, &FF, &05, &03, &01, &02, &0C  ; 00-07
-        DCB     &FF, &0A, &08, &06, &04, &26, &10, &FF  ; 08-0F
-        DCB     &FF, &5E, &4C, &6D, &3B, &27, &11, &FF  ; 10-17
-        DCB     &FF, &FF, &4E, &3D, &3C, &28, &12, &FF  ; 18-1F
-        DCB     &FF, &50, &4F, &3E, &29, &14, &13, &FF  ; 20-27
-        DCB     &FF, &5F, &51, &3F, &2B, &2A, &15, &FF  ; 28-2F
-        DCB     &FF, &53, &52, &41, &40, &2C, &16, &FF  ; 30-37
-        DCB     &FF, &FF, &54, &42, &2D, &17, &18, &FF  ; 38-3F
-        DCB     &FF, &55, &43, &2E, &2F, &1A, &19, &FF  ; 40-47
-        DCB     &FF, &56, &57, &44, &45, &30, &1B, &FF  ; 48-4F
-        DCB     &FF, &6E, &46, &FF, &31, &1C, &FF, &FF  ; 50-57
-        DCB     &5D, &58, &47, &32, &FF, &33, &FF, &FF  ; 58-5F
-        DCB     &FF, &4D, &FF, &FF, &6C, &FF, &1E, &6B  ; 60-67
-        DCB     &FF, &5A, &1D, &48, &37, &FF, &FF, &FF  ; 68-6F
-        DCB     &65, &66, &5B, &49, &4A, &38, &00, &22  ; 70-77
-        DCB     &0B, &4B, &5C, &3A, &24, &39, &0E, &FF  ; 78-7F
-        DCB     &FF, &FF, &FF, &07, &0D, &FF, &FF, &FF  ; 80-87
+        DCW     &FF,                  KeyNo_Function9,      &FF,                  KeyNo_Function5       ; 00-03
+        DCW     KeyNo_Function3,      KeyNo_Function1,      KeyNo_Function2,      KeyNo_Function12      ; 04-07
+        DCW     &FF,                  KeyNo_Function10,     KeyNo_Function8,      KeyNo_Function6       ; 08-0B
+        DCW     KeyNo_Function4,      KeyNo_Tab,            KeyNo_BackTick,       &FF                   ; 0C-0F
+        DCW     &FF,                  KeyNo_AltLeft,        KeyNo_ShiftLeft,      KeyNo_Kana            ; 10-13
+        DCW     KeyNo_CtrlLeft,       KeyNo_LetterQ,        KeyNo_Digit1,         &FF                   ; 14-17
+        DCW     &FF,                  &FF,                  KeyNo_LetterZ,        KeyNo_LetterS         ; 18-1B
+        DCW     KeyNo_LetterA,        KeyNo_LetterW,        KeyNo_Digit2,         &FF                   ; 1C-1F
+        DCW     &FF,                  KeyNo_LetterC,        KeyNo_LetterX,        KeyNo_LetterD         ; 20-23
+        DCW     KeyNo_LetterE,        KeyNo_Digit4,         KeyNo_Digit3,         &FF                   ; 24-27
+        DCW     &FF,                  KeyNo_Space,          KeyNo_LetterV,        KeyNo_LetterF         ; 28-2B
+        DCW     KeyNo_LetterT,        KeyNo_LetterR,        KeyNo_Digit5,         &FF                   ; 2C-2F
+        DCW     &FF,                  KeyNo_LetterN,        KeyNo_LetterB,        KeyNo_LetterH         ; 30-33
+        DCW     KeyNo_LetterG,        KeyNo_LetterY,        KeyNo_Digit6,         &FF                   ; 34-37
+        DCW     &FF,                  &FF,                  KeyNo_LetterM,        KeyNo_LetterJ         ; 38-3B
+        DCW     KeyNo_LetterU,        KeyNo_Digit7,         KeyNo_Digit8,         &FF                   ; 3C-3F
+        DCW     &FF,                  KeyNo_Comma,          KeyNo_LetterK,        KeyNo_LetterI         ; 40-43
+        DCW     KeyNo_LetterO,        KeyNo_Digit0,         KeyNo_Digit9,         &FF                   ; 44-47
+        DCW     &FF,                  KeyNo_Dot,            KeyNo_Slash,          KeyNo_LetterL         ; 48-4B
+        DCW     KeyNo_SemiColon,      KeyNo_LetterP,        KeyNo_Minus,          &FF                   ; 4C-4F
+        DCW     &FF,                  KeyNo_NotFittedRight, KeyNo_Tick,           &FF                   ; 50-53
+        DCW     KeyNo_OpenSquare,     KeyNo_Equals,         &FF,                  &FF                   ; 54-57
+        DCW     KeyNo_CapsLock,       KeyNo_ShiftRight,     KeyNo_Return,         KeyNo_CloseSquare     ; 58-5B
+        DCW     &FF,                  KeyNo_BackSlash,      &FF,                  &FF                   ; 5C-5F
+        DCW     &FF,                  KeyNo_NotFittedLeft,  &FF,                  &FF                   ; 60-63
+        DCW     KeyNo_Convert,        &FF,                  KeyNo_BackSpace,      KeyNo_NoConvert       ; 64-67
+        DCW     &FF,                  KeyNo_NumPad1,        KeyNo_Pound,          KeyNo_NumPad4         ; 68-6B
+        DCW     KeyNo_NumPad7,        &FF,                  &FF,                  &FF                   ; 6C-6F
+        DCW     KeyNo_NumPad0,        KeyNo_NumPadDot,      KeyNo_NumPad2,        KeyNo_NumPad5         ; 70-73
+        DCW     KeyNo_NumPad6,        KeyNo_NumPad8,        KeyNo_Escape,         KeyNo_NumLock         ; 74-77
+        DCW     KeyNo_Function11,     KeyNo_NumPadPlus,     KeyNo_NumPad3,        KeyNo_NumPadMinus     ; 78-7B
+        DCW     KeyNo_NumPadStar,     KeyNo_NumPad9,        KeyNo_ScrollLock,     &FF                   ; 7C-7F
+        DCW     &FF,                  &FF,                  &FF,                  KeyNo_Function7       ; 80-83
+        DCW     KeyNo_Print,          &FF,                  &FF,                  &FF                   ; 84-87
   [ StorkExtraKeys
-        DCB     &FF, &FF, &FF, &FF, &FF, &FF, &FF, &FF  ; 88-8F
-        DCB     &75, &76, &77, &78, &79, &7A, &7B, &7C  ; 90-97
-        DCB     &7D, &7F, &73, &74, &6E, &6F, &FF, &FF  ; 98-9F
+        DCW     &FF,                  &FF,                  &FF,                  &FF                   ; 88-8B
+        DCW     &FF,                  &FF,                  &FF,                  &FF                   ; 8C-8F
+        DCW     HotKey_ToolBox,       HotKey_ContrastUp,    HotKey_ContrastDown,  HotKey_BrightnessUp   ; 90-93
+        DCW     HotKey_BrightnessDown,HotKey_Heart,         HotKey_Freeze,        HotKey_MonLCD         ; 94-97
+        DCW     HotKey_InvertVideo,   HotKey_AccessLock,    HotKey_DimBrightness, HotKey_Battery        ; 98-9B
+        DCW     HotKey_On,            HotKey_Off,           &FF,                  &FF                   ; 9C-9F
   ]
 
 SpecialTable
-        DCB     &FF, &FF, &FF, &FF, &FF, &FF, &FF, &FF  ; 00-07
-        DCB     &FF, &FF, &FF, &FF, &FF, &FF, &FF, &FF  ; 08-0F
-        DCB     &FF, &60, &FF, &FF, &61, &FF, &FF, &FF  ; 10-17
-        DCB     &FF, &FF, &FF, &FF, &FF, &FF, &FF, &68  ; 18-1F
+        DCW     &FF,                  &FF,                  &FF,                  &FF                   ; 00-03
+        DCW     &FF,                  &FF,                  &FF,                  &FF                   ; 04-07
+        DCW     &FF,                  &FF,                  &FF,                  &FF                   ; 08-0B
+        DCW     &FF,                  &FF,                  &FF,                  &FF                   ; 0C-0F
+        DCW     &FF,                  KeyNo_AltRight,       &FF,                  &FF                   ; 10-13
+        DCW     KeyNo_CtrlRight,      &FF,                  &FF,                  &FF                   ; 14-17
+        DCW     &FF,                  &FF,                  &FF,                  &FF                   ; 18-1B
+        DCW     &FF,                  &FF,                  &FF,                  KeyNo_AcornLeft       ; 1C-1F
+        DCW     &FF,                  &FF,                  &FF,                  &FF                   ; 20-23
  [ MapWinRToPower
-        DCB     &FF, &FF, &FF, &FF, &FF, &FF, &FF, &80  ; 20-27
+        DCW     &FF,                  &FF,                  &FF,                  &80                   ; 24-27
  |
-        DCB     &FF, &FF, &FF, &FF, &FF, &FF, &FF, &69  ; 20-27
+        DCW     &FF,                  &FF,                  &FF,                  KeyNo_AcornRight      ; 24-27
  ]
-        DCB     &FF, &FF, &FF, &FF, &FF, &FF, &FF, &6A  ; 28-2F
-        DCB     &FF, &FF, &FF, &FF, &FF, &FF, &FF, &FF  ; 30-37
-        DCB     &FF, &FF, &FF, &FF, &FF, &FF, &FF, &FF  ; 38-3F
-        DCB     &FF, &FF, &FF, &FF, &FF, &FF, &FF, &FF  ; 40-47
-        DCB     &FF, &FF, &23, &FF, &FF, &FF, &FF, &FF  ; 48-4F
-        DCB     &FF, &FF, &FF, &FF, &FF, &FF, &FF, &FF  ; 50-57
-        DCB     &FF, &FF, &67, &FF, &FF, &8B, &FF, &FF  ; 58-5F
-        DCB     &FF, &FF, &FF, &FF, &FF, &FF, &FF, &FF  ; 60-67
-        DCB     &FF, &35, &FF, &62, &20, &FF, &FF, &FF  ; 68-6F
-        DCB     &1F, &34, &63, &FF, &64, &59, &FF, &0F  ; 70-77
-        DCB     &FF, &FF, &36, &FF, &0D, &21, &0F, &FF  ; 78-7F
-        DCB     &FF, &FF, &FF, &FF, &FF, &FF, &FF, &FF  ; 80-87
+        DCW     &FF,                  &FF,                  &FF,                  &FF                   ; 28-2B
+        DCW     &FF,                  &FF,                  &FF,                  KeyNo_Menu            ; 2C-2F
+        DCW     &FF,                  &FF,                  &FF,                  &FF                   ; 30-33
+        DCW     &FF,                  &FF,                  &FF,                  KeyNo_Power           ; 34-37
+        DCW     &FF,                  &FF,                  &FF,                  &FF                   ; 38-3B
+        DCW     &FF,                  &FF,                  &FF,                  KeyNo_Sleep           ; 3C-3F
+        DCW     &FF,                  &FF,                  &FF,                  &FF                   ; 40-43
+        DCW     &FF,                  &FF,                  &FF,                  &FF                   ; 44-47
+        DCW     &FF,                  &FF,                  KeyNo_NumPadSlash,    &FF                   ; 48-4B
+        DCW     &FF,                  &FF,                  &FF,                  &FF                   ; 4C-4F
+        DCW     &FF,                  &FF,                  &FF,                  &FF                   ; 50-53
+        DCW     &FF,                  &FF,                  &FF,                  &FF                   ; 54-57
+        DCW     &FF,                  &FF,                  KeyNo_NumPadEnter,    &FF                   ; 58-5B
+        DCW     &FF,                  &8B,                  KeyNo_WakeUp,         &FF                   ; 5C-5F
+        DCW     &FF,                  &FF,                  &FF,                  &FF                   ; 60-63
+        DCW     &FF,                  &FF,                  &FF,                  &FF                   ; 64-67
+        DCW     &FF,                  KeyNo_Copy,           &FF,                  KeyNo_CursorLeft      ; 68-6B
+        DCW     KeyNo_Home,           &FF,                  &FF,                  &FF                   ; 6C-6F
+        DCW     KeyNo_Insert,         KeyNo_Delete,         KeyNo_CursorDown,     &FF                   ; 70-73
+        DCW     KeyNo_CursorRight,    KeyNo_CursorUp,       &FF,                  KeyNo_Break           ; 74-77
+        DCW     &FF,                  &FF,                  KeyNo_PageDown,       &FF                   ; 78-7B
+        DCW     KeyNo_Print,          KeyNo_PageUp,         KeyNo_Break,          &FF                   ; 7C-7F
+        DCW     &FF,                  &FF,                  &FF,                  &FF                   ; 80-83
+        DCW     &FF,                  &FF,                  &FF,                  &FF                   ; 84-87
  [ StorkExtraKeys
-        DCB     &FF, &FF, &FF, &FF, &FF, &FF, &FF, &FF  ; 88-8F
-        DCB     &FF, &FF, &FF, &FF, &FF, &FF, &FF, &FF  ; 90-97
-        DCB     &FF, &FF, &FF, &FF, &FF, &FF, &FF, &FF  ; 98-9F
+        DCW     &FF,                  &FF,                  &FF,                  &FF                   ; 88-8B
+        DCW     &FF,                  &FF,                  &FF,                  &FF                   ; 8C-8F
+        DCW     &FF,                  &FF,                  &FF,                  &FF                   ; 90-93
+        DCW     &FF,                  &FF,                  &FF,                  &FF                   ; 94-97
+        DCW     &FF,                  &FF,                  &FF,                  &FF                   ; 98-9B
+        DCW     &FF,                  &FF,                  &FF,                  &FF                   ; 9C-9F
  ]
 
 ;-----------------------------------------------------------------------------

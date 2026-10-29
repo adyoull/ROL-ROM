@@ -26,7 +26,10 @@
         EXPORT  xosheap_realloc
         EXPORT  xosheap_resize
         EXPORT  xosheap_read_size
+
+        EXPORT  xosmodule_alloc
         EXPORT  xosmodule_realloc
+        EXPORT  xosmodule_free
 
         GET     Hdr:ListOpts
         GET     Hdr:Macros
@@ -115,6 +118,15 @@ xosheap_read_size
         MOVVC   R0,#0
         LDMRet
 
+xosmodule_alloc
+        MOV     R12,LR
+        MOV     R3,R0
+        MOV     R0,#ModHandReason_Claim
+        SWI     XOS_Module
+        STRVC   R2,[R1]
+        MOVVC   R0,#0
+        MOVRet  R12
+
 xosmodule_realloc
         MOV     R12,LR
         MOV     R3,R1
@@ -123,6 +135,14 @@ xosmodule_realloc
         MOV     R0,#ModHandReason_ExtendBlock
         SWI     XOS_Module
         STRVC   R2,[R1]
+        MOVVC   R0,#0
+        MOVRet  R12
+
+xosmodule_free
+        MOV     R12,LR
+        MOV     R2,R0
+        MOV     R0,#ModHandReason_Free
+        SWI     XOS_Module
         MOVVC   R0,#0
         MOVRet  R12
 

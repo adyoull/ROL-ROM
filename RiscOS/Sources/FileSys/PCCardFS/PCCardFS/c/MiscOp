@@ -32,7 +32,7 @@
 /*****************************************************************************************/
 /***                                                                                   ***/
 /***  Routines:-                                                                       ***/
-/***    PCCardFS_MiscOp(reg)                                                           ***/
+/***    Do_MiscOp(reg)                                                                 ***/
 /***                                                                                   ***/
 /*****************************************************************************************/
 #include <stdio.h>
@@ -52,7 +52,7 @@
 
 /*****************************************************************************************/
 /***                                                                                   ***/
-/***  PCCardFS_MiscOp(reg)                                                             ***/
+/***  Do_MiscOp(reg)                                                                   ***/
 /***                                                                                   ***/
 /***  This function is called by FileCore to perform a low level access to a PCCArdFS  ***/
 /***  drive.                                                                           ***/
@@ -67,7 +67,7 @@
 /***    > 255, bit 31 set, Disc Error (see PRMs)                                       ***/
 /***                                                                                   ***/
 /*****************************************************************************************/
-int PCCardFS_MiscOp(_kernel_swi_regs *reg)
+int Do_MiscOp(_kernel_swi_regs *reg)
     {
     int                 error = 0;
 
@@ -320,7 +320,6 @@ void MiscOp__PollChanged(_kernel_swi_regs *reg)
             #if Debug == TRUE
                 DebugMessage("cK", "             Drive is still occupied\n");
             #endif
-         /*   reg->r[3]=0; /** TEST FOR BUG REMOVE TEMPORARY **/
         }
     }
 

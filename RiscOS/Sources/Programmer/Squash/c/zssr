@@ -52,7 +52,7 @@ typedef enum {
 static short *prefixes;    /* The preceding code of a code */
 static char *suffixes;     /* The final character of a code */
 
-static char *buf;
+static unsigned char *buf;
 static int offset = 0;
 static int buf_size = 0;
 static int free_entry = FIRST; /* First free code */
@@ -92,7 +92,7 @@ static int
 input_code_from_store
 (
         unsigned int *code_size,
-        char **input,
+        unsigned char **input,
         unsigned int* input_length,
         int clear_flag,
         int allow_continuation
@@ -104,7 +104,7 @@ input_code_from_store
  * or insufficient input for next buffer if continuation allowed.
  */
 {
-        char    *bp;
+        unsigned char *bp;
         int     code,
                 bits = *code_size,
                 i = 0;
@@ -178,7 +178,7 @@ clear_tables( void )
 unsigned int
 zcat_store_store
 (
-        char *input,
+        unsigned char *input,
         char *output,
         unsigned int *input_length,
         unsigned int output_length,

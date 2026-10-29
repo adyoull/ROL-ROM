@@ -399,11 +399,11 @@ typedef void (*PROC) (void);
 typedef _kernel_HandledOrNot (*_kernel_trapproc) (int code, _kernel_registerset *regs);
 typedef _kernel_HandledOrNot (*_kernel_eventproc) (int code, _kernel_registerset *regs);
 
-typedef struct {
+typedef struct _kernel_languagedescription {
    int size;
    int codestart, codeend;
    char *name;
-   PROC (*InitProc)(void);
+   PROC (*InitProc)(const struct _kernel_languagedescription *);
    PROC FinaliseProc;
    _kernel_trapproc TrapProc;
    _kernel_trapproc UncaughtTrapProc;
@@ -412,6 +412,9 @@ typedef struct {
    void (*FastEventProc) (_kernel_eventregisters *);
    int (*UnwindProc) (_kernel_unwindblock *inout, char **language);
    char * (*NameProc) (int pc);
+   void *ctorstart, *ctorend, *dtorstart, *dtorend;
+   void (**ctorvecstart)(void), (**ctorvecend)(void);
+   void (**dtorvecstart)(void), (**dtorvecend)(void);
 } _kernel_languagedescription;
 
 typedef int _kernel_ccproc(int, int, int);

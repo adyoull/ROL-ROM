@@ -23,7 +23,7 @@
 #ifndef __DCS_h
 #define __DCS_h
 
-#include "objects/window.h"
+#include "window.h"
 
 /* ----------------------------------------- DCS templates ----------------------------------------- */
 

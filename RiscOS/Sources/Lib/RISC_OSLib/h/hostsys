@@ -79,15 +79,15 @@ extern char *_strerror(int n, char *v);
  * this is done into the array v.
  */
 
-extern int _interrupts_off;
 extern void _raise_stacked_interrupts(void);
 extern void _postmortem(char *msg, int mflag);
 extern void _mapstore(void);
 extern void _write_profile(char *filename);
 extern void _sysdie(const char *s);
 extern void _init_alloc(void), _initio(char *,char *,char *),
-            _terminateio(void), _lib_shutdown(void), _signal_init(void),
+            _terminateio(void), _armsys_lib_shutdown(void), _signal_init(void),
             _exit_init(void);
+extern void _exit_call_exit_fns(void);
 extern void _armsys_lib_init(void);
 
 extern int _signal_real_handler(int sig);
@@ -96,6 +96,7 @@ extern int _signal_real_handler(int sig);
 #define __size_t 1
 typedef unsigned int size_t;  /* see <stddef.h> */
 #endif
+extern void *_sys_rma_alloc(size_t n);
 extern void *_sys_alloc(size_t n);
 extern void _init_user_alloc(void);
 extern void _terminate_user_alloc(void);

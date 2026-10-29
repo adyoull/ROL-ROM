@@ -23,21 +23,21 @@ Dir <TCPIPLibBuild$Dir>.headers
 Obey -c !MkExport
 
 Echo
-Echo ** Part 2 of 6: inetlib **
-Echo
-Dir <TCPIPLibBuild$Dir>.inetlib
-Obey -c !MkExport
-
-Echo
-Echo ** Part 3 of 6: socklib **
+Echo ** Part 2 of 6: socklib **
 Echo
 Dir <TCPIPLibBuild$Dir>.socklib
 Obey -c !MkExport
 
 Echo
-Echo ** Part 4 of 6: unixlib **
+Echo ** Part 3 of 6: unixlib **
 Echo
 Dir <TCPIPLibBuild$Dir>.unixlib
+Obey -c !MkExport
+
+Echo
+Echo ** Part 4 of 6: inetlib **
+Echo
+Dir <TCPIPLibBuild$Dir>.inetlib
 Obey -c !MkExport
 
 Echo

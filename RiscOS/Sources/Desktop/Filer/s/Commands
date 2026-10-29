@@ -757,4 +757,64 @@ Filer_DClickHold_Accept
 
         EXIT
 
+; .............................................................................
+Filer_Visibility_Accept
+        DCB     "IncludeOS/S,"
+        DCB     "ExcludeOS/S"
+        DCB     0
+        ALIGN
+
+        ReadArgs Filer_Visibility,"r0,r2",12,{FALSE},SFLRVIS
+
+        ; Start with no filtering, all visible
+        LDRB    r0, filtervis_options
+        MOV     r3, #0
+
+        ; Exclude OS?
+        LDR     r1, [r2, #4]
+        CMP     r1, #0
+        ORRGT   r3, r3, #1
+
+        TEQ     r3, r0
+        EXIT    EQ
+
+        ; Setting changed
+        STRB    r3, filtervis_options
+
+        ; Are we active in the Wimp?
+        LDR     r14, mytaskhandle
+        CMP     r14, #0
+        EXIT    LE
+
+        ; Tell any Filer_Action tasks of the new state
+        ; The user may have unhidden things while an action is paused
+        SUB     sp, sp, #ms_data+4
+
+        MOV     r0, #ms_data + 4
+        STR     r0, [sp, #ms_size]
+        MOV     r0, #0
+        STR     r0, [sp, #ms_yourref]
+        LDR     r14, =Message_FilerControlAction
+        STR     r14, [sp, #ms_action]
+        TST     r3, #1
+        MOVEQ   r3, #3
+        MOVNE   r3, #4
+        STR     r3, [sp, #ms_data + 0]
+
+        MOV     r0, #User_Message
+        MOV     r1, sp
+        MOV     r2, #0                  ; Broadcast it
+        SWI     XWimp_SendMessage
+
+        ADD     sp, sp, #ms_data+4
+
+        ; Dirty the dirviewer to ensure it's redrawn
+        ; A benign way to do this is set the type of the root directory to directory
+        ; The operation fails but the upcall gets sent, which is all that's needed
+        MOV     r0, #OSFile_SetType
+        ADRL    r1, bootdirup
+        MOV     r2, #&1000
+        SWI     XOS_File
+        EXIT
+
         END

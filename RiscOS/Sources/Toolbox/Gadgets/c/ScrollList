@@ -49,10 +49,10 @@
 #include "kernel.h"
 #include "swis.h"
 
-#include "macros.h"
-#include "messages.h"
-#include "twimp.h"
-#include "objects/gadgets.h"
+#include "tboxlibint/macros.h"
+#include "tboxlibint/messages.h"
+#include "tboxlibint/twimp.h"
+#include "tboxlibint/objects/gadgets.h"
 #include "Global/Sprite.h"
 
 #include "glib.h"
@@ -1264,9 +1264,9 @@ _kernel_oserror *scrolllist_plot(ScrollList *sdata)
         return e;
 
     box.xmin = sdata->hdr.xmin;
-    box.xmax = sdata->hdr.xmax;
     box.ymin = sdata->hdr.ymin;
-    box.ymax = sdata->hdr.ymax;
+    box.xmax = sdata->hdr.xmax - 1; /* Make inclusive for OS_Plot */
+    box.ymax = sdata->hdr.ymax - 1; /* Make inclusive for OS_Plot */
     label.bbox = box;
     work_to_screen(&box, &state);
 

@@ -28,6 +28,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdbool.h>
+#include <ctype.h>
 #include "kernel.h"
 
 /*From exports*/
@@ -132,6 +133,22 @@ static int get_nvm_size(void)
    rg.r[0]=0;
    _kernel_swi(OS_NVMemory,&rg,&rg);
    return rg.r[0]?osbyte_CONFIGURE_CHECKSUM+1:rg.r[1];
+}
+
+static int stricmp(const char *first, const char *second)
+
+{  for (;;)
+   {  unsigned int a = *(const unsigned char *) first++;
+      unsigned int b = *(const unsigned char *) second++;
+
+      if (a == 0) return -b;
+      if (a != b)
+      {  unsigned int c = (unsigned int) tolower(a);
+         unsigned int d = (unsigned int) tolower(b);
+         signed int result = c - d;
+         if (result != 0) return result;
+      }
+   }
 }
 
 /*------------------------------------------------------------------------*/
@@ -858,7 +875,7 @@ finish:
 /*------------------------------------------------------------------------*/
 static os_error *Safe_Logon (const char *tail)
 
-{  struct safelogon_args {char *fs, *user, *password; char argb [os_CLI_LIMIT_RO4 + 1];} *argl;
+{  struct {char *fs, *user, *password; char argb [os_CLI_LIMIT_RO4 + 1];} argl;
    int station, net, context, collate;
    fileswitch_fs_no temp_fs;
    netfs_file_server_context file_server_context;
@@ -868,10 +885,6 @@ static os_error *Safe_Logon (const char *tail)
 
    tracef ("Safe_Logon\n");
 
-   argl = malloc(sizeof(struct safelogon_args));
-   if (argl == 0)
-       goto finish;
-
    /*Fix bug: check that the temporary filing system is indeed NetFS. JRC
       16th Feb 1995*/
    if ((error = xosargs_read_temporary_fs (&temp_fs)) != NULL)
@@ -879,23 +892,23 @@ static os_error *Safe_Logon (const char *tail)
 
    if (temp_fs == fileswitch_FS_NUMBER_NETFS)
    {  if ((error = xos_read_args ("fs/a,user/a,password", tail,
-            (char *) argl, sizeof *argl, NULL)) != NULL)
+            (char *) &argl, sizeof argl, NULL)) != NULL)
          goto finish;
 
-      tracef ("fs \"%s\"\n" _ argl->fs);
-      tracef ("user \"%s\"\n" _ argl->user);
+      tracef ("fs \"%s\"\n" _ argl.fs);
+      tracef ("user \"%s\"\n" _ argl.user);
       tracef ("password \"%s\"\n" _
-            argl->password != NULL? argl->password: "NULL");
+            argl.password != NULL? argl.password: "NULL");
 
       /*If the first character of the fs is not ':', we steer clear.*/
-      if (argl->fs [0] == ':')
-      {  argl->fs++;
+      if (argl.fs [0] == ':')
+      {  argl.fs++;
 
          /*Station number or name?*/
-         named_fs = xeconet_read_station_number (argl->fs, NULL, &station,
+         named_fs = xeconet_read_station_number (argl.fs, NULL, &station,
                &net) != NULL;
          if (named_fs)
-            tracef ("fs is named \"%s\"\n" _ argl->fs);
+            tracef ("fs is named \"%s\"\n" _ argl.fs);
          else
             tracef ("fs is numbered %d.%d\n" _ net _ station);
 
@@ -920,7 +933,7 @@ static os_error *Safe_Logon (const char *tail)
                   file_server_context.user_name);
 
             if (named_fs)
-            {  if ((error = xterritory_collate (territory_CURRENT, argl->fs,
+            {  if ((error = xterritory_collate (territory_CURRENT, argl.fs,
                      file_server_context.disc_name, territory_IGNORE_CASE,
                      &collate)) != NULL)
                   goto finish;
@@ -932,7 +945,7 @@ static os_error *Safe_Logon (const char *tail)
                   file_server_context.net_no == net;
 
             if (found_fs)
-            {  if ((error = xterritory_collate (territory_CURRENT, argl->user,
+            {  if ((error = xterritory_collate (territory_CURRENT, argl.user,
                      file_server_context.user_name, territory_IGNORE_CASE,
                      &collate)) != NULL)
                   goto finish;
@@ -944,7 +957,7 @@ static os_error *Safe_Logon (const char *tail)
                      on? JRC 19th Dec 1994*/
                   netfs_read_user_info info;
 
-                  sprintf (info AS request.user_name, "%s\r", argl->user);
+                  sprintf (info AS request.user_name, "%s\r", argl.user);
 
                   tracef ("doing fs op ...\n");
                   if ((error = xnetfs_do_fs_op_to_given_fs
@@ -963,7 +976,6 @@ static os_error *Safe_Logon (const char *tail)
    }  }  }  }  }
 
 finish:
-   free(argl);
    /*Ignore errors up to this point. If there have been any, it's a safe bet
       that |logon_required| is TRUE.*/
    if (error != NULL)
@@ -978,6 +990,153 @@ finish:
       error = xos_cli (buffer);
    }
 
+   return error;
+}
+/*------------------------------------------------------------------------*/
+static os_error *AppPrepRem_Path (const char *tail, int which)
+
+{  struct {char *varname, *element; char argb [os_CLI_LIMIT_RO4 + 1];} argl;
+   os_error *error = NULL;
+   os_var_type type;
+   size_t existing, extra, len;
+   char *comma, *next, *editpath = NULL;
+
+   tracef ("App|Prep|RemPath subreason %d\n" _ which);
+
+   if ((error = xos_read_args ("v/a,e/a", tail, (char *) &argl,
+         sizeof argl, NULL)) != NULL)
+      goto finish;
+
+   /*Read the existing path variable, it could be any size*/
+   xos_read_var_val_size (argl.varname, 0, os_VARTYPE_STRING, (int *) &existing, NULL, &type);
+   if (existing == 0)
+   {  /*Be silent on remove of non-existent variables*/
+      if (which == main_REM_PATH) goto finish;
+      tracef ("Variable '%s' doesn't exist, acting as create\n" _ argl.varname);
+      which = main_APP_PATH;
+   }
+   else
+   {  if (type != os_VARTYPE_STRING)
+      {  error = main_error_lookup (ErrorBase_BootCommands + 3, "WantStr");
+         goto finish;
+      }
+      /*Length of contents of existing path variable*/
+      existing = ~existing;
+   }
+
+   /*For append or prepend, overallocate to allow space for the insertion*/
+   extra = (which != main_REM_PATH) ? (strlen (argl.element) + 1 /*Possible comma*/)
+                                    : 0;
+   editpath = (char *) malloc (existing + 1 /*Terminator*/ + extra);
+   if (editpath == NULL)
+   {  error = main_error_lookup (ErrorBase_BootCommands + 2, "NoMem");
+      goto finish;
+   }
+   if (existing)
+   {  error = xos_read_var_val (argl.varname, editpath, existing, 0, os_VARTYPE_STRING,
+                                NULL, NULL, NULL);
+      if (error != NULL) /*Where did it go?!*/
+         goto finish;
+   }
+   editpath [existing] = '\0';
+
+   /*Scan the existing path elements, deleting matches with the given element*/
+   next = editpath;
+   while (*next)
+   {  comma = strchr (next, ',');
+      if (comma) *comma = '\0'; /*Isolate that portion*/
+      len = strlen (next);
+      if (comma) len++; /*Comma counted as part of the element length*/
+      if (stricmp (next, argl.element) == 0)
+      {  /*Delete it*/
+         tracef ("  element '%s' matches subject, deleting\n" _ next);
+         if (!comma && (next > editpath))
+         {  /*Removing the last element, just trim with a terminator*/
+            next [-1] = '\0';
+            break;
+         }
+         memmove (next, &next [len], strlen (&next [len]) + 1 /*Terminator*/);
+      }
+      else
+      {  /*Step next*/
+         tracef ("  element '%s'\n" _ next);
+         next = next + len;
+         if (comma) *comma = ','; /*Restore the comma*/
+      }
+   }
+   tracef ("After removing duplicates '%s'\n" _ editpath);
+
+   if (which != main_REM_PATH)
+   {  /*Firm up on that possible comma now duplicates are removed*/
+      len = strlen (editpath);
+      if (len == 0) which = main_APP_PATH;
+
+      /*Append or prepend (any remove was done implicitly)*/
+      if (which == main_APP_PATH)
+      {  if (len) strcat (editpath, ",");
+         strcat (editpath, argl.element);
+      }
+      else
+      {  memmove (&editpath [extra], editpath, strlen (editpath));
+         strcpy (editpath, argl.element);
+         editpath [extra - 1] = ',';
+      }
+   }
+   tracef ("After edits '%s'\n" _ editpath);
+   error = xos_set_var_val (argl.varname, (byte *) editpath, strlen (editpath),
+                            0, os_VARTYPE_STRING, NULL, NULL);
+
+finish:
+   free (editpath);
+   tracef ("App|Prep|RemPath DONE\n");
+   if (error != NULL)
+      tracef ("with error %s\n" _ error->errmess);
+   return error;
+}
+
+static os_error *App_Path (const char *tail)  { return AppPrepRem_Path (tail, main_APP_PATH); }
+static os_error *Prep_Path (const char *tail) { return AppPrepRem_Path (tail, main_PREP_PATH); }
+static os_error *Rem_Path (const char *tail)  { return AppPrepRem_Path (tail, main_REM_PATH); }
+/*------------------------------------------------------------------------*/
+static os_error *Canonical (const char *tail)
+
+{  struct {char *varname; char argb [os_CLI_LIMIT_RO4 + 1];} argl;
+   os_error *error = NULL;
+   os_var_type type;
+   size_t len;
+
+   tracef ("Canonical\n");
+
+   if ((error = xos_read_args ("v/a", tail, (char *) &argl,
+         sizeof argl, NULL)) != NULL)
+      goto finish;
+
+   /*Can canonicalise strings or macros only*/
+   xos_read_var_val_size (argl.varname, 0, os_VARTYPE_STRING, NULL, NULL, &type);
+   if (type == os_VARTYPE_NUMBER)
+   {  error = main_error_lookup (ErrorBase_BootCommands + 3, "WantStr");
+      goto finish;
+   }
+   /*Read the variable*/
+   if ((error = xos_read_var_val (argl.varname, buffer, sizeof (buffer), 0, os_VARTYPE_STRING,
+                                  (int *) &len, NULL, NULL)) != NULL)
+      goto finish;
+   buffer [len] = '\0';
+
+   /*Canonicalise in place*/
+   if ((error = xosfscontrol_canonicalise_path (buffer, buffer, NULL, NULL,
+                                                sizeof (buffer), NULL)) != NULL)
+      goto finish;
+
+   /*Replace original variable*/
+   tracef ("Expanded %s to %s\n" _ argl.varname _ buffer);
+   error = xos_set_var_val (argl.varname, (byte *) buffer, strlen (buffer),
+                            0, os_VARTYPE_STRING, NULL, NULL);
+
+finish:
+   tracef ("Canonical DONE\n");
+   if (error != NULL)
+      tracef ("with error %s\n" _ error->errmess);
    return error;
 }
 /*------------------------------------------------------------------------*/
@@ -1097,6 +1256,10 @@ _kernel_oserror *main_initialise (char *tail, int podule_base,
    Commands [main_SAVE_CMOS]  = &Save_CMOS;
    Commands [main_REPEAT]     = &Repeat;
    Commands [main_SAFE_LOGON] = &Safe_Logon;
+   Commands [main_APP_PATH]   = &App_Path;
+   Commands [main_PREP_PATH]  = &Prep_Path;
+   Commands [main_REM_PATH]   = &Rem_Path;
+   Commands [main_CANONICAL]  = &Canonical;
    Commands [main_FREE_POOL]  = &Free_Pool;
    Commands [main_SHRINK_RMA] = &Shrink_RMA;
    Commands [main_ADD_TO_RMA] = &Add_To_RMA;

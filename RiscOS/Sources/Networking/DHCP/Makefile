@@ -27,8 +27,8 @@ CMHGDEPENDS  = module
 #    length checks.  Defaults to 64 (what the DHCP standard requires)
 #
 CDEFINES     = ${OPTIONS} -UTRACE
-CINCLUDES    = -ITCPIPLibs:,C:
-C_EXP_HDR    = <cexport$dir>.h
+CINCLUDES    = ${TCPIPINC}
+C_EXP_HDR    = ${CEXPORTDIR}
 HDRS         = DHCP
 CMHGAUTOHDR  = DHCP
 ROMCDEFINES  = -DROM
@@ -36,9 +36,8 @@ LIBS        += ${NET5LIBS} ${ASMUTILS}
 ifeq ("${CMDHELP}","None")
 CMHGDEFINES += -DNO_INTERNATIONAL_HELP
 endif
+CFLAGS       = ${C_NOWARN_NON_ANSI_INCLUDES}
 
 include CModule
-
-CFLAGS      += -wp
 
 # Dynamic dependencies:

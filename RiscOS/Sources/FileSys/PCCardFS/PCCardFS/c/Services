@@ -38,6 +38,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include "kernel.h"
+#include "swis.h"
+#include "Global/Services.h"
 
 #include "Defs.h"
 #include "Misc.h"
@@ -45,6 +47,7 @@
 #include "Variables.h"
 #include "Services.h"
 #include "Resources.h"
+#include "PCCardFSHdr.h"
 
 #include "Debug.h"
 
@@ -69,14 +72,21 @@ void PCCardFS_ServiceHandler(int service, _kernel_swi_regs *registers, void *pw)
     _kernel_swi_regs            regs;
 
     switch(service) {
-        case SERVICE__RESOURCEFS_STARTED:
+        case Service_ResourceFSStarted:
             #if Debug == TRUE
                 DebugMessage("cK", "service call &%X \"ResourceFS Started\".\n\n", service);
             #endif
             error = InitialiseResources();
             break;
 
-        case SERVICE__PCMCIA:
+#ifndef ROM
+        case Service_ResourceFSStarting:
+            /* Re-register */
+            (*(void (*)(void *, void *, void *, void *))registers->r[2])(Resources(), 0, 0, (void *)registers->r[3]);
+            break;
+#endif
+
+        case Service_PCMCIA:
             #if Debug == TRUE
                 DebugMessage("cK", "Erk! Svc call PCMCIA seen\n");
             #endif

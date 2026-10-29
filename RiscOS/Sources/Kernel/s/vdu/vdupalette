@@ -138,7 +138,7 @@ CallSetPalette
 CallPaletteV
         EntryS  r9
         MOV     r9, #PaletteV
-        KSWI    XOS_CallAVector
+        SWI     XOS_CallAVector
         EXITS
 
 
@@ -218,7 +218,7 @@ DoReadPalette Entry
         MOV     r4, r1                  ; save pointer to block
         LDRB    r0, [r4]                ; r0 = logical colour
         MOV     r1, #16
-        KSWI    XOS_ReadPalette
+        SWI     XOS_ReadPalette
         LDROSB  r0, FlashState
         CMP     r0, #1                  ; CS => 1st state, CC => 2nd state
         MOVCC   r2, r3                  ; r2 = current state
@@ -244,13 +244,13 @@ DoReadPalette Entry
 DoFirstFlash EntryS "r0,r4"
         MOV     r4, #paletteV_1stFlashState
 SetFlashState
-        pvMRS   r0, CPSR
+        MRS     r0, CPSR
         ORR     r1, r0, #I32_bit + SVC_mode     ; to SVC26/32 mode
-        pvMSR   CPSR_c, r1
+        MSR     CPSR_c, r1
         Push    "lr"
         BL      CallPaletteV
         Pull    "lr"
-        pvMSR   CPSR_c, r0
+        MSR     CPSR_c, r0
         EXITS
 
 ; *****************************************************************************

@@ -54,10 +54,10 @@
 
 static int File_Handle;
 static enum {trace_to_stdout, trace_to_file, trace_to_tube,
-    trace_to_nowhere, trace_to_econet} Trace;
+    trace_to_nowhere, trace_to_econet, trace_to_reporter} Trace;
 static BOOL Tracing = FALSE;
-static Initialised = FALSE;
-static Error = FALSE;
+static BOOL Initialised = FALSE;
+static BOOL Error = FALSE;
 static int Hwm = 0;
 static int Station, Net;
 
@@ -249,6 +249,20 @@ void (ftracef) (char *file, int line, char *format, ...)
             }
             break;
 
+            case trace_to_reporter:
+            { char s [TRACE_BUFFER_SIZE + 1];
+              int len = 0;
+              int left = TRACE_BUFFER_SIZE + 1;
+
+              if (file != NULL)
+              { len += snprintf (s, left, "%s,%d: ", file, line);
+                left -= len;
+              }
+              vsnprintf (s + len, left, format, args);
+              _swix(0x54C80, _IN(0), s); /* Report_Text0 */
+            }
+            break;
+
             case trace_to_nowhere:
             break;
          }
@@ -434,6 +448,13 @@ void ftrace_on (void)
          case 's': case 'S':
             /*Trace to screen*/
             Trace = trace_to_stdout;
+
+            Initialised = TRUE;
+         break;
+
+         case 'r': case 'R':
+            /*Trace to reporter*/
+            Trace = trace_to_reporter;
 
             Initialised = TRUE;
          break;

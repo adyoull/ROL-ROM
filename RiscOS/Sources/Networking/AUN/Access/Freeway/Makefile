@@ -20,8 +20,10 @@ OBJS         = module objects
 CMHGDEPENDS  = module
 HDRS         =
 ASMHDRS      = Freeway
-CINCLUDES    = -ITCPIPLibs:,C:
-LIBS        += ${INETLIB} ${SOCK4LIB} ${ASMUTILS}
+CINCLUDES    = ${TCPIPINC}
+CFLAGS       = -DAUTH32 ${C_NOWARN_NON_ANSI_INCLUDES}
+CDFLAGS      = -DDEBUG -DDEBUGSER
+LIBS        += ${INETLIB} ${SOCK5LIB} ${ASMUTILS}
 ROMCDEFINES  = -DROM
 CMHGDEPENDS  = module
 ifeq ("${CMDHELP}","None")
@@ -29,8 +31,5 @@ CMHGDEFINES += -DNO_INTERNATIONAL_HELP
 endif
 
 include CModule
-
-CFLAGS      += -wp -DAUTH32 -DCOMPAT_INET4
-CDFLAGS     += -DDEBUG -DDEBUGSER
 
 # Dynamic dependencies:

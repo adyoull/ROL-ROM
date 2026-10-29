@@ -16,6 +16,7 @@
 #include <swis.h>
 
 #include "bbc.h"
+#include "colourtran.h"
 #include "werr.h"
 #include "wimpt.h"
 
@@ -111,21 +112,18 @@ int get_horizontal_arrows_width (wimp_w wind)
  *                                                                       *
  *************************************************************************/
 
-void colourpanel_redraw (main_window *window)
+void colourpanel_redraw (main_window *parent)
 
-{ main_sprite_window *sprite_window;
+{ main_sprite_window *window;
 
   ftracef0 ("colourpanel_redraw\n");
-  if (window == NULL)
+  if (parent == NULL)
     return;
-  sprite_window = &window->data->sprite;
-  if (sprite_window == NULL || sprite_window->sprite == NULL)
-    return;
-  sprite_window = sprite_window->sprite->windows;
+  window = &parent->data->sprite;
 
-  while (sprite_window  != NULL)
+  for (window = window->sprite->windows; window != NULL; window = window->link)
   {
-    colour_panel *colpanel = sprite_window->colourpanel;
+    colour_panel *colpanel = window->colourpanel;
     wimp_wstate currinfo;
     wimp_redrawstr r;
 
@@ -134,10 +132,8 @@ void colourpanel_redraw (main_window *window)
       r.w = -1;
       r.box = currinfo.o.box;
       ftracef1("Redrawing colourpanel with handle: %d.\n", colpanel->handle);
-      ftracef1("Colours window handle is: %d\n", sprite_window->sprite->colourhandle);
       wimp_force_redraw (&r);
     }
-    sprite_window = sprite_window->link;
   }
 }
 
@@ -287,8 +283,7 @@ static BOOL colourpanel_drag_processor (wimp_eventstr *event, void *handle)
     ftracef4("Colours after swap: gcol.colour: %d gcol.alpha %d gcol2.colour: %d gcol.alpha: %d\n", sprite->gcol.colour, sprite->gcol.alpha, sprite->gcol2.colour, sprite->gcol2.alpha);
 
     colourpanel_redraw (window);
-    if (window->data->sprite.sprite->colourhandle != NULL)
-      main_force_redraw (window->data->sprite.sprite->colourhandle);
+    colours_redraw (window->data->sprite.sprite);
 
     /* Update any foreground / background colourpickers */
     main_colour *gcol = &sprite->gcol;
@@ -491,25 +486,22 @@ void colourpanel_event_handler (wimp_eventstr *e, void *handle)
               else
               { if (nc > 256)
                 { /*Need to convert the colour to current mode via true colour*/
-                  int col = colours_entry (psprite_address(sprite)->mode, gcol.colour);
-                  sprite_colour col2;
-                  wimpt_noerr(os_swi1r(ColourTrans_ReturnColourNumber, col, &col2));
+                  wimp_paletteword entry;
+                  int col2;
 
+                  entry.word = colours_entry (psprite_address(sprite)->mode, gcol.colour);
+                  wimpt_noerr (colourtran_return_colourformode (entry, -1, (wimp_paletteword *)-1, &col2));
                   ftracef1 ("OS_SetColour (0, %d)\n", col2);
                   os_swix2 (OS_SetColour, 0, col2);
                 }
                 else if (sprite->transtab->table != 0)
                   switch (sprite->transtab->ttab_size/nc)
                   { case 1:
-                    #ifdef JRC
-                      colours_set_gcol (sprite->transtab->table [i], 0, 0);
-                    #else
                     { unsigned char *t =
                           (unsigned char *) sprite->transtab->table;
                       os_swi2 (OS_SetColour, 0, t [i]);
                       ftracef1 ("Colour set to %d\n", t [i]);
                     }
-                    #endif
                     break;
 
                     case 2:
@@ -629,11 +621,11 @@ void colourpanel_event_handler (wimp_eventstr *e, void *handle)
         }
         else
         { /* Background colour */
+          int nc = colours_count (sprite);
+
           /* If true colour, we'll make a special colour picker */
-          int smode = psprite_address (sprite)->mode;
-          int slb_bpp = bbc_modevar (smode, bbc_Log2BPP);
-          colours_create_window (sprite, TRUE);
-          if (slb_bpp <= 3)
+          colours_create_window (sprite, nc > 256);
+          if (nc <= 256)
           { /* It's the standard Colours window */
             main_current_options.colours.show_colours = TRUE;
           }
@@ -777,7 +769,7 @@ colour_panel *colourpanel_new (main_sprite_window *sprite_window)
   colpanel_wind.workflags |= (wimp_iconflags) (wimp_IBTYPE*wimp_BDEBOUNCEDRAG);
   colpanel_wind.titleflags = (wimp_iconflags) wimp_ITEXT;
   colpanel_wind.flags = wimp_WTRESPASS | wimp_WOPEN | wimp_WTOP | wimp_WNEW
-      | (wimp_wflags)0x800000u;
+      | wimp_WCHILD_BORDER;
   strcpy(colpanel_wind.title.text, "colpnl");
   colpanel_wind.workflags |= (wimp_iconflags) (wimp_IBTYPE*wimp_BDEBOUNCEDRAG);
 

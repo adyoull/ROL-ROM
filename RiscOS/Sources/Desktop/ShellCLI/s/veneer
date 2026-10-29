@@ -16,15 +16,12 @@
         GET     Hdr:ListOpts
         GET     Hdr:Macros
         GET     Hdr:System
-        GET     Hdr:Shell
         GET     Hdr:ModHand
 
         EXPORT  _my_entermodule
         EXPORT  _my_exitmodule
         EXPORT  exit_veneer
         EXPORT  error_veneer
-        EXPORT  xshell_create
-        EXPORT  xshell_destroy
 
         IMPORT  module_enter
         IMPORT  exit_handlerC
@@ -92,17 +89,5 @@ error_veneer
         DCD     |_Lib$Reloc$Off$DP| + 0xE28AA000
         B       error_handlerC
         ; Shouldn't get here
-
-xshell_create
-        MOV     R12,R14
-        SWI     XShell_Create
-        MOVVC   R0,#0
-        MOV     PC,R12
-
-xshell_destroy
-        MOV     R12,R14
-        SWI     XShell_Destroy
-        MOVVC   R0,#0
-        MOV     PC,R12
 
         END

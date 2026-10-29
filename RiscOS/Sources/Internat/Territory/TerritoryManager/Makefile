@@ -14,33 +14,29 @@
 #
 # Makefile for Territory Manager
 #
-# ***********************************
-# ***    C h a n g e   L i s t    ***
-# ***********************************
-# Date       Name         Description
-# ----       ----         -----------
-# 25-May-94  AMcC         Created.
-# 21-Nov-00  SBF          Added StripDepnd support.
-# 26-Feb-01  SBF          StripDepnd support moved to MkClean
-#
 
-COMPONENT  = TerritoryManager
-TARGET     = TerrMgr
-HEADER1    = Territory
-SPRITEFILE = z.SystemDisc
+COMPONENT    = TerritoryManager
+OBJS         = TerrMgr Daylight MsgCode Subcall SWIs Time
+CINCLUDES    = ${TCPIPINC}
+CMHGFILE     = TerritoryMgrHdr
+CMHGDEPENDS  = TerrMgr Daylight MsgCode SWIs
+ROMCDEFINES  = -DROM
+LIBS         = ${ASMUTILS}
+HDRS         =
+ASMHDRS      = Territory
+ASMCHDRS     = Territory
+RESFSDIR     = ${RESDIR}${SEP}TerrMgr
+INSTRES_FILES = Prompt
+PROMPT       = Resources${SEP}Prompt${SUFFIX_DRAWFILE}
+PROMPTSRC    = Resources${SEP}PromptSrc${SUFFIX_DRAWFILE}
+INSTRES_DEPENDS = ${PROMPT}
 
-ASFLAGS    = -PD "SpriteDisc SETS \"${SPRITEFILE}\""
+include CModule
 
-include StdTools
-include AAsmModule
+${PROMPT}: ${PROMPTSRC}
+	${SQUASH} ${PROMPTSRC} $@
 
-${SA_OBJECT} ${DBG_OBJECT} ${ROM_OBJECT}: ${SPRITEFILE}
-
-${SPRITEFILE}: SystemDisc
-	${SQUASH} SystemDisc $@
-
-clean ::
-	${RM} ${SPRITEFILE}
-
+clean::
+	${RM} ${PROMPT}
 
 # Dynamic dependencies:

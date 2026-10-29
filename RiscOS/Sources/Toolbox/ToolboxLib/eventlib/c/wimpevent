@@ -27,7 +27,7 @@
 #include <string.h>
 #include "kernel.h"
 
-#include "debug.h"
+#include "tboxlibint/debug.h"
 
 #include "event.h"
 

@@ -101,7 +101,7 @@ SetMouseStep    SETL    true
 Fix_MED_04434   SETL    true
 
                 GBLL    StorkExtraKeys  ;True - extend mapping tables to cope with 'dot' keys
-StorkExtraKeys  SETL    true
+StorkExtraKeys  SETL    false
 
                 GBLL    CaptureInput    ; issue OS_Byte(163,255,byte) on each byte received
 CaptureInput    SETL    false

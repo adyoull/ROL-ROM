@@ -51,9 +51,9 @@ C15 CN 15
 ADFSsync ROUT
  [ HAL
         Push    "lr"
-        MOV     r0, #1
-        MOV     r1, r0
         MOV     r2, r1
+        MOV     r1, r0
+        MOV     r0, #1
         SWI     XOS_SynchroniseCodeAreas
         Pull    "pc"
  |
@@ -75,7 +75,7 @@ ADFSsync ROUT
         MOV     r0,r0
         MOV     r0,r0
         MOV     r0,r0
-
+02
         MOV     pc,lr
 
   ] ;HAL

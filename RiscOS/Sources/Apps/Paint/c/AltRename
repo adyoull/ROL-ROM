@@ -19,14 +19,15 @@
 #include "wimpt.h"
 #include "werr.h"
 #include "sprite.h"
+#include "akbd.h"
 
 #include "AltRename.h"
 #include "PSprite.h"
 #include "PaintLib.h"
 #include "main.h"
+#include "Colours.h"
 #include "SprWindow.h"
 #include "ToolWindow.h"
-#include "akbd.h"
 
 static wimp_i        rename_icon = -1;
 static char          rename_buffer[16];
@@ -53,53 +54,7 @@ static void altrename_renamesprite (main_sprite *sprite, char *newname)
 
   main_set_modified (sprite->file);
   sprwindow_set_window_titles (sprite);
-
-  /* rename must reset the titles of all the windows open on
-    the sprite */
-  if (sprite->colourdialogue != NULL)
-  { char new_title [128];
-    colourpicker_dialogue dialogue;
-
-    dialogue.title = new_title;
-    sprintf (new_title, msgs_lookup ("PntW7"), newname);
-    ftracef0 ("ColourPicker_UpdateDialogue: setting new title");
-    wimpt_complain (os_swix3 (ColourPicker_UpdateDialogue,
-        colourpicker_UPDATE_TITLE, sprite->colourdialogue,
-        &dialogue));
-  }
-  else if (sprite->colourhandle != NULL)
-  { wimp_winfo winfo;
-    wimp_redrawstr redraw_str;
-    wimp_wstate wstate;
-
-    winfo.w = sprite->colourhandle;
-    wimpt_noerr (paintlib_get_wind_info (&winfo));
-
-    sprintf (winfo.info.title.indirecttext.buffer,
-        msgs_lookup ("PntW7"), newname);
-
-    /*Force redraw of the title bar.*/
-    wimpt_noerr (wimp_get_wind_state
-        (sprite->colourhandle, &wstate));
-
-    redraw_str.w = sprite->colourhandle;
-    wimpt_noerr (wimp_getwindowoutline (&redraw_str));
-
-    redraw_str.w = -1;
-    redraw_str.box.y0 = wstate.o.box.y1;
-    wimpt_noerr (wimp_force_redraw (&redraw_str));
-  }
-  if (sprite->bgcolourdialogue != NULL)
-  { char new_title [128];
-    colourpicker_dialogue dialogue;
-
-    dialogue.title = new_title;
-    sprintf (new_title, msgs_lookup ("PntWF"), newname);
-    ftracef0 ("ColourPicker_UpdateDialogue: setting new bgcolour title");
-    wimpt_complain (os_swix3 (ColourPicker_UpdateDialogue,
-        colourpicker_UPDATE_TITLE, sprite->bgcolourdialogue,
-        &dialogue));
-  }
+  colours_set_window_titles (sprite);
 
   /* Check if we just renamed a brush sprite as well */
   toolwindow_brush_check_rename (sprite, newname);
@@ -139,13 +94,12 @@ static int altrename_sprites_per_row (int *toggled)
   return width ? width : 1;
 }
 
-void altrename_start (main_window *window, main_sprite *sprite)
+void altrename_start (main_window *window, main_sprite *sprite, const wimp_mousestr *m)
 
 { wimp_box bbox;
-  psprite_info sinfo;
   wimp_icreate icon;
   wimp_wstate ws;
-  int y, scy;
+  int y, scy, len;
   wimp_redrawstr ds;
   wimp_caretstr  caret;
 
@@ -157,24 +111,23 @@ void altrename_start (main_window *window, main_sprite *sprite)
   if (!main_get_all_sprite_bboxes (window, sprite, &bbox, 0, &icon.i.box))
     return;
 
-  if (window->data->file.fullinfo)
-    icon.i.box.x1 = icon.i.box.x0+12*main_FILER_TextWidth;
-  else
-  { icon.i.box.x0 = bbox.x0;
-    icon.i.box.x1 = bbox.x1;
-  }
-
+  /* Create the writable icon & pre fill with the sprite name */
   icon.w = window->handle;
-  icon.i.flags = (wimp_iconflags)(wimp_ITEXT | wimp_INDIRECT | wimp_IHCENTRE |
+  icon.i.flags = (wimp_iconflags)(wimp_ITEXT | wimp_INDIRECT |
                                  wimp_IFILLED | wimp_IBORDER |
                                  (7 * wimp_IFORECOL) | (0 * wimp_IBACKCOL) |
                                  (wimp_BWRITABLE * wimp_IBTYPE));
-
+  if (window->data->file.fullinfo)
+    icon.i.box.x1 = icon.i.box.x0 + 12*main_FILER_TextWidth;
+  else
+  { icon.i.box.x0 = bbox.x0;
+    icon.i.box.x1 = bbox.x1;
+    icon.i.flags = (wimp_iconflags)(icon.i.flags | wimp_IHCENTRE);
+  }
   icon.i.data.indirecttext.buffer = rename_buffer;
   icon.i.data.indirecttext.validstring = "";
-  icon.i.data.indirecttext.bufflen = NAME_LIMIT+1;
-  psprite_read_full_info (sprite, &sinfo);
-  strcpy (rename_buffer, sinfo.name);
+  icon.i.data.indirecttext.bufflen = len = NAME_LIMIT+1;
+  sprite_getname (sprite->file->spritearea, rename_buffer, &len, sprite->spriteno + 1);
 
   if (wimpt_complain (wimp_create_icon (&icon, &rename_icon))) return;
 
@@ -184,14 +137,24 @@ void altrename_start (main_window *window, main_sprite *sprite)
   ds.box = icon.i.box;
   rename_bbox = ds.box;
   rename_sprites_per_row = altrename_sprites_per_row (0);
+
+  wimp_get_wind_state (window->handle,&ws);
+
   caret.w = window->handle;
   caret.i = rename_icon;
-  caret.x = caret.y = 0;
   caret.height = -1;
-  caret.index = strlen (sinfo.name);
+  if (m)
+  { /* Place the caret at the mouse click position */
+    caret.x = m->x - (ws.o.box.x0 - ws.o.x);
+    caret.y = m->y - (ws.o.box.y1 - ws.o.y);
+    caret.index = -1;
+  }
+  else
+  { /* No mouse position, default to end */
+    caret.index = len;
+  }
   wimp_set_caret_pos (&caret);
   wimp_force_redraw (&ds);
-  wimp_get_wind_state (window->handle,&ws);
 
   scy = ws.o.y;
   y = WORKAREA_TO_SCREEN_Y(&ws, bbox.y1);
@@ -248,20 +211,24 @@ BOOL altrename_claim_event (wimp_eventstr *e, main_window *window)
           }
           /*fall through*/
 
-        case 0x18A: /* TAB -  next sprite */
+        case akbd_TabK: /* TAB - next sprite */
           { main_sprite *sprite=rename_sprite->link;
             if (sprite==0) sprite=rename_window->data->file.sprites;
-            altrename_start (rename_window, sprite);
+            altrename_start (rename_window, sprite, NULL);
           }
           break;
 
-        case 0x19A: /* Shift TAB -  previous sprite */
+        case akbd_TabK | akbd_Sh: /* Shift TAB - previous sprite */
           { main_sprite *sprite=rename_sprite;
             for (sprite = rename_window->data->file.sprites;
                  !(sprite->link == NULL || sprite->link == rename_sprite);
                  sprite = sprite->link);
-            altrename_start (rename_window, sprite);
+            altrename_start (rename_window, sprite, NULL);
           }
+          break;
+
+        case 27: /* Escape - abandon rename */
+          altrename_delete ();
           break;
       }
   }

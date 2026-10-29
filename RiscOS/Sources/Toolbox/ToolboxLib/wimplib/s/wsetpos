@@ -29,7 +29,7 @@ XWimp_set_pointer_shape        * &600d8
 
         AREA    |C$$Code|, CODE, READONLY
 
-        GET     hdr.apcs
+        GET     apcs.hdr
 
 
 ; returns kernel_oserror

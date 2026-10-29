@@ -17,7 +17,7 @@
 
 /*main.h - header file for drawfile*/
 
-#include <kernel.h>
+#include "kernel.h"
 
 #ifndef messagetrans_H
    #include "messagetrans.h"

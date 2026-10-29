@@ -13,8 +13,9 @@
 ; limitations under the License.
 ;
 
-	[ :LNOT::DEF:module
 	GBLL	module
+	[ :DEF: RISCOS_ZM
+module	SETL	RISCOS_ZM
 	]
 
 ESRCH     * 3

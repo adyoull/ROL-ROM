@@ -8,6 +8,7 @@ TARGET    ?= CLib
 
 LIBDIR     = ${BUILDDIR}/Export/${APCS}/Lib
 CLIBDIR    = ${LIBDIR}/CLib
+F77LIBDIR  = ${LIBDIR}/F77Lib
 RLIBDIR    = ${LIBDIR}/RISC_OSLib
 
 ASMHDRS    = SharedCLib
@@ -16,6 +17,7 @@ ifeq (${APCS},Host)
 CLIBHDRS   = kernel
 else
 CLIBHDRS   = assert complex ctype errno fenv float inttypes iso646 kernel limits locale math setjmp signal stdalign stdarg stdatomic stdbool stddef stdint stdio stdlib stdnoreturn string swis tgmath time uchar varargs wchar wctype
+F77LIBHDRS = swis
 RLIBHDRS   = akbd alarm baricon bbc colourmenu colourpick colourtran coords dbox dboxfile dboxquery dboxtcol dragasprit drawfdiag drawferror drawfobj drawftypes drawmod event fileicon flex font fontlist fontselect heap help jpeg magnify menu msgs msgtrans os pointer print res resspr saveas sprite template trace txt txtedit txtopt txtscrap txtwin typdat visdelay werr wimp wimpt win xferrecv xfersend
 CLIBEXPLIBS = ansilib ansilibm stubs
 RLIBEXPLIBS = risc_oslib riscoslibm rstubs romstubs romcstubs
@@ -23,6 +25,7 @@ endif
 
 EXPORTING_ASMHDRS  = $(addsuffix .expasm,${ASMHDRS})
 EXPORTING_CLIBHDRS = $(addsuffix .expclibhdr,${CLIBHDRS})
+EXPORTING_F77LIBHDRS = $(addsuffix .expf77libhdr,${F77LIBHDRS})
 EXPORTING_RLIBHDRS = $(addsuffix .exprlibhdr,${RLIBHDRS})
 EXPORTING_CLIBLIBS = $(addsuffix .expcliblib,${CLIBEXPLIBS})
 EXPORTING_RLIBLIBS = $(addsuffix .exprliblib,${RLIBEXPLIBS})
@@ -43,15 +46,16 @@ RISCOSLIBM_OBJS    =                                   $(addsuffix .m_o_rl, ${RL
 SHAREDCLIB_OBJS    = cl_rmhdr.rm_o initmodule.o       k_modbody.rm_o cl_modbody.rm_o                    $(addsuffix .rm_o, ${CLIB_SHARED_OBJS})
 ROMSHAREDCLIB_OBJS = cl_rmhdr.rm_o initmodule.rm_o    k_modbody.rm_o cl_modbody.rm_o                    $(addsuffix .rm_o, ${CLIB_SHARED_OBJS})
 ROMSHAREDRLIB_OBJS = cl_rmhdr.rm_o initmodule.rm_o_rl k_modbody.rm_o cl_modbody.rm_o rl_modbody.rm_o_rl $(addsuffix .rm_o, ${CLIB_SHARED_OBJS}) $(addsuffix .rm_o_rl, ${RLIB_SHARED_OBJS})
-STUBS_OBJS         = cl_stub_r.o        cl_stub2_r.o     k_stub2_r.o     k_stub3_r.o     mathl.o
-ROMCSTUBS_OBJS     = cl_stub_rm.rm_o    cl_stub2_rm.rm_o k_stub2_rm.rm_o k_stub3_rm.rm_o mathl.o
-RSTUBS_OBJS        = rl_stub_r.o_rl     cl_stub2_r.o     k_stub2_r.o     k_stub3_r.o     mathl.o
-ROMSTUBS_OBJS      = rl_stub_rm.rm_o_rl cl_stub2_rm.rm_o k_stub2_rm.rm_o k_stub3_rm.rm_o mathl.o
+STUBS_OBJS         = cl_stub_r.o        cl_stub2_r.o     cl_stub3_r.o     cl_stub4_r.o     cl_stub5_r.o     k_stub2_r.o     k_stub3_r.o     mathl.o
+ROMCSTUBS_OBJS     = cl_stub_rm.rm_o    cl_stub2_rm.rm_o cl_stub3_rm.rm_o cl_stub4_rm.rm_o cl_stub5_rm.rm_o k_stub2_rm.rm_o k_stub3_rm.rm_o mathl.o
+RSTUBS_OBJS        = rl_stub_r.o_rl     cl_stub2_r.o     cl_stub3_r.o     cl_stub4_r.o     cl_stub5_r.o     k_stub2_r.o     k_stub3_r.o     mathl.o
+ROMSTUBS_OBJS      = rl_stub_rm.rm_o_rl cl_stub2_rm.rm_o cl_stub3_rm.rm_o cl_stub4_rm.rm_o cl_stub5_rm.rm_o k_stub2_rm.rm_o k_stub3_rm.rm_o mathl.o
 
 SOURCES_TO_SYMLINK = \
   $(wildcard c/*)      $(wildcard h/*)                 $(wildcard s/*)        $(wildcard hdr/*) \
   $(wildcard clib/c/*) $(wildcard clib/h/*)            $(wildcard clib/s/*)                     \
                                                        $(wildcard kernel/s/*)                   \
+  $(wildcard f77lib/f/*)                                                                        \
   $(wildcard rlib/c/*) $(wildcard rlib/h/*)            $(wildcard rlib/s/*)                     \
                        $(wildcard rlib/DrawIntern/h/*)                                          \
                        $(wildcard rlib/EditIntern/h/*)                                          \
@@ -73,6 +77,7 @@ all_libs export export_hdrs export_libs install resources rom rom_link links:
 	@mkdir -p objs
 	@[ -d objs/clib ] || mkdir objs/clib
 	@[ -d objs/kernel ] || mkdir objs/kernel
+	@[ -d objs/f77lib ] || mkdir objs/f77lib
 	@[ -d objs/rlib ] || mkdir objs/rlib
 	@[ -d objs/rlib/DrawIntern ] || mkdir objs/rlib/DrawIntern
 	@[ -d objs/rlib/EditIntern ] || mkdir objs/rlib/EditIntern
@@ -183,7 +188,7 @@ UROM_ROM_DEFS =\
 
 VPATH = kernel clib rlib
 
-.SUFFIXES: .hdr .expasm .expclibhdr .exprlibhdr .a .expcliblib .exprliblib .exps .o .m_o .rm_o .o_rl .m_o_rl .rm_o_rl
+.SUFFIXES: .hdr .expasm .expclibhdr .expf77libhdr .exprlibhdr .a .expcliblib .exprliblib .exps .o .m_o .rm_o .o_rl .m_o_rl .rm_o_rl
 
 # $(call make-depend,source,object,depend,flags)
 define make-depend
@@ -193,6 +198,7 @@ endef
 
 .hdr.expasm:;	${CP} $< ${LIBDIR}/../Hdr/Interface/$* ${CPFLAGS}
 .h.expclibhdr:;	${CP} $< ${CLIBDIR} ${CPFLAGS}
+.h.expf77libhdr:;	${CP} $< ${F77LIBDIR} ${CPFLAGS}
 .h.exprlibhdr:;	${CP} $< ${RLIBDIR} ${CPFLAGS}
 .a.expcliblib:;	${CP} $< ${CLIBDIR} ${CPFLAGS}
 .a.exprliblib:;	${CP} $< ${RLIBDIR} ${CPFLAGS}
@@ -257,6 +263,12 @@ cl_modbody.rm_o: clib/cl_mod_r.s
 	${AS} ${ASFLAGS} ${ASSFLAGS} ${UROM_ROM_DEFS} -depend $(subst .rm_o,.rm_d,$@) -pd "zm1 SETL {TRUE}" -o $@ $<
 cl_stub2_rm.rm_o: clib/cl_stub2_rm.s
 	${AS} ${ASFLAGS} ${ASLFLAGS} -depend $(subst .rm_o,.rm_d,$@) -pd "zm1 SETL {TRUE}" -o $@ $<
+cl_stub3_rm.rm_o: clib/cl_stub3_rm.s
+	${AS} ${ASFLAGS} ${ASLFLAGS} -depend $(subst .rm_o,.rm_d,$@) -pd "zm1 SETL {TRUE}" -o $@ $<
+cl_stub4_rm.rm_o: clib/cl_stub4_rm.s
+	${AS} ${ASFLAGS} ${ASLFLAGS} -depend $(subst .rm_o,.rm_d,$@) -pd "zm1 SETL {TRUE}" -o $@ $<
+cl_stub5_rm.rm_o: clib/cl_stub5_rm.s
+	${AS} ${ASFLAGS} ${ASLFLAGS} -depend $(subst .rm_o,.rm_d,$@) -pd "zm1 SETL {TRUE}" -o $@ $<
 initmodule.rm_o: clib/initmod_rm.s
 	${AS} ${ASFLAGS} ${ASSFLAGS} -depend $(subst .rm_o,.rm_d,$@) -pd "zm1 SETL {TRUE}" -o $@ $<
 k_modbody.rm_o: kernel/k_mod_r.s
@@ -315,20 +327,28 @@ swi.rm_o_rl: rlib/swi.s
 	${AS} ${ASFLAGS} ${UROM_ROM_DEFS} -depend $(subst .rm_o_rl,.rm_d_rl,$@) -pd "zm1 SETL {TRUE}" -o $@ $<
 
 
-SWIHDRS = ADFS ATAPI ATA BlendTable Buffer CDROM CDFS ColourPick ColourTran DDT Debugger DeviceFS DMA DOSFS DragASprit DragAnObj Draw Econet FileCore FilerAct Filter Font FPEmulator Free Freeway FSLock Hourglass HostFS IIC ITable Joystick SprExtend MakePSFont MsgTrans RISCOS Parallel PCI PDriver PDumper Podule Portable RAMFS RemotePrin ResourceFS RTC ScrBlank ScrModes SCSI SCSIFS SDFS SDIO SharedCLib Shell Sound Squash Super Switcher TaskWindow Territory VCHIQ VFPSupport Wimp ZLib
+SWIHDRS = ADFS ATAPI ATA BlendTable Buffer CDROM CDFS ColourPick ColourTran DDT Debugger DeviceFS DMA DOSFS DragASprit DragAnObj Draw Econet FileCore FilerAct Filter Font FPEmulator Free Freeway FSLock Hourglass HostFS IIC ITable Joystick SprExtend MakePSFont MsgTrans NVMeFS RISCOS Parallel PCI PDriver PDumper Podule Portable RAMFS RemotePrin ResourceFS RTC ScrBlank ScrModes SCSI SCSIFS SDFS SDIO SharedCLib Shell Sound Squash Super Switcher TaskWindow Territory VCHIQ VFPSupport Wimp ZLib
 
-swis.h: swisheader.h makehswis.s
+swis.h: swisheader.h makehswis.s swioptions.s
+	${AS} ${ASFLAGS} makehswis.s -o swis.o
+	${LDBIN} $@ swis.o
+
+swis.f: swisfortran.h makefswis.s swioptions.s
+	${AS} ${ASFLAGS} makefswis.s -o swisf.o
+	${LDBIN} $@ swisf.o
+
+swioptions.s:
 	@echo \; Automatically generated file > swioptions.s
 	@-for h in ${SWIHDRS}; do test -e ${LIBDIR}/../Hdr/Interface/$$h && echo \ GET $$h >> swioptions.s; done
 	@echo \ END >> swioptions.s
-	${AS} ${ASFLAGS} makehswis.s -o swis.o
-	${LDBIN} $@ swis.o
 
 # The swis.h header is only copied if the file differs from an existing
 # exported header.  This prevents needless recompilations
 swis.expclibhdr: swis.h
 	@diff $< ${CLIBDIR}/swis.h > /dev/null || ${CP} $< ${CLIBDIR} ${CPFLAGS}
 
+swis.expf77libhdr: swis.f
+	${CP} $< ${F77LIBDIR} ${CPFLAGS}
 
 all_libs: ${TARGET_LIBS}
 	@${ECHO} ${COMPONENT}: library built
@@ -345,6 +365,7 @@ export_: export_libs export_hdrs
 create_exp_hdr_dirs:
 	${MKDIR} ${LIBDIR}/../Hdr/Interface
 	${MKDIR} ${CLIBDIR}
+	${MKDIR} ${F77LIBDIR}
 	${MKDIR} ${RLIBDIR}
 
 create_exp_lib_dirs:
@@ -357,7 +378,7 @@ export_hdrs: create_exp_hdr_dirs ${DIRS} ${EXPORTING_ASMHDRS}
 	${CP} ../VersionNum ${RLIBDIR}/LibVersion ${CPFLAGS}
 	@${ECHO} ${COMPONENT}: header export complete
 
-export_libs: create_exp_lib_dirs ${DIRS} ${EXPORTING_CLIBHDRS} ${EXPORTING_RLIBHDRS} ${EXPORTING_MODWRAP} ${EXPORTING_CLIBLIBS} ${EXPORTING_RLIBLIBS}
+export_libs: create_exp_lib_dirs ${DIRS} ${EXPORTING_CLIBHDRS} ${EXPORTING_F77LIBHDRS} ${EXPORTING_RLIBHDRS} ${EXPORTING_MODWRAP} ${EXPORTING_CLIBLIBS} ${EXPORTING_RLIBLIBS}
 	${CP} ../VersionNum ${CLIBDIR}/LibVersion ${CPFLAGS}
 	${CP} ../VersionNum ${RLIBDIR}/LibVersion ${CPFLAGS}
 	@${ECHO} ${COMPONENT}: library export complete
@@ -368,8 +389,9 @@ install-: clib${SUFFIX_MODULE}
 	@${ECHO} ${COMPONENT}: ram module installed
 
 install-libraries: ansilib.a ansilibm.a overmgr.o stubs.a risc_oslib.a riscoslibm.a
-	${MKDIR} ${INSTDIR}/CLib ${INSTDIR}/RISC_OSLib
+	${MKDIR} ${INSTDIR}/CLib ${INSTDIR}/F77Lib ${INSTDIR}/RISC_OSLib
 	${CP}    clib/*.h ansilib.a ansilibm.a overmgr.o stubs.a ${INSTDIR}/CLib
+	${CP}    f77lib/*.f  ${INSTDIR}/F77Lib
 	${CP}    rlib/*.h modulewrap.s risc_oslib.a riscoslibm.a ${INSTDIR}/RISC_OSLib
 	@echo ${COMPONENT}: libraries installed
 
@@ -385,14 +407,14 @@ resources:
 rom: ${TARGET}.aof
 
 rom_link_Entries:
-	${XTENT} C_Entries.syms kernel/k_entries.s kernel/k_entries2.s clib/cl_entries.s clib/cl_entry2.s
+	${XTENT} C_Entries.syms kernel/k_entries.s kernel/k_entries2.s clib/cl_entries.s clib/cl_entry2.s clib/cl_entry3.s clib/cl_entry4.s clib/cl_entry5.s
 	cat rlib/swi >> C_Entries.syms
 	${XTENT} A_Entries1.syms kernel/k_entries.s clib/cl_entries.s
 	egrep -v "^(0x00000000 . )?_swix?$$" < A_Entries1.syms > A_Entries.syms
 	${RM} A_Entries1.syms
 
 rom_link_CLib: rom_link_Entries ${ROMSHAREDCLIB_OBJS}
-	${XTENT} Entries.syms kernel/k_entries.s kernel/k_entries2.s clib/cl_entries.s clib/cl_entry2.s
+	${XTENT} Entries.syms kernel/k_entries.s kernel/k_entries2.s clib/cl_entries.s clib/cl_entry2.s clib/cl_entry3.s clib/cl_entry4.s clib/cl_entry5.s
 	cat rlib/swi >> Entries.syms
 	${LD} ${LDFLAGS} -o CLib.linked ${ROMSHAREDCLIB_OBJS} \
               -symdefs C_Entries.syms \
@@ -403,7 +425,7 @@ rom_link_CLib: rom_link_Entries ${ROMSHAREDCLIB_OBJS}
               -map > ${TARGET}.map
 
 rom_link_RISC_OSLib: rom_link_Entries ${ROMSHAREDRLIB_OBJS}
-	${XTENT} Entries.syms kernel/k_entries.s kernel/k_entries2.s clib/cl_entries.s clib/cl_entry2.s rlib/rl_entries.s
+	${XTENT} Entries.syms kernel/k_entries.s kernel/k_entries2.s clib/cl_entries.s clib/cl_entry2.s clib/cl_entry3.s clib/cl_entry4.s clib/cl_entry5.s rlib/rl_entries.s
 	cat rlib/swi >> Entries.syms
 	${LD} ${LDFLAGS} -o RISC_OSLib.linked ${ROMSHAREDRLIB_OBJS} \
               -symdefs C_Entries.syms \

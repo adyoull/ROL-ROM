@@ -458,6 +458,9 @@ DecodeMenu_File_Copy ROUT ; NOENTRY
         |
         BL      ExtractCMOSOptions
         ]
+        LDRB    r14, filtervis_options
+        CMP     r14, #0
+        ORRNE   r2, r2, #Action_OptionExcludeOS
         SWI     XFilerAction_SendStartOperation
         B       %FT99
 

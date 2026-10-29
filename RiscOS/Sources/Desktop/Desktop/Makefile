@@ -21,7 +21,7 @@ INSTRES_DEPENDS = compress
 
 ifeq (${TARGET},ThemeDefs)
 CUSTOMSA        = custom
-install: 
+install_custom: 
 	${MKDIR} ${INSTDIR}.${USERIF}
 	${CP} LocalRes:${USERIF}.Sprites ${INSTDIR}.${USERIF}.Banner ${CPFLAGS}
 	@${ECHO} ${COMPONENT}: disc theme resources installed

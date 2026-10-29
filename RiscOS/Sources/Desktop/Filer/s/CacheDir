@@ -76,10 +76,40 @@ CacheDir Entry "r1-r6, r8-r11"
 
         ADR     r1, userdata
  ]
+        BL      strlen
+
+; Is this a candidate for the Boot$Dir?
+        MOV     r10, #0
+        LDRB    r14, filtervis_options
+        CMP     r14, #0
+        BEQ     %FT03                   ; option is off, no filtering to do
+
+        ADD     r14, r1, r3
+        LDRB    r14, [r14, #-1]
+        TEQ     r14, #"$"
+        TEQNE   r14, #"&"
+        BNE     %FT03                   ; cheap test if not a root
+
+        Push    "r1,r3"
+        MOV     r0, #FSControl_CanonicalisePath
+        ADR     r1, bootdirup
+        wsaddr  r2, CanonicalSpace
+        MOV     r3, #0
+        MOV     r4, #0
+        MOV     r5, #?CanonicalSpace
+        SWI     XOS_FSControl
+        Pull    "r1,r3"
+        BVS     %FT03                   ; can't get Boot$Dir
+
+        BL      strcmp
+        MOVEQ   r10, #1                 ; is boot dir
+        B       %FT03
+bootdirup
+        DCB     "<Boot$$Dir>.^", 0
+        ALIGN
 
 ; Get an initial block from RMA to contain header,dirname,special
-
-        BL      strlen
+03
         ADD     r3, r3, #d_headersize+1 ; for dirname terminator
 
         MOV     r9, r1
@@ -94,14 +124,14 @@ CacheDir Entry "r1-r6, r8-r11"
         TEQ     r14, #":"
         BNE     %BT07
 
-        SUB     r10, r7, r1             ; offset of stripped name in dirname
+        SUB     r6, r7, r1              ; offset of stripped name in dirname
 
         SUB     r7, r7, r9              ; length of special field + 1 for term
  [ debugrecache
  SUB r14, r9, r1
  DREG r14, "offset to special field is ",,Integer
  DREG r7,  "length of special field is ",,Integer
- DREG r10, "offset to stripped name is ",,Integer
+ DREG r6, "offset to stripped name is ",,Integer
  ]
 
         ADD     r3, r3, r7
@@ -142,7 +172,7 @@ CacheDir Entry "r1-r6, r8-r11"
         MOV     r14, #d_headersize
         STR     r14, [r7, #d_dirname]   ; initial offset of dirname in block
 
-        STR     r10, [r7, #d_stripname] ; offset of stripped name in dirname
+        STR     r6, [r7, #d_stripname]  ; offset of stripped name in dirname
 
         MOV     r6, r1
 10      LDRB    r14, [r6], #1           ; copy full dirname into buffer
@@ -200,12 +230,28 @@ nextfile
 
         Push    "r1, r3-r5"
         MOV     r5, r3
+        MOV     r6, #0                  ; number filtered
 
         ; r4 = <# files read> * df_size + space for their names
         MOV     r4, #df_size            ; calculate fixed amount
         MUL     r4, r5, r4
 
         ADR     r1, userdata
+18      TEQ     r10, #0
+        LDRNE   r14, [r1, #16]
+        TSTNE   r14, #object_directory
+        BEQ     %FT20
+
+        BL      filterbootdir           ; a candidate dir to filter found in the boot dir
+        BNE     %FT20                   ; keep it
+
+        MOV     r14, #object_nothing    ; zap it
+        STR     r14, [r1, #16]
+        BL      skipfile
+        ADD     r6, r6, #1              ; filtered one
+        SUB     r4, r4, #df_size        ; deduct fixed bits
+        B       %FT25
+
 20      ADD     r1, r1, #20             ; skip fixed bits
         BL      strlen
         ADD     r3, r3, #1              ; +terminator
@@ -215,8 +261,8 @@ nextfile
         ADD     r1, r1, #3              ; align again
         BIC     r1, r1, #3
 
-        SUBS    r5, r5, #1
-        BNE     %BT20
+25      SUBS    r5, r5, #1
+        BNE     %BT18
 
         SUB     r8, r8, r7              ; Make relative to start of block
         MOV     r2, r7
@@ -245,7 +291,8 @@ nextfile
         ADD     r2, r7, r2              ; (still an offset here)
 
         MOV     r14, #df_size
-        MUL     r14, r3, r14
+        SUB     r6, r3, r6              ; <# files read> - <# filtered>
+        MUL     r14, r6, r14
  [ debugrecache
  DREG r14,"shunt filenames up by "
  ]
@@ -262,7 +309,7 @@ nextfile
         STR     r14, [r7, #d_dirname]
 
         LDR     r14, [r7, #d_nfiles]
-        ADD     r14, r14, r3
+        ADD     r14, r14, r6
         STR     r14, [r7, #d_nfiles]
 
 ; process filename blocks - copy blocks and filenames to right places
@@ -274,7 +321,14 @@ nextfile
 
         ADR     r1, userdata
 
-50      LDMIA   r1!, {r0, r4, r5, r6}   ; load, exec, length, attr from GBPB
+50      LDR     r14, [r1, #16]
+        TEQ     r14, #object_nothing    ; was this one filtered out?
+        BNE     %FT57
+        BL      skipfile
+        B       %FT65
+
+57      LDMIA   r1!, {r0, r4, r5, r6}   ; load, exec, length, attr from GBPB
+        MOV     r14, #-1                ; help type = -1
         BIC     r6, r6, #2_11000100     ; Bits 7,6,2 of attr underknifed
  [ debugrecache
  DREG r2,"copying fileinfo to "
@@ -283,11 +337,8 @@ nextfile
  ASSERT df_exec = 4
  ASSERT df_length = 8
  ASSERT df_attr = 12
-        STMIA   r2!, {r0, r4, r5, r6}   ; load, exec, length, attr
-
  ASSERT df_helptype = 16
-        MOV     r14, #-1                ; help type = -1
-        STMIA   r2!, {r14}
+        STMIA   r2!, {r0, r4-r6, r14}   ; load, exec, length, attr, help type
 
         LDMIA   r1!, {r14}              ; object type from GBPB
       [ (version >= 133)  :LAND: (version < 143)
@@ -311,15 +362,15 @@ nextfile
  DREG r8," to "
  ]
 60      LDRB    r14, [r1], #1           ; filename goes to a different place
-        STRB    r14, [r8], #1
         CMP     r14, #space
         MOVLO   r14, #0                 ; ensure name is null-terminated
+        STRB    r14, [r8], #1
         BHS     %BT60
 
         ADD     r1, r1, #3              ; align r1
         BIC     r1, r1, #3
 
-        SUBS    r3, r3, #1
+65      SUBS    r3, r3, #1
         BNE     %BT50
 
         Pull    r4
@@ -405,7 +456,6 @@ donefiles
         ; Construct new error block in userdata as
         ; <old error number>, "<old error message> error when reading <dirname>"
 
-      [ {TRUE}
         ; SMC: look up error when reading message, directory and error are substituted.
         ADRL    r2, userdata
         LDR     r14, [r0], #4   ; <old error number>
@@ -418,29 +468,6 @@ donefiles
         MOV     r3, #userdata_size-4
         SWI     XMessageTrans_Lookup
         ADRVCL  r0, userdata    ; Use our error if look up worked
-      |
-        MOV     r3, r1
-        ADRL    r1, userdata
-        LDR     r14, [r0], #4   ; <old error number>
-        STR     r14, [r1], #4
-      [ debug
-        DSTRING r0,"error: "
-      ]
-
-        ADR     r2, errorwhenreading
-        BL      strcpy_advance
-
-        MOV     r2, r3          ; <dirname>
-        BL      strcpy_advance
-
-        ADR     r2, donereading
-        BL      strcpy_advance
-
-        MOV     r2, r0          ; <old error message>
-        BL      strcpy_advance
-
-        ADRL    r0, userdata
-      ]
 
         Push    r0                      ; Preserve error
 
@@ -455,14 +482,42 @@ donefiles
         EXIT
 
 errorwhenreading
-      [ {TRUE}
         DCB     "RError",0
-      |
-        DCB     "Error when reading ", 0
+        ALIGN
 
-donereading
-        DCB     " - ",0
-      ]
+; In     r1 -> GBPB entry
+; Out    r1 incremented to start of next entry
+skipfile Entry
+        ADD     r1, r1, #20             ; skip fixed bits
+10      LDRB    r14, [r1], #1
+        CMP     r14, #space
+        BHS     %BT10
+
+        ADD     r1, r1, #3              ; align r1
+        BIC     r1, r1, #3
+        EXIT
+
+; In     r1 -> GBPB entry
+;              the name is known to be a dir which lives in the root of the boot drive
+; Out    Z=1 if it's a name to filter out
+filterbootdir Entry "r1-r2"
+        LDRB    r14, [r1, #20]!
+        TEQ     r14, #"!"               ; quick exit check
+        EXIT    NE
+        ADR     r2, fn1
+        BL      strcmp
+        ADRNE   r2, fn2
+        BLNE    strcmp
+        ADRNE   r2, fn3
+        BLNE    strcmp
+        ADRNE   r2, fn4
+        BLNE    strcmp
+        EXIT
+
+fn1     DCB     "!Boot", 0
+fn2     DCB     "!Choices", 0
+fn3     DCB     "!Scrap", 0
+fn4     DCB     "!Territory", 0
         ALIGN
 
         END

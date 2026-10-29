@@ -93,7 +93,7 @@ DEF PROCvfp_setuplookup
   REM                                creates op Vn = encoded register number
   REM                      Rn-     = ARM core register with name 'N'
   REM                                - is optional - follows a register to indicate the right hand sign of a range eg: <Rt>{-<Rt->)}
-  REM                      @       = set alignment (used to validate alignement of pointers in hardware)
+  REM                      @       = set alignment (used to validate alignment of pointers in hardware)
   REM                      !       = optional writeback flag
   REM                      #-n     = absolute amount
   REM                                - = optional negate flag (negates the number specified)
@@ -120,7 +120,7 @@ DEF PROCvfp_setuplookup
   REM                                             - ?64x01|128x10|256x11    - 64 for first data-type, 128 2nd, 256 3rd
   REM params          - list of optional parameters - these are added to the 'op' variable table for use in the encoding bitstring evaluation
   REM                                               - bp_ prefixes a bitstring
-  REM                                               - bp_? prefixes a bistring with a value per data-type (sequenced as per datatype filter)
+  REM                                               - bp_? prefixes a bitstring with a value per data-type (sequenced as per datatype filter)
   REM                                               - bitstrings contain 0, 1 or an op name followed by bit numbers (0-F) inside [], eg 1010Vn[3210]
 
   REM VDIV
@@ -226,7 +226,7 @@ DEF PROCvfp_setuplookup
 
   REM VMOV - non ARM register first
   REM the order of these is imperative to allow "bad register" errors for ARM core registers
-  PROCvfp_addlookup("VMOV{<c>}.<size> <Dd[x]>,<Rt>"    ,"VMOV (ARM core to scalar) A1"          ,"8,16,32"               ,"" ,"opc=?bp_1x[210]|bp_0x[10]|bp_0x[0]00")
+  PROCvfp_addlookup("VMOV{<c>}.<size> <Dd[x]>,<Rt>"    ,"VMOV (ARM core to scalar) A1"          ,"8,16,32"               ,"" ,"opc=?bp_1x[210]|bp_0x[10]1|bp_0x[0]00")
   PROCvfp_addlookup("VMOV{<c>} <Sm>,<Sn>,<Rt>,<Ru>"    ,"VMOV (two ARM core and two single) A1" ,""                      ,"" ,"op=0")
   PROCvfp_addlookup("VMOV{<c>} <Sn>,<Rt>"              ,"VMOV (ARM core and single) A1"         ,""                      ,"" ,"op=0")
   PROCvfp_addlookup("VMOV{<c>} <Dm>,<Rt>,<Ru>"         ,"VMOV (two ARM core and doubleword) A1" ,""                      ,"" ,"op=0")

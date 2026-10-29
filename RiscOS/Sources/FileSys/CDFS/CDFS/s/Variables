@@ -54,6 +54,8 @@ maindirpointer          # 4            ; See 'Directory' ( temp pointer )
 bufferedblockdiscnumber # 4            ; GBPB is faster with this
 bufferedblocknumber     # 4            ;
 
+fsbuffersize            # 4            ; For BGet/BPut
+
 olddrivenumber          # 1            ; 1
 CurrentDriveNumber      # 1            ; 2
 tempdrivenumber         # 1            ; 3

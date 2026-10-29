@@ -674,6 +674,7 @@ ErrorBase_Econet  * &300
         AddError  UnknownSerialOp,      "Unknown serial operation"
         AddError  BadHard,              "BadHard"                       ; "Unsupported hardware configuration"
         AddError  TooComplex,           "TooComplex:Transfer too complex"
+        AddError  UnknownFilter,        "UnkF:Unknown filter"
 
 
 ; International errors
@@ -1179,6 +1180,12 @@ ErrorBase_SerialUtils # &20
 ErrorBase_SDFS * &00010000 + ( fsnumber_SDFS :SHL: 8 ) ; fs 192
  ASSERT @ <= ErrorBase_SDFS
  ^ ErrorBase_SDFS
+
+; NVMeFS errors
+
+ErrorBase_NVMeFS * &00010000 + ( fsnumber_NVMeFS :SHL: 8 ) ; fs 200
+ ASSERT @ <= ErrorBase_NVMeFS
+ ^ ErrorBase_NVMeFS
 
 ; -----------------------------------------
 

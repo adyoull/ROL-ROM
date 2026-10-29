@@ -1,12 +1,10 @@
-Acorn TCP/IP libraries version 5.71
+Acorn TCP/IP libraries version 5.79
 -----------------------------------
 
 These libraries are an update to the libraries described in chapter 123 of the PRM
 (in volume 5a). They support all the new features of the Internet 5 module supplied
 with RISC OS 3.7, add a few new support calls, and generally tidy up the interfaces
-(in particular with regard to "const correctness"). The libraries should now function
-fully with the compiler in ANSI mode; some files in the previous version would
-only compile in PCC mode.
+(in particular with regard to "const correctness").
 
 The text below consists of annotations, replacement sections and new sections
 to be inserted into chapter 123 of the PRM.
@@ -38,7 +36,7 @@ communicate with functions in the Internet module. These additions aimed to:
    * Make the functions extensible for larger (eg IPv6) addresses in future
    * Add fields to allow the expected layout to be deduced for forwards
      compatibility
-   * Make the functions safer to call by avoid copying out results into an
+   * Make the functions safer to call by avoiding copying out results into an
      undersize buffer
 
 The socket library functions are ultimately implemented via SWIs. Where the
@@ -57,42 +55,34 @@ suffixed "_1") to use:
 
 These SWIs are specific to RISC OS, which makes it difficult to build on top
 of software aimed at other operating systems, which is where the socket library
-comes in. It provides an interface which uses all the familiar BSD sockets names and
-parameters and maps these to RISC OS SWIs.
+comes in. It provides an interface which uses all the familiar BSD sockets
+names and parameters and maps these to RISC OS SWIs.
 
-Currently four versions of the TCP/IP libraries are provided, Socklib[zm] and
+Previously four versions of the TCP/IP libraries were provided, Socklib[zm] and
 Socklib5[zm] from making two selections:
 
    * The "zm" suffix denotes it is suitable for use with a RISC OS module
    * Whether to provide Internet 4 compatibility or not
 
-Exactly which SWI the library calls (old or new) is based on an opt-in compiler switch COMPAT_INET4.
+Exactly which SWI the library called (old or new) was based on an opt-in
+compiler switch COMPAT_INET4. These libraries only support the Internet 5
+module, so if you've previously been using the COMPAT_INET4 opt-in it may be
+necessary to update your source code as well where any of these header files
+are present:
 
-If you define COMPAT_INET4 (using the -D option of the compiler), the
-header files adapt to define struct sockaddr etc. in the old way, and the
-library functions will call the old SWIs.
+   sys/sockio.h
+   net/if.h
+   sys/socket.h
+   netinet/in.h
 
-If you don't define COMPAT_INET4, then calls such as accept() will call the new
-SWIs in the Internet 5 module, and the sockaddr etc structures will have the
-new form.
+There are examples of how to migrate a project written in C using either the
+GCCSDK or Desktop Development Environment, and also BBC BASIC, at:
 
-The potential compatibility problems arising from this are solved as follows:
+  https://www.riscosopen.org/content/documents/internet-4-migration
 
-   1) All previously existing Internet SWIs will accept both old and new
-      style structures as parameters.
-   2) All previously existing Internet SWIs will return only old-style
-      structures.
-   3) There are a set of new SWIs providing alternate forms of calls that
-      return new-style structures.
-
-Note that when using COMPAT_INET4 none of the new functionality (eg the PF_ROUTE
-socket calls) will be available, and provision for larger addresses in IPv6
-is impossible using the old structure layouts. Therefore it is recommended to
-update your code to use Internet 5 structure layouts throughout and not rely
-on COMPAT_INET4, which is due to be removed.
-
-Even though the library will stop supporting Internet 4, the six old SWIs
-will continue to be supported to the extent noted:
+Although the socket library is no longer supporting Internet 4, any programs
+already compiled with a COMPAT_INET4 opt-in will continue to work because the
+six old SWIs are still supported to the extent noted:
 
    SWI name             Emulation
    Socket_Accept        Socket address limited to IPv4
@@ -694,7 +684,7 @@ New prototype: int access(const char *path, int mode);
 
 BIND
 ====
-New prototype: int bind(int s, const struct sockaddr *name, int namelen);
+New prototype: int bind(int s, const struct sockaddr *name, socklen_t namelen);
 
 BITSTRING
 =========
@@ -796,7 +786,7 @@ New prototype: int chmod(const char *path, unsigned short mode);
 
 CONNECT
 =======
-New prototype: int connect(int s, const struct sockaddr *name, int namelen);
+New prototype: int connect(int s, const struct sockaddr *name, socklen_t namelen);
 
 _COPYERROR
 ==========
@@ -1512,61 +1502,6 @@ NAMISIPADR
 New prototype: struct hostent *namisipadr(const char *name);
 
 
-NS
-==
-
-Name
-----
-ns_addr, ns_ntoa - Xerox NS (tm) address conversion routines
-
-Synopsis
---------
-#include "sys/types.h"
-#include "netns/ns.h"
-
-struct ns_addr ns_addr(char *cp);
-char *ns_ntoa(struct ns_addr ns);
-
-Description
------------
-The routine ns_addr interprets character strings representing XNS addresses,
-returning binary information suitable for use in system calls. The routine
-ns_ntoa takes XNS addresses and returns ASCII strings representing the address
-in a notation in common use in the Xerox Development Environment:
-
-        <network number>.<host number>.<port number>
-
-Trailing zero fields are suppressed, and each number is printed in hexadecimal,
-in a format suitable for input to ns_addr. Any fields lacking super-decimal
-digits will have a trailing "H" appended.
-
-Unfortunately, no universal standard exists for representing XNS addresses.
-An effort has been made to insure that ns_addr be compatible with most formats
-in common use. It will first separate an address into 1 to 3 fields using a
-single delimiter chosen from period ".", colon ":" or hash "#".
-
-Each field is then examined for byte separators (colon or period). If there are
-byte separators, each subfield separated is taken to be a small hexadecimal
-number, and the entirety is taken as a network-byte-ordered quantity to be zero
-extended in the high-network-order bytes. Next, the field is inspected for
-hyphens, in which case the field is assumed to be a number in decimal notation
-with hyphens separating the millenia. Next, the field is assumed to be a number:
-It is interpreted as hexadecimal if there is a leading "0x" (as in C), a
-trailing "H" (as in Mesa), or there are any super-decimal digits present. It is
-interpreted as octal is there is a leading "0" and there are no super-octal
-digits. Otherwise, it is converted as a decimal number.
-
-Notes
------
-The string returned by ns_ntoa resides in a static memory area. The RISC OS
-Internet module does not support XNS networking, so these functions are not of
-immediate use.
-
-Exported by
------------
-Inetlib
-
-
 READ
 ====
 
@@ -1581,7 +1516,7 @@ RECV
 ====
 New prototypes: int recv(int s, void *buf, size_t len, int flags);
                 int recvfrom(int s, void *buf, size_t len, int flags, struct sockaddr *from,
-                             int *fromlenaddr);
+                             socklen_t *fromlenaddr);
                 int recvmsg(int s, struct msghdr *msg, int flags);
 New variants: nrecvfrom, nrecvmsg, orecvfrom, orecvmsg
 
@@ -1590,11 +1525,11 @@ SEND
 New prototypes: int send(int s, const void *msg, size_t len, int flags);
                 int sendmsg(int s, const struct msghdr *msg, int flags);
                 int sendto(int s, const void *msg, size_t len, int flags,
-                           const struct sockaddr *to, int tolen);
+                           const struct sockaddr *to, socklen_t tolen);
 
 SETSOCKOPT
 ==========
-New prototype: int setsockopt(int s, int level, int optname, const void *optval, int optlen);
+New prototype: int setsockopt(int s, int level, int optname, const void *optval, socklen_t optlen);
 
 New options:
           SO_REUSEPORT   enables duplicate address and port bindings
@@ -1693,7 +1628,7 @@ cause the task window to sleep.
 
 SOCKETREAD
 ==========
-New prototypes: int socketread(int s, void *buf, unsigned int len);
+New prototypes: int socketread(int s, void *buf, size_t len);
                 int socketreadv(int s, const struct iovec *iov, int iovcnt);                   
 
 SOCKETSTAT
@@ -1725,7 +1660,7 @@ Socklib
 
 SOCKETWRITE
 ===========
-New prototypes: int socketwrite(int s, const void *buf, unsigned int len);
+New prototypes: int socketwrite(int s, const void *buf, size_t len);
                 int socketwritev(int s, const struct iovec *iov, int iovcnt);
 
 SOCKETVERSION
@@ -2332,6 +2267,33 @@ this happens. However, if this service call is claimed, it will continue
 operation. It is expected that anyone claiming this service call should take
 appropriate action; for example the DHCP module might remove our IP address,
 send a DHCPDECLINE message and go back into the DHCP INIT state.
+
+
+Service_InternetStatus 9 (Service Call &B0)
+========================
+
+Issued by a driver module when the media status of an interface changes.
+
+On entry
+--------
+R0 = 9 (subreason code)
+R1 = &B0 (reason code)
+R2 = new state (0 = unknown, 1 = down, 2 = up)
+R3 -> interface name (eg "ea0")
+R4 -> Driver Information Block for interface
+
+On exit
+-------
+R0-R4 preserved
+
+Use
+---
+This service call is issued when the physical media status has changed, for
+example when the cable is unplugged the media status might transition
+from 2 (up) to 1 (down). Note that this status is distinct from a change to
+the interface being down or up as communicated by subreason code 2.
+
+You must not claim this service call.
 
 
                                      ********

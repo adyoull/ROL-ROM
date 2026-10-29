@@ -271,14 +271,50 @@ selection_menu_selection
 ; The 'Configure...' option was selected.
 ; Open the configure plugin for the Pinboard, if present.
 
-OpenConfigure
+OpenConfigure ROUT
 
+        MOV     r0, #0
+10
+        ADR     r1, temp_buffer
+        ASSERT  ?temp_buffer >= 16
+        MOV     r2, #16                 ; One task at a time
+        SWI     XTaskManager_EnumerateTasks
+        MOVVS   r0, #-1
+        MOVS    r0, r0
+        BMI     %FT30                   ; Enumerated all, no match, just run it
+
+        ADR     r1, temp_buffer
+        LDR     r2, [r1, #4]            ; -> task name
+        ADR     r3, OpenCfgTask
+20
+        LDRB    r4, [r2], #1
+        CMP     r4, #' '                ; Switcher string may be control terminated
+        MOVCC   r4, #0
+        LDRB    r5, [r3], #1
+        TEQ     r4, r5
+        BNE     %BT10                   ; No match, enumerate next
+
+        TEQ     r4, #0                  ; End of string?
+        BNE     %BT20
+
+        MOV     r0, #5*4
+        MOV     r3, #0
+        LDR     r4, =&50D83             ; Message_OpenConfigWindow
+        Push    "r0-r4"
+        LDR     r2, [r1, #0]            ; -> task handle
+        MOV     r1, sp
+        MOV     r0, #User_Message
+        SWI     XWimp_SendMessage       ; Make it pop to the top
+        ADD     sp, sp, #5*4
+        Pull    "PC"
+30
         ADR     R0,OpenCfgCmd                   ; (FG) -> command to run Pinboard plugin
         SWI     XWimp_StartTask                 ; (FG) start command as a task
         Pull    "PC"                            ; (FG) say bye bye
 
 OpenCfgPath     DCB "BootResources$$Path",0
-OpenCfgCmd      DCB "IfThere BootResources:Configure.!PinSetup Then Filer_Run BootResources:Configure.!PinSetup",0
+OpenCfgTask     DCB "Pinboard Setup",0
+OpenCfgCmd      DCB "/BootResources:Configure.!PinSetup",0
                 ALIGN
 
 

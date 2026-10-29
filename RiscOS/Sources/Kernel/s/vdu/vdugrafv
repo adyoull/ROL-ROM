@@ -37,15 +37,15 @@ MOSGraphicsV ROUT
         MOVNE   pc, lr
 ; Switch to interrupt mode to process this.
         LDR     WsPtr, =ZeroPage+OsbyteVars
-        pvMRS   r4, CPSR
+        MRS     r4, CPSR
         Push    "lr"
-        pvMSR   CPSR_c, #I32_bit + IRQ32_mode
+        MSR     CPSR_c, #I32_bit + IRQ32_mode
         Push    "r4, lr"
         Push    "pc"
         B       VsyncIRQ_ExtEntry
         NOP
         Pull    "r4, lr"
-        pvMSR   CPSR_c, r4
+        MSR     CPSR_c, r4
         MOV     r4, #0
         Pull    "pc"
 

@@ -71,7 +71,7 @@ Module_BaseAddr
 
         GET     VersionASM
 
-        GET     Hdr:NDRDebug
+        GET     Hdr:NdrDebug
 
         GBLL    debug
         GBLL    debugrg

@@ -29,26 +29,16 @@
 #
 # Generic options:
 #
-MKDIR   = do mkdir -p
-AS      = objasm
-CP      = copy
-RM      = remove
-LD      = link
-WIPE    = x wipe
-CHMOD   = Unix.chmod ${CHMODFLAGS}
-CCFLAGS = -c -depend !Depend -IC:
-ASFLAGS = -depend !Depend -Stamp -o $@
-LDFLAGS = -bin -o $@
-CPFLAGS = ~cfr~v
-WFLAGS  = ~cfr~v
 CHMODFLAGS = -R 0755
+
+include StdTools
 
 #
 # Program specific options:
 #
 SOURCE    = s.ROMFonts
+UTF8ENC   = Fonts.Encodings.UTF8
 TARGET    = rm.${USERIF}.${COMPONENT}
-
 
 #
 # Generic rules:
@@ -66,6 +56,7 @@ install_rom: ${TARGET}
 clean:
 	${WIPE} o ${WFLAGS}
 	${WIPE} rm.${USERIF} ${WFLAGS}
+	${WIPE} Fonts.Encodings.UTF8 ${WFLAGS}
 	@echo ${COMPONENT}: cleaned
 
 resources:
@@ -103,7 +94,7 @@ install_JC: install_C install_J
 install: install_$(OPTIONS) dirs aliases
 	$(CP) LocalUserIFRes:!Boot $(INSTDIR).!Boot $(CPFLAGS)
 	$(CP) LocalUserIFRes:CopyLocal $(INSTDIR).CopyLocal $(CPFLAGS)
-	$(CHMOD) $(INSTDIR)
+	$(CHMOD) $(INSTDIR) $(CHMODFLAGS)
 	@echo $(COMPONENT): installed to $(INSTDIR)
 
 aliases: 
@@ -112,19 +103,19 @@ aliases:
 
 dirs:
 	$(MKDIR) $(INSTDIR)
-	
-o.${USERIF}: ${SOURCE}
+
+${UTF8ENC}: ${UTF8ENC}Full
+	${SED} -e 's/\x23.*$//' $< > $@
+	# search  #<anything><NL>
+	# replace <empty line>
+
+o.${USERIF}: ${SOURCE} ${UTF8ENC}
 	${MKDIR} o
-	${AS} ${ASFLAGS} ${SOURCE}
+	${AS} ${ASFLAGS} ${SOURCE} -o $@
 
 rm.${USERIF}.ROMFonts: o.${USERIF}
 	${MKDIR} rm.${USERIF}
-	${LD} ${LDFLAGS} o.${USERIF}
-	SetType ${TARGET} &FFA
-
-o.MaruGothic:
-	ResGen Data o.MaruGothic -via via.MaruGothic
-rm.MaruGothic: o.MaruGothic
-	${LD} ${LDFLAGS} o.MaruGothic
+	${LDBIN} $@ o.${USERIF}
+	${SETTYPE} ${TARGET} &FFA
 
 # Dynamic dependencies:

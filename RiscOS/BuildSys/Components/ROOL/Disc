@@ -56,19 +56,17 @@ MakePSFont              -type EXP       # Printing.Modules.MakePSFont    <- also
 MimeMap                 -type EXP       # Networking.MimeMap
 MessageTrans            -type EXP       # Internat.MsgTrans
 NetPrint                -type EXP       # FileSys.NetPrint
+NVMeFS                  -type EXP       # FileSys.NVMeFS.NVMeFS
 ParallelDeviceDriver    -type EXP       # HWSupport.Parallel
 PCI                     -type EXP       # HWSupport.PCI       
 PDriver                 -type EXP       # Printing.Modules.PDriver       <- also included as installed component
-PDriverDP               -type EXP       # Printing.Modules.PDModules     <- also included as installed component
-PDumperLJ               -type EXP       # Printing.PDumpers.PDumperLJ    <- also included as installed component
-PDumperSpt              -type EXP       # Printing.Modules.PDumperSpt    <- also included as installed component
+PDumperHdrs             -type EXP       # Printing.PDumpers              <- also included as installed component
 Podule                  -type EXP       # HWSupport.Podule
-Portable                -type EXP       # HWSupport.Portable
+PortableHAL             -type EXP       # HWSupport.PortableHAL
 RamFS                   -type EXP       # FileSys.RAMFS.RAMFS
 RemotePrinterSupport    -type EXP       # Printing.Modules.RemPrnSpt
 ResourceFS              -type EXP       # FileSys.ResourceFS.ResourceFS
 RTC                     -type EXP       # HWSupport.RTC
-SATADriver              -type EXP       # HWSupport.ATA.SATADriver
 ScreenBlanker           -type EXP       # Video.Render.ScrBlank
 ScreenModes             -type EXP       # Video.UserI.ScrModes
 SCSIDriver              -type EXP       # HWSupport.SCSI.SCSIDriver
@@ -100,6 +98,8 @@ socklib                 -type EXP       # Lib.TCPIPLibs.socklib
 unixlib                 -type EXP       # Lib.TCPIPLibs.unixlib
 xolib                   -type EXP       # Lib.TCPIPLibs.xolib
 mbedTLS                 -type EXP       # Lib.mbedTLS
+KDFLib                  -type EXP       # Lib.KDFLib
+SPNEGOLib               -type EXP       # Lib.SPNEGOLib
 
 #
 # Toolbox libraries...
@@ -125,24 +125,39 @@ AsmUtils                -type EXP       # Lib.AsmUtils
 callx                   -type EXP       # Lib.callx
 zlib                    -type EXP       # Lib.zlib
 PRISMLib                -type EXP       # Lib.PRISMLib
-SyncLib                 -type EXP       # Lib.SyncLib
+SparkLib                -type EXP       # Lib.SparkLib
+
+#
+# These libraries aren't required by a Disc build, but the Continuous Integration
+# system reuses the Exports from this product currently, so we export them here
+# to allow softload phases on GitLab...
+#
+International           -type EXP       # Internat.Inter
+SATADriver              -type EXP       # HWSupport.ATA.SATADriver
+SDIODriver              -type EXP       # HWSupport.SD.SDIODriver
+SerialDeviceDriver      -type EXP       # HWSupport.Serial
+NVMeDriver              -type EXP       # HWSupport.NVMe.NVMeDriver
+ARLib                   -type EXP       # Lib.ARLib
+ReplayLib               -type EXP       # Lib.ARLib
+CLXLite                 -type EXP       # Lib.CLXLite
 SDIOLib                 -type EXP       # Lib.SDIOLib
 SMHCLib                 -type EXP       # Lib.SMHCLib
+SyncLib                 -type EXP       # Lib.SyncLib
 
 #
 # Other header and library exports for the Universal build...
 #
 ConfigLib               -type EXP      # Lib.Configure
 Dialler                 -type EXP      # Networking.Modem.Dialler
+Fetchers                -type EXP      # Networking.Fetchers.Fetchers
 ImageLibPNG             -type EXP      # Lib.ImageLib
 ImageLibJPEG            -type EXP      # Lib.ImageLib
 ImageLib                -type EXP      # Lib.ImageLib
-KeyWatch                -type EXP      # Programmer.KeyWatch
 RMVersion               -type EXP      # Programmer.RMVersion
-SDIODriver              -type EXP      # HWSupport.SD.SDIODriver
 SoundControl            -type EXP      # Audio.SoundCtrl
 SpriteExtend            -type EXP      # Video.Render.SprExtend         <- also included as installed component
-USBDriver               -type EXP      # HWSupport.USB.NetBSD
+SRHeapLib               -type EXP      # Lib.SRHeapLib
+USBDriver               -type EXP      # HWSupport.USB.USBDriver
 
 #
 # Working installed components...
@@ -267,11 +282,11 @@ SCSIFS                  -options INSTDIR=<Install$Dir>.HardDisc4.!Boot.RO510Hook
 SCSIFiler               -options INSTDIR=<Install$Dir>.HardDisc4.!Boot.RO510Hook.Boot.PreDesk.SoftSCSI ASFLAGS="-PD \"SCSI SETL {TRUE}\""
 
 # AutoSense files for InetSetup
-EtherCPSW               -options INSTDIR=<Install$Dir>.HardDisc4.!Boot.Resources.Configure.!InetSetup.AutoSense TARGET=AutoSense
-EtherGENET              -options INSTDIR=<Install$Dir>.HardDisc4.!Boot.Resources.Configure.!InetSetup.AutoSense TARGET=AutoSense
-EtherK                  -options INSTDIR=<Install$Dir>.HardDisc4.!Boot.Resources.Configure.!InetSetup.AutoSense TARGET=AutoSense
-EtherUSB                -options INSTDIR=<Install$Dir>.HardDisc4.!Boot.Resources.Configure.!InetSetup.AutoSense TARGET=AutoSense
-EtherY                  -options INSTDIR=<Install$Dir>.HardDisc4.!Boot.Resources.Configure.!InetSetup.AutoSense TARGET=AutoSense
+EtherCPSW               -options INSTDIR=<Install$Dir>.HardDisc4.!Boot.Resources.Configure.!InetSetup.AutoSense INSTTYPE=autosense
+EtherGENET              -options INSTDIR=<Install$Dir>.HardDisc4.!Boot.Resources.Configure.!InetSetup.AutoSense INSTTYPE=autosense
+EtherK                  -options INSTDIR=<Install$Dir>.HardDisc4.!Boot.Resources.Configure.!InetSetup.AutoSense INSTTYPE=autosense
+EtherUSB                -options INSTDIR=<Install$Dir>.HardDisc4.!Boot.Resources.Configure.!InetSetup.AutoSense INSTTYPE=autosense
+EtherY                  -options INSTDIR=<Install$Dir>.HardDisc4.!Boot.Resources.Configure.!InetSetup.AutoSense INSTTYPE=autosense
 
 # Apps
 Alarm                   -options INSTDIR=<Install$Dir>.HardDisc4.!Boot.RO350Hook.Apps
@@ -280,7 +295,7 @@ CloseUp                 -options INSTDIR=<Install$Dir>.HardDisc4.Apps
 Draw                    -options INSTDIR=<Install$Dir>.HardDisc4.!Boot.RO350Hook.Apps
 Edit                    -options INSTDIR=<Install$Dir>.HardDisc4.!Boot.RO350Hook.Apps
 Help                    -options INSTDIR=<Install$Dir>.HardDisc4.!Boot.RO350Hook.Apps ROMTOKENS=350
-Maestro                 -options INSTDIR=<Install$Dir>.HardDisc4.Apps TARGET=Maestro
+Maestro                 -options INSTDIR=<Install$Dir>.HardDisc4.Apps
 OmniApp                 -options INSTDIR=<Install$Dir>.HardDisc4.Apps
 LanManFS                -options INSTDIR=<Install$Dir>.HardDisc4.Apps.!Omni.RMStore OPTIONS=-DCHECK_ARMBOOT_EXISTS ROMSPRITES=FALSE
 NFS                     -options INSTDIR=<Install$Dir>.HardDisc4.Apps.!Omni.RMStore
@@ -327,7 +342,7 @@ RemotePrinterSupport    -options INSTDIR=<Install$Dir>.HardDisc4.Printing.!Print
 Public                  -options INSTDIR=<Install$Dir>.HardDisc4.Public
 
 # Documents
-MaestroFiles            -options INSTDIR=<Install$Dir>.HardDisc4.Documents.Music.Maestro TARGET=Examples
+MaestroFiles            -options INSTDIR=<Install$Dir>.HardDisc4.Documents.Music.Maestro INSTTYPE=examples
 UserGuide               -options INSTDIR=<Install$Dir>.HardDisc4.Documents.UserGuide
 
 # Utilities
@@ -335,7 +350,21 @@ HForm                   -options INSTDIR=<Install$Dir>.HardDisc4.Utilities.Cauti
 DesktopBoot             -options INSTDIR=<Install$Dir>.HardDisc4.Utilities.Caution TARGET= COMPONENT=ResetBoot
 PatchesPatch            -options INSTDIR=<Install$Dir>.HardDisc4.Utilities
 ShowScrap               -options INSTDIR=<Install$Dir>.HardDisc4.Utilities
-SparkFS                 -options INSTDIR=<Install$Dir>.HardDisc4.Utilities
+SparkFSApp              -options INSTDIR=<Install$Dir>.HardDisc4.Utilities
+SparkFSCompressors      -options INSTDIR=<Install$Dir>.HardDisc4.Utilities
+SparkARJ                -options INSTDIR=<Install$Dir>.HardDisc4.Utilities.!SparkFS.Modules
+SparkCab                -options INSTDIR=<Install$Dir>.HardDisc4.Utilities.!SparkFS.Modules
+SparkCPIO               -options INSTDIR=<Install$Dir>.HardDisc4.Utilities.!SparkFS.Modules
+SparkLzh                -options INSTDIR=<Install$Dir>.HardDisc4.Utilities.!SparkFS.Modules
+SparkPackdDir           -options INSTDIR=<Install$Dir>.HardDisc4.Utilities.!SparkFS.Modules
+SparkMcStuffit          -options INSTDIR=<Install$Dir>.HardDisc4.Utilities.!SparkFS.Modules
+SparkSpark              -options INSTDIR=<Install$Dir>.HardDisc4.Utilities.!SparkFS.Modules
+SparkTar                -options INSTDIR=<Install$Dir>.HardDisc4.Utilities.!SparkFS.Modules
+SparkZip                -options INSTDIR=<Install$Dir>.HardDisc4.Utilities.!SparkFS.Modules
+SparkZoo                -options INSTDIR=<Install$Dir>.HardDisc4.Utilities.!SparkFS.Modules
+SparkFS                 -options INSTDIR=<Install$Dir>.HardDisc4.Utilities.!SparkFS.Resources
+ImageFSFix              -options INSTDIR=<Install$Dir>.HardDisc4.Utilities.!SparkFS.Resources
+DesktopBoot             -options INSTDIR=<Install$Dir>.HardDisc4.Utilities.!SparkFS.Resources TARGET= COMPONENT=IfThere
 Usage                   -options INSTDIR=<Install$Dir>.HardDisc4.Utilities
 T1ToFont                -options INSTDIR=<Install$Dir>.HardDisc4.Utilities
 ChangeFSI               -options INSTDIR=<Install$Dir>.HardDisc4.Utilities
@@ -345,9 +374,6 @@ AccessPlus              -options INSTDIR=<Install$Dir>.HardDisc4.Utilities.Acces
 # Not working installed components...
 #
 ###ARMovie                 -options INSTDIR=<Install$Dir>.HardDisc4.!Boot.Resources
-###AREncode                -options INSTDIR=<Install$Dir>.HardDisc4.Utilities
-###ARPlayer                -options INSTDIR=<Install$Dir>.HardDisc4.Apps
-###ARWork                  -options INSTDIR=<Install$Dir>.HardDisc4.!Boot.Resources
 ###PhotoView               -options INSTDIR=<Install$Dir>.HardDisc4.Utilities
 ###ICAClient               -options INSTDIR=<Install$Dir>.HardDisc4.Apps
 ###PhotoCDMod              -options INSTDIR=<Install$Dir>.HardDisc4.!Boot.Resources.!System.350.Modules

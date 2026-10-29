@@ -12,13 +12,37 @@
 ; See the License for the specific language governing permissions and
 ; limitations under the License.
 ;
-; -> Case
+; -> Main
 
 
         AREA    |CDFSDriver$$Code|, CODE, READONLY, PIC
 
+;
+; Global hdrs:
+;
+ GET Hdr:ListOpts
+ GET Hdr:Macros
+ GET Hdr:System
+ GET Hdr:CMOS
+ GET Hdr:Services
+ GET Hdr:OsBytes
+;
+; Interface hdrs:
+;
+ GET Hdr:ModHand
+ GET Hdr:SCSI
+ GET Hdr:SCSIErr
+ GET Hdr:CDROM      ; CDROM SWIs
+ GET Hdr:MsgTrans
+ GET Hdr:ResourceFS
+ GET Hdr:HostFS
+;
+; Local hdrs:
+;
+ GET hdr.hashes     ; all hashes (incl. configuration flags)
+ GET hdr.CDMacros   ; local macros
 
-
+ GET VersionASM     ; date/version number
 
 ;   This is the main part of the CDFSDriver module
 
@@ -46,7 +70,11 @@ startofheader
  DCD 0
  DCD initialisingcode - startofheader
  DCD finalisingcode   - startofheader
+ [ standalone
+ DCD servicecode      - startofheader
+ |
  DCD 0
+ ]
  DCD title            - startofheader
  DCD help             - startofheader
  DCD 0
@@ -57,30 +85,6 @@ startofheader
  DCD 0
  DCD moduleflags      - startofheader
 
-;
-; Global hdrs:
-;
- GET Hdr:ListOpts
- GET Hdr:Macros
- GET Hdr:System
- GET Hdr:CMOS
- GET Hdr:OsBytes
-;
-; Interface hdrs:
-;
- GET Hdr:ModHand
- GET Hdr:SCSI
- GET Hdr:SCSIErr
- GET Hdr:CDROM      ; CDROM SWIs
- GET Hdr:MsgTrans
- GET Hdr:HostFS
-;
-; Local hdrs:
-;
- GET hdr.Hashes     ; all hashes (incl. configuration flags)
- GET hdr.CDMacros   ; local macros
-
- GET VersionASM     ; date/version number
 
  GET Strings.s      ; contains errors and strings
  GET Tables.s       ; contains info for setting up blocks

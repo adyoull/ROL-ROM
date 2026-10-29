@@ -1,23 +1,21 @@
-/* (0.73)
+/* (0.74)
  *
  * This file is automatically maintained by srccommit, do not edit manually.
- * Last processed by srccommit version: 1.1.
  *
  */
-#define Module_MajorVersion_CMHG        0.73
-#define Module_MinorVersion_CMHG        
-#define Module_Date_CMHG                23 Apr 2016
+#define Module_MajorVersion_CMHG        0.74
+#define Module_MinorVersion_CMHG
+#define Module_Date_CMHG                23 Dec 2024
 
-#define Module_MajorVersion             "0.73"
-#define Module_Version                  73
+#define Module_MajorVersion             "0.74"
+#define Module_Version                  74
 #define Module_MinorVersion             ""
-#define Module_Date                     "23 Apr 2016"
+#define Module_Date                     "23 Dec 2024"
 
-#define Module_ApplicationDate          "23-Apr-16"
+#define Module_ApplicationDate          "23-Dec-24"
 
 #define Module_ComponentName            "DeviceFS"
-#define Module_ComponentPath            "castle/RiscOS/Sources/HWSupport/DeviceFS"
 
-#define Module_FullVersion              "0.73"
-#define Module_HelpVersion              "0.73 (23 Apr 2016)"
-#define Module_LibraryVersionInfo       "0:73"
+#define Module_FullVersion              "0.74"
+#define Module_HelpVersion              "0.74 (23 Dec 2024)"
+#define Module_LibraryVersionInfo       "0:74"

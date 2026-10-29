@@ -244,7 +244,7 @@ BOOL win_processevent(wimp_eventstr *e)
 
     case wimp_EREDRAW: case wimp_ECLOSE: case wimp_EOPEN:
     case wimp_EPTRLEAVE: case wimp_EPTRENTER: case wimp_EKEY:
-    case wimp_ESCROLL:
+    case wimp_ESCROLL: case wimp_EGAINCARET: case wimp_ELOSECARET:
       w = e->data.o.w;
       break;
 

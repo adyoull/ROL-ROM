@@ -44,6 +44,10 @@ DrawObj_TextColumn      # 1     ;10  Text column objects
 DrawObj_Options         # 1     ;11  Options object
 DrawObj_TransText       # 1     ;12  Transformed text object
 DrawObj_TransSprite     # 1     ;13  Transformed sprite object
+DrawObj_TransTextArea   # 1     ;14  Transformed text area object
+DrawObj_TransTextColumn # 1     ;15  Transformed text column object
+DrawObj_JPEG            # 1     ;16  JPEG object
+DrawObj_OptionsGrid     # 1     ;17  Grid options object
 
         OPT     OldOpt
         END

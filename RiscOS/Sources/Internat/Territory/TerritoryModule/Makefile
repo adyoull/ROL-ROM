@@ -23,11 +23,18 @@ CUSTOMRES   = custom
 include StdTools
 include AAsmModule
 
+# Definitions of rules for top-level phony targets are required until
+# AAsmModule is updated. After this point, the definitions in AAsmModule
+# will take precedence because they are encountered first: amu will emit a
+# warning about the definitions below, but that can safely be ignored.
+resources: resources_${CUSTOMRES}
+	@${NOP}
+
 ${MERGEDMSGS}::
 	${MKDIR} ${MERGEDRDIR}${SEP}${TARGET}
 	${FAPPEND} $@ Resources${SEP}${TARGET}${SEP}Territory Resources${SEP}${LOCALE}${SEP}Messages
 
-resources: ${MERGEDMSGS}
+resources_custom: ${MERGEDMSGS}
 	${MKDIR} ${RESFSDIR}
 	${CP} ${MERGEDMSGS} ${RESFSDIR}${SEP}Messages ${CPFLAGS}
 	@${ECHO} ${COMPONENT}: resources copied to Messages module

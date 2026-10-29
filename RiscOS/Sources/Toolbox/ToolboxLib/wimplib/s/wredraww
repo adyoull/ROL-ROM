@@ -29,7 +29,7 @@ XWimp_redrawwindow        * &600c8
 
         AREA    |C$$Code|, CODE, READONLY
 
-        GET     hdr.apcs
+        GET     apcs.hdr
 
 
 ; returns kernel_oserror

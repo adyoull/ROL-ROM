@@ -22,7 +22,7 @@ OBJS          = glib glib3 main MemMan riscos_uti Scrollbar\
                 TAsel_ven Utils
 CMHGDEPENDS   = main
 ROMCDEFINES   = -DROM
-CINCLUDES     = -IC:tboxlibint,tbox:,C:
+CINCLUDES     = -Itbox:,C:
 LIBS          = ${TBOXINTLIB} ${WIMPLIB}
 
 include CModule

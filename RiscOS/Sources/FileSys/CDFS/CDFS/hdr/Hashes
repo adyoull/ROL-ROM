@@ -31,7 +31,6 @@ MAXLENGTHOFNAME         * 64    ; MAX(ISO9660's 32*char, Joliet's 128*UCS2)
 MAXLENGTHOFDISCNAME     * 32    ; Governed by PVD volume id
 MAXNUMBEROFPATHS        * 8     ; Joliet allows > 8, but 64x8 is > the 240 path limit required anyway
 MAXNUMBEROFOPENFILES    * 255
-FSBUFFERSIZE            * 2048  ; For BGet/BPut
 MAXBUFFERSIZE           * 512   ; 512K maximum directory cache
 
 FS_EXTRAINFORMATIONWORD * 0

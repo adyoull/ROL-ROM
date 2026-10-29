@@ -369,16 +369,15 @@ ReadFSArgsEntry NewSwiEntry
 ; Flush file(s) on the current Filing System to media
 
 ; In    r0b = &FF
-;       r1b =            0 : Flush all open files on the temp Filing System
+;       r1b =            0 : Flush all files on the temp Filing System
 ;             1..MaxHandle : Flush file of given handle
 
 ; Out   VC: ok, all regs preserved
 ;       VS: fail
 
-FlushingArgsEntry NewSwiEntry "r0-r2, scb, fscb, $streaminfo"
+FlushingArgsEntry NewSwiEntry "r0-r1, scb, fscb, $streaminfo"
 
         ANDS    r1, r1, #&FF            ; r1b is handle
-        MOV     r2, #1                  ; Indicate flush (not close)
         BEQ     %FT30
 
 ; Flush a single file. Allow flushing of directories to not yield errors
@@ -397,8 +396,7 @@ FlushingArgsEntry NewSwiEntry "r0-r2, scb, fscb, $streaminfo"
 
 
 
-30 ; Flush all open files on temp Filing System.
-   ; NB. There is no 'flush everywhere'
+30 ; Flush all files on temp Filing System. NB. There is no 'flush everywhere'
 
         BL      ReadTempFS
         BVS     %BA20

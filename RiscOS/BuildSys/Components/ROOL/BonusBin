@@ -51,7 +51,7 @@ MessageTrans            -type EXP
 ParallelDeviceDriver    -type EXP       
 PDriver                 -type EXP
 Podule                  -type EXP       
-Portable                -type EXP       
+PortableHAL             -type EXP       
 ADFS                    -type EXP # After FileCore to allow FileCoreErr generation
 RamFS                   -type EXP       
 ResourceFS              -type EXP       
@@ -78,6 +78,7 @@ SharedCLibrary          -type EXP
 #
 # Libraries...
 #
+ARLib                   -type EXP
 AsmUtils                -type EXP
 TCPIPheaders            -type EXP
 socklib                 -type EXP
@@ -90,6 +91,7 @@ DeskLib                 -type EXP
 ModMallocLib            -type EXP
 PlainArgvLib            -type EXP
 RemoteDebug             -type EXP
+ReplayLib               -type EXP
 PDebug                  -type EXP
 DDTLib                  -type EXP
 Wild                    -type EXP
@@ -115,13 +117,22 @@ SrcEdit                 -options INSTDIR=<Install$Dir>.BonusBin.Apps.DDE
 Player                  -options INSTDIR=<Install$Dir>.BonusBin.Apps
 SamplePlayer            -options INSTDIR=<Install$Dir>.BonusBin.Apps.!Player
 MIDIPlayer              -options INSTDIR=<Install$Dir>.BonusBin.Apps.!Player
+MakeInstrumentApp       -options INSTDIR=<Install$Dir>.BonusBin.Apps
+MakeInstrument          -options INSTDIR=<Install$Dir>.BonusBin.Apps.!MakeIns.Modules
+RealTime                -options INSTDIR=<Install$Dir>.BonusBin.Apps
+RSound                  -options INSTDIR=<Install$Dir>.BonusBin.Apps.!RealTime.Modules
 Clock                   -options INSTDIR=<Install$Dir>.BonusBin.Diversions
+AREncode                -options INSTDIR=<Install$Dir>.BonusBin.Apps.Replay
+ARPlayer                -options INSTDIR=<Install$Dir>.BonusBin.Apps.Replay
+ReplaySpt               -options INSTDIR=<Install$Dir>.BonusBin.Apps.Replay.!ARPlayer
+ARWork                  -options INSTDIR=<Install$Dir>.BonusBin.Apps.Replay
 
 #
 # Bonus modules
 #
 DebugTools              -options INSTDIR=<Install$Dir>.BonusBin.Modules.Developer
 DebugButtn              -options INSTDIR=<Install$Dir>.BonusBin.Modules.Developer
+MemAlloc                -options INSTDIR=<Install$Dir>.BonusBin.Modules.Developer
 ZeroPain                -options INSTDIR=<Install$Dir>.BonusBin.Modules.Developer
 
 #

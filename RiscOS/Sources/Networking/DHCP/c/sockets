@@ -525,7 +525,7 @@ int sockets_inform(DHCP *d, struct in_addr dest_ip, char *actual_interface)
 	else {
 	        /* Managed to associate socket - now find the local address ... */
 	        struct sockaddr_in lin;
-	        int sizeof_lin = sizeof(lin);
+	        socklen_t sizeof_lin = sizeof(lin);
 
 	        if (getsockname(is, (struct sockaddr *)&lin, &sizeof_lin) < 0) {
 	                /* Unable to read it?  Oh dear - don't fill it in then */

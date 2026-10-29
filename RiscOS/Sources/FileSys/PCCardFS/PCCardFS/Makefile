@@ -14,18 +14,13 @@
 #
 # Makefile for PCCardFS
 #
-# ***********************************
-# ***    C h a n g e   L i s t    ***
-# ***********************************
-# Date       Name         Description
-# ----       ----         -----------
-# 15-Jul-94  AMcC         Created.
-# 11-Oct-94  WT           Changed constituent files.
 
 COMPONENT  = PCCardFS
 HDRS       =
 ASMHDRS    = PCCardFS
-CMHGFILE   = Header
+CMHGDEPENDS = Misc Services Swi StarCmd
+ROMCDEFINES = -DROM
+LIBS       = ${ASMUTILS}
 OBJS       = \
  Debug       \
  DefaultCIS  \

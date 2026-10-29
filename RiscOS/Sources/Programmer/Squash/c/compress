@@ -34,18 +34,12 @@
 #include "zssr.h"
 #include "SquashHdr.h"
 
-extern int zcat_store_ass( char *input, char *output, unsigned int length, char *workspace );
-extern int compress_store_ass( char *input, char *output, unsigned int length, char *workspace );
+extern int zcat_store_ass( unsigned char *input, char *output, unsigned int length, char *workspace );
+extern int compress_store_ass( unsigned char *input, char *output, unsigned int length, char *workspace );
 
 #define UNUSED(x)       (x = x)
 #define FALSE           0
 #define TRUE            (!FALSE)
-
-/*
- * Required work space sizes for compress and decompress.
- */
-#define COMP_WORKSZ     (31 * 1024)
-#define DECOMP_WORKSZ   (17 * 1024)
 
 /*
  * Masks for the flag bits in r0.
@@ -119,7 +113,7 @@ Squash_swi( int swi_no, _kernel_swi_regs *r, void *private_word )
                                         return error_return( Squash_bad_parameters );
                                 r->r[0] = COMP_WORKSZ;
                                 if ( r->r[1] != -1 )
-                                        r->r[1] = 12 + 3 * r->r[1] / 2;         /* max output size */
+                                        r->r[1] = compress_maximum_output_size(r->r[1]);
                                 return NULL;
                         }
 
@@ -133,7 +127,7 @@ Squash_swi( int swi_no, _kernel_swi_regs *r, void *private_word )
                                 /* Fast <=> from scratch to end and enough output space worst case */
                                 int fast = (r->r[0] & (SquashContinue | SquashMoreInput)) == 0
                                                 && 3 + r->r[3]*3/2 <= r->r[5];
-                                char *input = (char *)r->r[2];
+                                unsigned char *input = (unsigned char *)r->r[2];
 
                                 if ( fast )
                                 {
@@ -211,7 +205,7 @@ Squash_swi( int swi_no, _kernel_swi_regs *r, void *private_word )
 
                         {
                                 unsigned int output_used;
-                                char *input = (char *)r->r[2];
+                                unsigned char *input = (unsigned char *)r->r[2];
 
                                 if ( r->r[0] & SquashFast )
                                 {

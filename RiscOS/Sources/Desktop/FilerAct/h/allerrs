@@ -34,6 +34,8 @@ extern char *mb_slotsize_too_small;
 extern char *mb_malloc_failed;
 extern char *mb_unexpected_state;
 extern char *mb_broken_templates;
+extern char *mb_osapp_overwrite;
+extern char *mb_osapp_bootmerge;
 
 #define ErrorNumber_CantOpenFile        0x0000d6
 #define ErrorNumber_FSError46           0x000046

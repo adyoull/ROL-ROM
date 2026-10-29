@@ -22,7 +22,7 @@
         GET     Hdr:Hourglass
         GET     Hdr:Services
         GET     Hdr:Debug
-	GET	Hdr:Machine.<Machine>
+        GET     Hdr:OsBytes
         GET     Hdr:CMOS
         GET     Hdr:Symbols
 
@@ -135,7 +135,7 @@ OnlyInitDontClaim
         MOV     r0, #-1
         STR     r0, OldColours
         STR     r0, AllowColour                 ; Don't allow until proven
-        MOV     r0, #ReadCMOS
+        MOV     r0, #OsByte_ReadCMOS
         MOV     r1, #Mode2CMOS
         SWI     XOS_Byte                        ; Get the CMOS byte
         BVS     ClaimVector                     ; Ignore error, disallow colour
@@ -191,7 +191,8 @@ FinalisationCode ROUT
         ADR     r1, MyEconetV
         LDR     r2, [ r12 ] ; Get address of my workspace
         SWI     XOS_Release
-        RETURNVC
+        CLRV
+        MOV     pc, r6
 
 ServiceTable
         DCD     0
@@ -207,7 +208,7 @@ ServiceCall ROUT
         MOVNE   pc, lr         ; ignore all other service calls
 ServiceMain
         Push    "r0-r2, lr"
-        MOV     r0, #253       ; Now check reset was NOT hard
+        MOV     r0, #OsByte_RW_LastResetType
         MOV     r1, #0
         MOV     r2, #255
         SWI     XOS_Byte ; Read last reset type, only do reset when it was soft

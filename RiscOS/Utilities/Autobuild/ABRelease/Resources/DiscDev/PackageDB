@@ -25,7 +25,7 @@ HForm                       Disc           Standard Free    Utilities.Caution.!H
 DesktopBoot=ResetBoot       System         Standard Free    Utilities.Caution.!ResetBoot                      YNNN Restore the boot application to the factory default state
 PatchesPatch=Patch          Administration Optional Free    Utilities.!Patch                                  YNNN Application refresher for applications out of maintenance
 ShowScrap                   Desktop        Optional Free    Utilities.!ShowScrap                              YNNN Shortcut to the temporary directory
-##SparkFS
+SparkFSApp=SparkFS          Archive        Optional Free    Utilities.!SparkFS                                YNNN Filing system to present compressed archives as normal directories
 Usage                       Desktop        Optional Free    Utilities.!Usage                                  YNNN Display CPU time spent by each application
 T1ToFont                    File           Optional Free    Utilities.!T1ToFont                               YNNN Convert PostScript Type 1 to RISC OS fonts
 ChangeFSI                   Graphics       Standard Free    Utilities.!ChangeFSI                              YNNN Bitmap image conversion and manipulation

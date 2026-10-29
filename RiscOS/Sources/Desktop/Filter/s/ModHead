@@ -496,8 +496,8 @@ Init
         ]
 
 ; If we're on a Wimp earlier than 3.86, then we need to fake post-rectangle filters
-        MOV     r0, #7
-        SWI     Wimp_ReadSysInfo
+        MOV     r0, #WimpSysInfo_WimpVersion
+        SWI     XWimp_ReadSysInfo
         SUB     r0, r0, #256
         [ :LNOT: No26bitCode
         CMP     r0, #386-256

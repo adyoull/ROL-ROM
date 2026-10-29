@@ -14,22 +14,13 @@
 #
 # Makefile for Buffer Manager
 #
-# ***********************************
-# ***    C h a n g e   L i s t    ***
-# ***********************************
-# Date       Name         Description
-# ----       ----         -----------
-# 07-Mar-01  SNB          Recreated
-#
 
 COMPONENT   = BufferManager
 TARGET      = Buffers
 HEADER1     = Buffer
 ASMCHEADER1 = Buffer
-EXPORTS     = ${C_EXP_HDR}.${ASMCHEADER1}
-ROM_LIBS    = ${PVLIBS}
+EXPORTS     = ${C_EXP_HDR}${SEP}${ASMCHEADER1}${SUFFIX_HEADER}
 
-include StdTools
 include AAsmModule
 
 # Dynamic dependencies:

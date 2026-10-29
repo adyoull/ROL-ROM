@@ -29,17 +29,17 @@
 #include "Global/Sprite.h"
 #include "swis.h"
 
-#include "const.h"
-#include "macros.h"
-#include "debug.h"
-#include "mem.h"
-#include "twimp.h"
-#include "os.h"
-#include "style.h"
-#include "string32.h"
-#include "messages.h"
-#include "objects/toolbox.h"
-#include "objects/menu.h"
+#include "tboxlibint/const.h"
+#include "tboxlibint/macros.h"
+#include "tboxlibint/debug.h"
+#include "tboxlibint/mem.h"
+#include "tboxlibint/twimp.h"
+#include "tboxlibint/os.h"
+#include "tboxlibint/style.h"
+#include "tboxlibint/string32.h"
+#include "tboxlibint/messages.h"
+#include "tboxlibint/objects/toolbox.h"
+#include "tboxlibint/objects/menu.h"
 
 #include "auxiliary.h"
 #include "object.h"
@@ -348,62 +348,68 @@ extern BOOL menu_showing (MenuInternal *menu_inta) {
    _kernel_swi_regs   regs;
    MenuInternal      *menu_intb  = global_menu.top;
    MenuInternalEntry *int_entryb;
-   ObjectID           submenu,
-                      object_id;
-   ComponentID        component_id;
+   ObjectID           submenu;
    int                buffer[64],
                      *pposition;
 
-   if (menu_intb == menu_inta) {
+   if (menu_intb == NULL) {
+      return FALSE;
+   }
 
+   DEBUG debug_output ("a","Menu: looking for menu\n");
+   pposition = buffer;
+
+   regs.r[0] = 0;
+   regs.r[1] = (int) buffer;
+
+   if (_kernel_swi (Wimp_GetMenuState, &regs, &regs)) {
+      return FALSE;
+   }
+   if (!menu_intb || *pposition == -1) {
+      return FALSE;
+   }
+   else if (menu_intb == menu_inta) {
       DEBUG debug_output ("a","Menu: showing top-level\n");
       return TRUE;
-   } else if (menu_intb != NULL) {
-      DEBUG debug_output ("a","Menu: looking for menu\n");
-      object_id   = global_menu.top->hdr.object_id;
-      pposition = buffer;
+   }
+
+   do {
+
+      int_entryb    = menu_internal_entry (menu_intb, *pposition);
+      submenu       = int_entryb->submenu_show;
+
+      if (!submenu) {
+         return FALSE;
+      }
 
       regs.r[0] = 0;
-      regs.r[1] = (int) buffer;
+      regs.r[1] = (int) submenu;
 
-      if (_kernel_swi (Wimp_GetMenuState, &regs, &regs)) {
+      if (_kernel_swi (Toolbox_GetInternalHandle, &regs, &regs)) {
          return FALSE;
       }
-      if (!menu_intb || *pposition == -1) {
+      menu_intb = (MenuInternal *) regs.r[0];
+      DEBUG debug_output ("a","Menu: got 0x%x\n",(int)menu_intb);
+
+      regs.r[0] = 0;
+      regs.r[1] = (int) submenu;
+
+      if (_kernel_swi (Toolbox_GetObjectClass, &regs, &regs)) {
          return FALSE;
       }
-      while (*(pposition+1) != -1) {
+      if (regs.r[0] != Menu_ObjectClass) return FALSE;
 
-         int_entryb    = menu_internal_entry (menu_intb,*pposition++);
-         submenu       = int_entryb->submenu_show;
-         component_id  = int_entryb->component_id;
-
-         if (!submenu) {
-            return FALSE;
+      if (menu_intb == menu_inta) {
+         DEBUG debug_output ("a","Menu: found subsidiary\n");
+         if (*(pposition + 1) == -1) {
+            return ((global_menu.current == menu_inta) && (global_menu.flags & GLOBAL_MENU_INFO_FLAGS_SUB_SHOWING)) ? TRUE : FALSE;
          }
-         regs.r[0] = 0;
-         regs.r[1] = (int) submenu;
-
-         if (_kernel_swi (Toolbox_GetInternalHandle, &regs, &regs)) {
-            return FALSE;
-         }
-         menu_intb = (MenuInternal *) regs.r[0];
-         DEBUG debug_output ("a","Menu: got 0x%x\n",(int)menu_intb);
-
-         regs.r[0] = 0;
-         regs.r[1] = (int) submenu;
-
-         if (_kernel_swi (Toolbox_GetObjectClass, &regs, &regs)) {
-            return FALSE;
-         }
-         if (regs.r[0] != Menu_ObjectClass) return FALSE;
-
-         if (menu_intb == menu_inta) {
-           DEBUG debug_output ("a","Menu: found subsidiary\n");
-           return TRUE;
-         }
+ 
+         return TRUE;
       }
-   }
+
+      pposition++;
+   } while (*pposition != -1);
    return FALSE;
 }
 
@@ -502,13 +508,39 @@ _kernel_oserror *menu_show_submenu_actual (void) {
 extern _kernel_oserror *has_been_hidden (void) {
 
    _kernel_oserror  *e;
+   MenuInternal     *menu_int_top = global_menu.top;
+   MenuInternal     *menu_int_current = global_menu.current;
+   ObjectID          hidden_menu_id = menu_int_current->hdr.object_id;
+
+   if (menu_int_top->hdr.object_id == menu_int_current->hdr.object_id) {
+      e = raise_toolbox_event (menu_int_top);
+   } else {
+      e = raise_toolbox_event (menu_int_current);
+      while (hidden_menu_id != NULL) {
+         hidden_menu_id = raise_toolbox_event_for_parent (hidden_menu_id);
+
+         if (menu_int_top->hdr.object_id == hidden_menu_id)
+            break;
+      }
+   }
+
+   global_menu.top      =  NULL;
+   global_menu.current  =  NULL;
+   global_menu.flags   &= ~GLOBAL_MENU_INFO_FLAGS_IS_SHOWING;
+
+   return NULL;
+}
+
+extern _kernel_oserror *raise_toolbox_event (MenuInternal *menu_int) {
+
+   _kernel_oserror  *e;
    _kernel_swi_regs  regs;
    ToolboxEvent      toolbox_event;
 
-   if (global_menu.top->hdr.flags & MENU_INT_FLAGS_GENERATE_HIDE_EVENT) {
+   if (menu_int->hdr.flags & MENU_INT_FLAGS_GENERATE_HIDE_EVENT) {
 
-      if (global_menu.top->hdr.hide_event) {
-         toolbox_event.hdr.event_code = global_menu.top->hdr.hide_event;
+      if (menu_int->hdr.hide_event) {
+         toolbox_event.hdr.event_code = menu_int->hdr.hide_event;
       } else {
          toolbox_event.hdr.event_code = Menu_HasBeenHidden;
       }
@@ -516,18 +548,52 @@ extern _kernel_oserror *has_been_hidden (void) {
       toolbox_event.hdr.flags      = 0;
 
       regs.r[0] = 0;
-      regs.r[1] = global_menu.top->hdr.object_id;
+      regs.r[1] = menu_int->hdr.object_id;
       regs.r[2] = -1;
       regs.r[3] = (int) &toolbox_event;
 
       if ((e = _kernel_swi (Toolbox_RaiseToolboxEvent, &regs, &regs)) != NULL)
          return e;
    }
-   global_menu.top      =  NULL;
-   global_menu.current  =  NULL;
-   global_menu.flags   &= ~GLOBAL_MENU_INFO_FLAGS_IS_SHOWING;
 
    return NULL;
+}
+
+ObjectID raise_toolbox_event_for_parent (ObjectID object_id) {
+
+    _kernel_oserror  *e;
+    _kernel_swi_regs  regs;
+    ObjectID          parent_id;
+    ComponentID       parent_component;
+    MenuInternal     *menu_int;
+
+    regs.r[0] = 0;
+    regs.r[1] = object_id;
+    if (_kernel_swi (Toolbox_GetParent, &regs, &regs)) return NULL;
+
+    parent_id = regs.r[0];
+    if (parent_id == NULL_ObjectID) return NULL;
+    parent_component = regs.r[1];
+
+    regs.r[1] = parent_id;
+    regs.r[0] = 0;
+    if ((e = _kernel_swi (Toolbox_GetObjectClass, &regs, &regs)) != NULL) {
+       raise_toolbox_oserror (e, parent_id, -1);
+       return NULL;
+    }
+    if (regs.r[0] != Menu_ObjectClass) return NULL;
+
+    regs.r[0] = 0;
+    regs.r[1] = parent_id;
+    if ((e = _kernel_swi (Toolbox_GetInternalHandle, &regs, &regs)) != NULL) {
+       raise_toolbox_oserror (e, parent_id, -1);
+       return NULL;
+    }
+
+    menu_int = (MenuInternal *) regs.r[0];
+    raise_toolbox_event(menu_int);
+
+    return parent_id;
 }
 
 /*

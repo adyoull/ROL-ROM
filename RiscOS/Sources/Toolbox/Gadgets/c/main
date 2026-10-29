@@ -30,12 +30,12 @@
 #include "swis.h"
 #include "Global/Services.h"
 
-#include "macros.h"
-#include "rmensure.h"
-#include "objmodule.h"
-#include "messages.h"
-#include "twimp.h"
-#include "objects/gadgets.h"
+#include "tboxlibint/macros.h"
+#include "tboxlibint/rmensure.h"
+#include "tboxlibint/objmodule.h"
+#include "tboxlibint/messages.h"
+#include "tboxlibint/twimp.h"
+#include "tboxlibint/objects/gadgets.h"
 
 #include "TextGadget.h"
 #include "glib.h"

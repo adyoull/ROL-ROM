@@ -1778,6 +1778,16 @@ CompressPNGSWI                  EQU     &00001678
 CompressPNGSWI_Base             EQU     &00059E00
 CompressPNGSWI_Name             SETS    "CompressPNG"
 
+                                GBLS    NVMeDriverSWI_Name
+NVMeDriverSWI                   EQU     &00001697
+NVMeDriverSWI_Base              EQU     &0005A5C0
+NVMeDriverSWI_Name              SETS    "NVMeDriver"
+
+                                GBLS    NVMeFSSWI_Name
+NVMeFSSWI                       EQU     &00001698
+NVMeFSSWI_Base                  EQU     &0005A600
+NVMeFSSWI_Name                  SETS    "NVMeFS"
+
 
         ; Application SWI Chunks
 

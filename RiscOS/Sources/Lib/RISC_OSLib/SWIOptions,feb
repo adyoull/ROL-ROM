@@ -50,6 +50,7 @@ IfThere Hdr:Joystick     Then Echo <32> GET Hdr:Joystick     { >> s.swioptions }
 IfThere Hdr:SprExtend    Then Echo <32> GET Hdr:SprExtend    { >> s.swioptions }
 IfThere Hdr:MakePSFont   Then Echo <32> GET Hdr:MakePSFont   { >> s.swioptions }
 IfThere Hdr:MsgTrans     Then Echo <32> GET Hdr:MsgTrans     { >> s.swioptions }
+IfThere Hdr:NVMeFS       Then Echo <32> GET Hdr:NVMeFS       { >> s.swioptions }
 IfThere Hdr:RISCOS       Then Echo <32> GET Hdr:RISCOS       { >> s.swioptions }
 IfThere Hdr:Parallel     Then Echo <32> GET Hdr:Parallel     { >> s.swioptions }
 IfThere Hdr:PCI          Then Echo <32> GET Hdr:PCI          { >> s.swioptions }

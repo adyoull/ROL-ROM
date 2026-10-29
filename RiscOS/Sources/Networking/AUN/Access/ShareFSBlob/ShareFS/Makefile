@@ -31,9 +31,11 @@ resources:
 
 resmsgs: LocalRes:!Boot LocalRes:Messages LocalRes:Templates
 	${RESGEN} lookup_area $@\
-        LocalRes:!Boot     Resources.${TARGET}.!Boot\
-        LocalRes:Messages  Resources.${TARGET}.Messages\
-        LocalRes:Templates Resources.${TARGET}.Templates
+	LocalRes:!Boot      Resources.${TARGET}.!Boot\
+	LocalRes:Messages   Resources.${TARGET}.Messages\
+	LocalRes:Templates  Resources.${TARGET}.Templates\
+	LocalRes:!Sprites   Resources.${TARGET}.!Sprites\
+	LocalRes:!Sprites22 Resources.${TARGET}.!Sprites22
 
 rom_link: rom_link-${TARGET}
 	@echo ${COMPONENT}: rom_link complete

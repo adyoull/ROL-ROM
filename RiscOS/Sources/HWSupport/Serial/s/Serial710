@@ -26,8 +26,13 @@ HWDeviceNo              * PCI_DeviceNo
         ! 0, "Using PCI attached serial controller"
  |
 RegSpacing              * 4
-HWDeviceNo              * Serial_DevNo
+ [ ReassignedIOMDInterrupts
+HWDeviceNo              * IOMDr_Serial_DevNo
+        ! 0, "Using IO mapped serial controller with ReassignedIOMDInterrupts"
+ |
+HWDeviceNo              * IOMD_Serial_DevNo
         ! 0, "Using IO mapped serial controller"
+ ]
  ]
 
                         ^ 0, r11
@@ -371,6 +376,8 @@ UpdateRTSForegd EntryS  "r2, r11"
 reset710        Entry   "r0-r3, r11"
                 LDR     r11, HWAddress                                  ; -> UART
 
+                Debug   init, "reset710 entry"
+
                 LDR     r2, SerialDeviceFlags
                 ORR     r2, r2, #(1:SHL:SF_TXDormant):OR:(1:SHL:SF_NoSplitBaudRates)
                 STR     r2, SerialDeviceFlags
@@ -378,6 +385,7 @@ reset710        Entry   "r0-r3, r11"
                 MVN     r1, r2                                          ; enable/disable serial FIFO depending on serial flags
                 BL      SetFIFO
 
+                Debug   init, "set flags"
  [ Fix710TXEnable
                 MOV     r0, #IE_Receive :OR: IE_Error :OR: IE_Modem
                 STRB    r0, C710_InterruptEnable
@@ -396,6 +404,7 @@ reset710        Entry   "r0-r3, r11"
                 TST     r3, #f_SerialIRQ
                 BNE     %FT10                                           ; yes, then skip
 
+                Debug   init, "irq claim"
                 MOV     r0, #HWDeviceNo
                 ADDR    r1, irq710                                      ; -> irq routine
                 MOV     r2, wp
@@ -404,10 +413,12 @@ reset710        Entry   "r0-r3, r11"
                 PullEnv VS
                 DoError VS                                              ; return error (V set, r0 -> block)
 
+                Debug   init, "irq enable"
                 ORR     r3, r3, #f_SerialIRQ                            ; and we now have the IRQ vector
                 STR     r3, Flags
 10
  [ HAL
+                Debug   init, "irq enable HAL"
                 Push    "r8,r9"
                 MOV     r0, #HWDeviceNo
                 MOV     r8, #0
@@ -415,25 +426,26 @@ reset710        Entry   "r0-r3, r11"
                 SWI     XOS_Hardware
                 Pull    "r8,r9"
  |
- [ PhoebeHardware
+   [ PhoebeHardware
                 LDR     r1, =Combo
- |
+   |
                 LDR     r1, =IOC
- ]
+   ]
                 SETPSR  I_bit, lr,,r3                                   ; disable IRQs while IOCIRQMSKB updated
- [ PhoebeHardware
+   [ PhoebeHardware
                 MOV     r0, #SMIENBL1
                 STR     r0, [r1, #SMIindex]
                 LDR     r0, [r1, #SMIaccess]
                 ORR     r0, r0, #serial1_bit
                 STR     r0, [r1, #SMIaccess]
- |
+   |
                 LDRB    r0, [r1, #IOCIRQMSKB]
                 ORR     r0, r0, #serial_bit
                 STRB    r0, [r1, #IOCIRQMSKB]                           ; enable serial IRQs from 710
- ]
+   ]
                 RestPSR r3                                              ; restore interrupt state
  ]
+                Debug   init, "init complete"
                 EXIT
 
 ; +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++

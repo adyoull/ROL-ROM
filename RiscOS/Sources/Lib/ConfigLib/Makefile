@@ -18,9 +18,8 @@
 COMPONENT = ConfigLib
 OBJS      = cmos error misc str
 HDRS      = cmos error message misc str
+CINCLUDES = ${TBOXINC}
 
 include CLibrary
-
-CINCLUDES += -ITbox:,C:
 
 # Dynamic dependencies:

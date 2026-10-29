@@ -23,6 +23,9 @@
 #define WORKAREA_TO_SCREEN_X(ptr,cx) ((cx)+(((wimp_openstr *)(ptr))->box.x0-((wimp_openstr *)(ptr))->x))
 #define WORKAREA_TO_SCREEN_Y(ptr,cy) ((cy)+(((wimp_openstr *)(ptr))->box.y1-((wimp_openstr *)(ptr))->y))
 
+/* this is a safely terminated strncpy() really */
+#define COPY_N(s1, s2, n) (sprintf ((s1), "%.*s", (n), (s2)), s1)
+
 /* doesn't fetch sprites */
 os_error *paintlib_get_wind_info (wimp_winfo *);
 

@@ -29,9 +29,9 @@
         EXPORT  trampoline_offset_cmhgveneer
         EXPORT  trampoline_length
 
-        GET     ListOpts
-        GET     Macros
-        GET     HALDevice
+        GET     Hdr:ListOpts
+        GET     Hdr:Macros
+        GET     Hdr:HALDevice
 
         AREA    |Asm$$Code|, CODE, READONLY
 

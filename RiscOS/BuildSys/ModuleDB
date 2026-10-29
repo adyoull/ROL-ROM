@@ -11,7 +11,7 @@
 #--------------------------------------------------------------------------------------------------------------------------------------
 ABCLib                      EXP   closed.RiscOS.Sources.Lib.ABCLib
 AcornNCLib                  EXP   Sources.Lib.AcornNC
-ARLib                       C     closed.RiscOS.Sources.Lib.ARLib
+ARLib                       C     Sources.Lib.ARLib
 ARM3                        EXP   closed.RiscOS.Sources.HWSupport.ARM3
 AsmUtils                    ASM   Sources.Lib.AsmUtils
 BrowseHTMLLib               EXP   Sources.Lib.HTMLLib
@@ -29,18 +29,19 @@ DeskLib                     C     Sources.Lib.Desk
 DThreads                    EXP   Sources.Lib.DThreads
 EmailLib                    C     closed.RiscOS.Sources.Lib.Email.EmailLib
 ErrorLib                    C     closed.RiscOS.Sources.Lib.ErrorLib
+F77Lib                      C     Sources.Lib.F77Lib
 HALLib                      C     Sources.Lib.HALLib
 HdrSrc                      C     Sources.Programmer.HdrSrc
 HTMLLib                     EXP   Sources.Lib.HTML
 ImageLib                    C     Sources.Lib.ImageLib
 ImageLibJPEG                C     Sources.Lib.ImageLib.JPEG
 ImageLibPNG                 C     Sources.Lib.ImageLib.PNG
-inetlib                     EXP   Sources.Lib.TCPIPLibs.inetlib
+inetlib                     C     Sources.Lib.TCPIPLibs.inetlib
 JSLib                       C     Sources.Lib.JSLib
+KDFLib                      C     Sources.Lib.KDFLib
 LDAPheaders                 EXP   closed.RiscOS.Sources.Networking.LDAP.include
 liblber                     C     closed.RiscOS.Sources.Networking.LDAP.liblber
 libldap                     C     closed.RiscOS.Sources.Networking.LDAP.libldap
-LinuxSyscalls               EXP   ^.mixed.Linux.Syscalls
 Mailbox                     C     closed.RiscOS.Sources.Lib.Email.Mailbox
 mbedTLS                     C     Sources.Lib.mbedTLS
 MemCheckLib                 EXP   closed.RiscOS.Sources.Lib.MemCheck
@@ -56,16 +57,20 @@ NSPRLib                     EXP   Sources.Lib.NSPRLib
 NumConvert                  C     closed.RiscOS.Sources.Lib.NumConvert
 OSLib                       EXP   Sources.Lib.OSLib
 PDebug                      C     Sources.Lib.PDebug
+PDumperHdrs                 EXP   Sources.Printing.PDumpers
 PlainArgvLib                EXP   Sources.Lib.PlainArgv
 PRISMLib                    EXP   Sources.Lib.PRISMLib
 RemoteDebug                 C     Sources.Lib.remotedb
+ReplayLib                   C     Sources.Lib.ARLib.Replay
 RMVersion                   ASM   Sources.Programmer.RMVersion
-rpclib                      EXP   Sources.Lib.TCPIPLibs.rpclib.rpc
+rpclib                      C     Sources.Lib.TCPIPLibs.rpclib.rpc
 SDIOLib                     C     Sources.Lib.SDIOLib
 ShareD                      EXP   Sources.Networking.AUN.Access.ShareFSBlob.ShareFS
 SMHCLib                     C     Sources.Lib.SMHCLib
-SocketKVMFrontends          EXP   ^.Unix.SocketKVMFrontends
-socklib                     EXP   Sources.Lib.TCPIPLibs.socklib
+socklib                     C     Sources.Lib.TCPIPLibs.socklib
+SparkLib                    C     Sources.Lib.SparkLib
+SPNEGOLib                   C     Sources.Lib.SPNEGOLib
+SRHeapLib                   C     Sources.Lib.SRHeapLib
 SSLeay                      EXP   closed.RiscOS.Sources.Lib.SSLeay
 SSLRO                       EXP   closed.RiscOS.Sources.Networking.libs.SSLRO
 SyncLib                     EXP   Sources.Lib.SyncLib
@@ -73,9 +78,8 @@ TCPIPheaders                C     Sources.Lib.TCPIPLibs.headers
 TGRLib                      EXP   closed.RiscOS.Sources.Lib.TGRlib
 ToolboxLib                  C     Sources.Toolbox.ToolboxLib
 Trace                       C     Sources.Lib.Trace
-Unicode                     RES   Sources.SystemRes.Unicode
 UnicodeLib                  C     Sources.Lib.UnicodeLib
-unixlib                     EXP   Sources.Lib.TCPIPLibs.unixlib
+unixlib                     C     Sources.Lib.TCPIPLibs.unixlib
 UtilLib                     C     Sources.Lib.UtilLib
 Wild                        C     Sources.Lib.Wild
 xolib                       EXP   Sources.Lib.TCPIPLibs.xolib
@@ -89,10 +93,12 @@ zlibmodlib                  EXP   Sources.Lib.zlib
 AutoDemo                    RES   closed.RiscOS.Sources.Apps.AutoDemo
 Boot                        RES   closed.RiscOS.Sources.Apps.Boot
 BuildSys                    RES   BuildSys
+CToolsCD                    RES   closed.RiscOS.Sources.SystemRes.CToolsCD
 DDE                         RES   Sources.SystemRes.DDE
 DDETools                    RES   Library
 PrintDefs                   RES   Sources.Printing.PrintDefs
 SoundRes                    RES   closed.RiscOS.Sources.Audio.SoundRes
+Unicode                     RES   Sources.SystemRes.Unicode
 UserGuide                   RES   Sources.SystemRes.UserGuide
 WebCache                    RES   Sources.SystemRes.WebCache
 # Components inside SystemRes.STB.Baseline
@@ -155,12 +161,12 @@ HAL_S3C2440                 HAL   Sources.HAL.HAL_S3C2440                       
 HAL_S3C6410                 HAL   Sources.HAL.HAL_S3C6410                                               RISC_OS         S3C6410
 HAL_Titanium                HAL   Sources.HAL.HAL_Titanium                                              RISC_OS         Titanium
 HAL_Tungsten                HAL   Sources.HAL.HAL_Tungsten                                              RISC_OS         Tungsten
-HAL_Linux                   HAL   ^.mixed.Linux.HAL                                                     RISC_OS         HAL_Linux
 Kernel                      KERNEL Sources.Kernel                                                       RISC_OS         Kernel
 #--------------------------------------------------------------------------------------------------------------------------------------
+310Support                  C     Sources.Toolbox.310Support                                            Toolbox         ThreeTen
 AcornHTTP                   C     Sources.Networking.Fetchers.HTTP                                      Networking      AcornHTTP
-AcornLogo                   RES   Sources.Video.UserI.ScrSavers.AcornLogo                               ScrSavers       AcornLogo
-AcornLogoSetup              RES   Sources.Video.UserI.ScrSavers.AcornLogo.Settings                      ScrSavers       AcornLogoSetup
+AcornLogo                   C     Sources.Video.UserI.ScrSavers.AcornLogo                               ScrSavers       AcornLogo
+AcornLogoSetup              C     Sources.Video.UserI.ScrSavers.AcornLogo.Settings                      ScrSavers       AcornLogoSetup
 AcornPOP3                   C     closed.RiscOS.Sources.Networking.Email.AcornPOP3.Client               Networking      AcornPOP3
 AcornSMTP                   C     closed.RiscOS.Sources.Networking.Email.AcornSMTP.Client               Networking      AcornSMTP
 AcornSSL                    C     Sources.Networking.Fetchers.AcornSSL                                  Networking      AcornSSL
@@ -210,8 +216,8 @@ CheckURL                    C     Sources.Networking.CheckURL                   
 China                       ASM   Sources.Internat.Territory.TerritoryModule                            Internat        China
 Chrontel                    C     closed.RiscOS.Sources.HWSupport.Chrontel                              HWSupport       Chrontel
 Chrontel7003                ASM   closed.RiscOS.Sources.Video.HWSupport.Chron7003                       HWSupport       Chron7003
-Circles                     RES   Sources.Video.UserI.ScrSavers.Circles                                 ScrSavers       Circles
-CirclesSetup                RES   Sources.Video.UserI.ScrSavers.Circles.Settings                        ScrSavers       CirclesSetup
+Circles                     C     Sources.Video.UserI.ScrSavers.Circles                                 ScrSavers       Circles
+CirclesSetup                C     Sources.Video.UserI.ScrSavers.Circles.Settings                        ScrSavers       CirclesSetup
 Clip                        ASM   closed.RiscOS.Sources.Video.Render.Clip                               Video           Clip
 Clipboard                   ASM   Sources.Desktop.Clipboard                                             Desktop         Clipboard
 ClipHolder                  C     closed.RiscOS.Sources.Desktop.Clip                                    Desktop         ClipHolder
@@ -223,12 +229,11 @@ ColourDbox                  C     Sources.Toolbox.ColourDbox                    
 ColourMenu                  C     Sources.Toolbox.ColourMenu                                            Toolbox         ColourMenu
 ColourPicker                C     Sources.Video.UserI.Picker                                            Video           Picker
 ColourTrans                 ASM   Sources.Video.Render.Colours                                          Video           Colours
-CompressPNG                 C     Sources.Video.Render.CompressPNG                                      Video           CompressPNG
+CompressPNG                 C     Sources.Video.Render.CompressPNG                                      Video           PCompMod
 Contrast                    ASM   closed.RiscOS.Sources.SystemRes.STB.Utilities.Contrast                SystemRes       Contrast
 CPUSpeed                    ASM   closed.RiscOS.Sources.SystemRes.STB.Utilities.CPUSpeed                SystemRes       CPUSpeed
 Cron                        ASM   closed.RiscOS.Sources.Programmer.Cron                                 Programmer      Cron
 CSFS                        C     closed.RiscOS.Sources.FileSys.CSFS                                    FileSys         CSFS
-CToolsCD                    RES   closed.RiscOS.Sources.SystemRes.CToolsCD                              SystemRes       !Instal_CC
 CtrlsModem                  C     closed.RiscOS.Sources.Networking.Modem.CtrlsModem                     Networking      CtrlsModem
 DADebug                     ASM   Sources.Programmer.DADebug                                            Programmer      DADebug
 DCS_Quit                    C     Sources.Toolbox.DCS                                                   Toolbox         DCS
@@ -238,7 +243,7 @@ Debugger                    C     Sources.Programmer.Debugger                   
 DebugTools                  ASM   Sources.Programmer.DebugTools                                         Programmer      DebugTools
 DENCDriver                  C     closed.RiscOS.Sources.Video.HWSupport.DENCDriver                      Video           DENCDriver
 Denmark                     ASM   Sources.Internat.Territory.TerritoryModule                            Internat        Denmark
-DeskBall                    RES   Sources.Video.UserI.ScrSavers.DeskBall                                   ThirdParty   !DeskBall
+DeskBall                    BAS   Sources.Video.UserI.ScrSavers.DeskBall                                   ThirdParty   !DeskBall
 Desktop                     ASM   Sources.Desktop.Desktop                                               Desktop         Desktop
 DeviceFS                    ASM   Sources.HWSupport.DeviceFS                                            HWSupport       DeviceFS
 DHCP                        C     Sources.Networking.DHCP                                               Networking      DHCP
@@ -281,7 +286,7 @@ FileFetcher                 C     Sources.Networking.Fetchers.File              
 FileInfo                    C     Sources.Toolbox.FileInfo                                              Toolbox         FileInfo
 FilePlay                    C     closed.RiscOS.Sources.Audio.FilePlay                                  Audio           FilePlay
 Filer                       ASM   Sources.Desktop.Filer                                                 Desktop         Filer
-FilerSWIs                   ASM   Sources.Desktop.FilerSWIs                                             Desktop         FilerSWIs
+FilerSWIs                   C     Sources.Desktop.FilerSWIs                                             Desktop         FilerSWIs
 Filer_Action                C     Sources.Desktop.FilerAct                                              Desktop         FilerAct
 FilerUtils                  ASM   Sources.Utilities.Patches.FilerUtils                                  Desktop         FilerUtils
 FileSwitch                  ASM   Sources.FileSys.FileSwitch                                            FileSys         FileSwitch
@@ -310,7 +315,8 @@ FrontPanel                  C     closed.RiscOS.Sources.HWSupport.FrontPanel    
 FSLock                      ASM   Sources.FileSys.FSLock                                                FileSys         FSLock
 FTP                         C     Sources.Networking.Fetchers.FTP                                       Networking      FTP
 Gadgets                     C     Sources.Toolbox.Gadgets                                               Toolbox         TextGadget
-GameModes                   ASM   Sources.Video.UserI.GameModes2                                        Video           GameModes2
+GameModes                   ASM   Sources.Video.UserI.GameModes                                         Video           GameModes
+GameModes2                  ASM   Sources.Video.UserI.GameModes2                                        Video           GameModes2
 GC320Video                  ASM   Sources.Video.HWSupport.GC320VideoBlob                                Video           GC320Video
 GenericFetcher              C     Sources.Networking.Fetchers.GenericFetcher                            Networking      Generic
 Germany                     ASM   Sources.Internat.Territory.TerritoryModule                            Internat        Germany
@@ -345,7 +351,7 @@ IRQUtils2                   ASM   Sources.Utilities.Patches.IRQUtils2           
 IRRemote                    C     closed.RiscOS.Sources.HWSupport.IRRemote                              HWSupport       IRRemote
 ITable                      ASM   Sources.Video.Render.Fonts.ITable                                     Video           ITable
 Italy                       ASM   Sources.Internat.Territory.TerritoryModule                            Internat        Italy
-IXSupport                   C     ^.mixed.Linux.IXSupport                                                 RISC_OS         IXSupport
+IZipFS                      ASM   Sources.FileSys.IZipFS.IZipFS                                         FileSys         IZipFS
 Japan                       ASM   Sources.Internat.Territory.TerritoryModule                            Internat        Japan
 JCompMod                    C     Sources.Video.Render.JCompMod                                         Video           JCompMod
 Joystick                    ASM   Sources.HWSupport.Joystick                                            HWSupport       Joystick
@@ -356,13 +362,13 @@ Korea                       ASM   Sources.Internat.Territory.TerritoryModule    
 LanManFS                    C     Sources.Networking.Omni.Protocols.OmniLanManFS                        Networking      LanManFS
 LDAP                        C     closed.RiscOS.Sources.Networking.Fetchers.LDAP                        Networking      LDAP
 LED                         C     closed.RiscOS.Sources.HWSupport.LED                                   HWSupport       LED
-LinuxCryptRandom            C     ^.mixed.Linux.CryptRandom                                             RISC_OS         CryptRandomL
-LinuxInternet               C     ^.mixed.Linux.Internet                                                RISC_OS         InternetL
 LoadWimp                    RES   Sources.SystemRes.LoadWimp                                            RISC_OS         LoadWimp
-LocaleRes                   RES   closed.RiscOS.Sources.SystemRes.STB.Utilities.LocaleRes               SystemRes       LocaleRes
+LocaleRes                   RES   Sources.SystemRes.LocaleRes                                           SystemRes       LocaleRes
+MakeInstrument              ASM   Sources.Audio.MIDI.MakeIns                                            Audio           MakeIns
 MakePSFont                  C     Sources.Printing.Modules.MakePSFont                                   Printing        MakePSFont
 MatrixKey                   C     closed.RiscOS.Sources.HWSupport.Input.MatrixKey                       HWSupport       MatrixKey
 MatrixKeyboard              C     closed.RiscOS.Sources.HWSupport.Input.MatrixKey                       HWSupport       MatrixKey
+MemAlloc                    ASM   Sources.Programmer.MemAlloc                                           Programmer      MemAlloc
 MemInfo                     C     Sources.Programmer.MemInfo                                            Programmer      MemInfo
 MemSpeed                    ASM   closed.RiscOS.Sources.SystemRes.STB.Utilities.MemSpeed                SystemRes       MemSpeed
 Menu                        C     Sources.Toolbox.Menu                                                  Toolbox         Menu
@@ -372,13 +378,12 @@ MessagesData                DATA  Sources.Internat.Messages                     
 MessagesHigh                ASM   Sources.Internat.Messages                                             Internat        MessagesHI
 MessageTrans                ASM   Sources.Internat.MsgTrans                                             Internat        MsgTrans
 MIDI4                       ASM   closed.RiscOS.Sources.Audio.MIDI.MIDI4                                Audio           MIDI4
-MIDIPlayer                  ASM   Sources.Audio.MIDIPlay                                                Audio           MPlay
+MIDIPlayer                  ASM   Sources.Audio.MIDI.MIDIPlay                                           Audio           MPlay
 MIDISynthesiser             ASM   closed.RiscOS.Sources.Audio.MIDI.Synth                                Audio           Synth
 MimeMap                     C     Sources.Networking.MimeMap                                            Networking      MimeMap
 MManager                    ASM   Sources.Networking.AUN.MManagerBlob                                   Networking      MManager
 ModeFiles                   ASM   closed.RiscOS.Sources.Video.UserI.ModeFiles                           Video           ModeFiles
 Mouse                       ASM   Sources.HWSupport.Mouse                                               HWSupport       Mouse
-MPlay                       ASM   closed.RiscOS.Sources.Audio.MIDI.Mplay                                Audio           MPlay
 msadpcm                     ASM   closed.RiscOS.Sources.Audio.msadpcm                                   Audio           msadpcm
 MultiMedia                  ASM   closed.RiscOS.Sources.Apps.MultiMedia                                 Apps            MultiMedia
 MUSBDriver                  C     Sources.HWSupport.USB.Controllers.MUSBDriver                          USB             MUSBDriver
@@ -411,10 +416,12 @@ NHTwitter                   ASM   closed.RiscOS.Sources.Video.Render.NHTwitter  
 NoAltBreak                  RES   closed.RiscOS.Sources.SystemRes.STB.Utilities.NoAltBreak              SystemRes       NoAltBreak
 Norway                      ASM   Sources.Internat.Territory.TerritoryModule                            Internat        Norway
 NVidia                      C     Sources.Video.HWSupport.NVidia                                        Video           NVidia
+NVMeFS                      C     Sources.FileSys.NVMeFS.NVMeFS                                         FileSys         NVMeFS
+NVMeFiler                   ASM   Sources.FileSys.ADFS.ADFSFiler                                        FileSys         NVMeFiler
+NVMeDriver                  C     Sources.HWSupport.NVMe.NVMeDriver                                     HWSupport       NVMeDriver
 NVRAM                       C     Sources.HWSupport.NVRAM                                               HWSupport       NVRAM
 Obey                        C     Sources.Programmer.Obey                                               Programmer      Obey
 OHCIDriver                  C     Sources.HWSupport.USB.Controllers.OHCIDriver                          USB             OHCIDriver
-OHCIEmulator                C     mixed.RiscOS.Sources.HWSupport.USB.Prototypes.OHCIEmulator            USB             OHCIEm
 OMAPHDMI                    ASM   Sources.Video.HWSupport.OMAPHDMIBlob                                  Video           OMAPHDMI
 OMAPVideo                   C     Sources.Video.HWSupport.OMAPVideo                                     Video           OMAPVideo
 OMAP4Video                  C     Sources.Video.HWSupport.OMAP4Video                                    Video           OMAP4Video
@@ -448,7 +455,7 @@ PDumperIW                   ASM   Sources.Printing.PDumpers.PDumperIW           
 PDumperLE                   C     closed.RiscOS.Sources.Printing.NewDumpers.PDumperLE                   Printing        PDumperLE
 PDumperLJ                   ASM   Sources.Printing.PDumpers.PDumperLJ                                   Printing        PDumperLJ
 PDumperPCL                  ASM   Sources.Printing.PDumpers.PDumperPCL                                  Printing        PDumperPCL
-PDumperSP                   ASM   Sources.Printing.PDumpers.PDumperSP                                   Printing        PDumperSP
+PDumperSP                   ASM   Sources.Printing.PDumpers.PDumperSP                                   Printing        PDumperSP2
 PDumperSpt                  ASM   Sources.Printing.Modules.PDumperSpt                                   Printing        PDumperSpt
 PDumperZ11                  C     closed.RiscOS.Sources.Printing.NewDumpers.PDumperZ11                  Printing        PDumperZ11
 PDumperZ12                  C     closed.RiscOS.Sources.Printing.NewDumpers.PDumperZ12                  Printing        PDumperZ12
@@ -460,7 +467,7 @@ PineVideo                   C     Sources.Video.HWSupport.PineVideo             
 PipeFS                      ASM   Sources.FileSys.PipeFS                                                FileSys         PipeFS
 PlugnPlay                   C     closed.RiscOS.Sources.Networking.ATM.PlugnPlay                        Networking      PlugnPlay
 Podule                      ASM   Sources.HWSupport.Podule                                              HWSupport       Podule
-Pogo                        RES   Sources.Video.UserI.ScrSavers.Pogo                                    ScrSavers       Pogo
+Pogo                        C     Sources.Video.UserI.ScrSavers.Pogo                                    ScrSavers       Pogo
 Portable                    ASM   Sources.HWSupport.Portable                                            HWSupport       Portable
 Portable75                  ASM   Sources.HWSupport.Portable75                                          HWSupport       Portable
 PortableA4                  ASM   Sources.HWSupport.PortableA4                                          HWSupport       Portable
@@ -469,7 +476,7 @@ PortableHAL                 ASM   Sources.HWSupport.PortableHAL                 
 PortManager                 C     Sources.HWSupport.PortMan                                             HWSupport       PortMan
 Portugal                    ASM   Sources.Internat.Territory.TerritoryModule                            Internat        Portugal
 PowerOn                     ASM   closed.RiscOS.Sources.Programmer.PowerOn                              Programmer      PowerOn
-PPADriverJ                  ASM   closed.RiscOS.Sources.HWSupport.PPADriverJ                            HWSupport       PPADriverJ
+PPADriverJ                  ASM   Sources.HWSupport.PPADriverJ                                          HWSupport       PPADriverJ
 PPP                         C     Sources.Networking.Modem.PPP                                          Networking      PPP
 PPrimer                     C     Sources.Printing.PPrimer                                              Printing        PPrimer
 PrintDbox                   C     Sources.Toolbox.PrintDbox                                             Toolbox         PrintDbox
@@ -478,20 +485,23 @@ PrinterManager              C     Sources.Printing.PrinterManager               
 PrintTool                   C     Sources.Printing.Manager.util.PrintTool                               Printing        PrintTool
 ProgInfo                    C     Sources.Toolbox.ProgInfo                                              Toolbox         ProgInfo
 ProgressUI                  C     closed.RiscOS.Sources.Video.UserI.ProgressUI                          Video           ProgressUI
+PrototypeOHCI               C     Sources.HWSupport.USB.Prototypes.ProtoOHCI                            USB             ProtoOHCI
 PrototypeUSBComb            C     Sources.HWSupport.USB.Prototypes.ProtoUComb                           USB             ProtoUComb
+PrototypeUSBHub             RES   Sources.HWSupport.USB.Prototypes.ProtoUHub                            USB             ProtoUHub
 PrototypeUSBKey             C     Sources.HWSupport.USB.Prototypes.ProtoUKey                            USB             ProtoUKey
 PrototypeUSBMouse           C     Sources.HWSupport.USB.Prototypes.ProtoUMouse                          USB             ProtoUMouse
+PrototypeUSBPrint           C     Sources.HWSupport.USB.Prototypes.ProtoUPrint                          USB             ProtoUPrint
 PS2Driver                   ASM   Sources.HWSupport.PS2Driver                                           HWSupport       PS2Driver
 PsychoEffects               ASM   Sources.Video.Render.PsychoEffects                                    Video           PsychoEffects
-Rain                        RES   Sources.Video.UserI.ScrSavers.Rain                                    ThirdParty      !Rain
+Rain                        BAS   Sources.Video.UserI.ScrSavers.Rain                                    ThirdParty      !Rain
 RamFS                       C     Sources.FileSys.RAMFS.RAMFS                                           FileSys         RAMFS
 RAMFSFiler                  ASM   Sources.FileSys.RAMFS.RAMFSFiler                                      FileSys         RAMFSFiler
-Random                      RES   Sources.Video.UserI.ScrSavers.Random                                   ThirdParty     !Random
+Random                      BAS   Sources.Video.UserI.ScrSavers.Random                                   ThirdParty     !Random
 RCMMDriver                  C     closed.RiscOS.Sources.HWSupport.RCMMDriver                            HWSupport       RCMMDriver
 Reboot                      RES   closed.RiscOS.Sources.SystemRes.STB.Utilities.Reboot                  SystemRes       Reboot
 RedrawManager               C     Sources.Desktop.RedrawMgr                                             Desktop         RedrawMgr
 RemotePrinterSupport        C     Sources.Printing.Modules.RemPrnSpt                                    Printing        RemPrnSpt
-ReplaySpt                   C     closed.RiscOS.Sources.Audio.ReplaySpt                                 Audio           ReplaySpt
+ReplaySpt                   C     Sources.Audio.ReplaySpt                                               Audio           ReplaySpt
 ResCreate                   C     Sources.Apps.Toolbox.ResCreate                                        Apps            ResCreate
 ResDisplay                  C     Sources.Toolbox.ResDisplay                                            Toolbox         ResDisplay
 ResEd                       C     Sources.Apps.Toolbox.ResEd                                            Apps            ResEd
@@ -506,6 +516,7 @@ ROMFonts                    ASM   Sources.Video.Render.Fonts.ROMFonts           
 ROMpatchU                   C     closed.RiscOS.Sources.SystemRes.Patch2                                SystemRes       ROMpatchU
 RouteD                      C     Sources.Networking.AUN.RouteD                                         Networking      RouteD
 RPiFiles                    RES   Sources.SystemRes.RPiFiles                                            FileSys         RPiFiles
+RSound                      ASM   Sources.Audio.RSound                                                  Audio           RSound
 RTC                         C     Sources.HWSupport.RTC                                                 HWSupport       RTC
 RTCAdjust                   ASM   Sources.HWSupport.RTCAdjust                                           HWSupport       RTCAdjust
 RTSupport                   C     Sources.Programmer.RTSupport                                          Programmer      RTSupport
@@ -517,14 +528,14 @@ SaveAs                      C     Sources.Toolbox.SaveAs                        
 Scale                       C     Sources.Toolbox.Scale                                                 Toolbox         Scale
 SCDemo                      C     closed.RiscOS.Sources.HWSupport.SmartCard.SCDemo                      HWSupport       SCDemo
 SCInterface                 C     Sources.HWSupport.SmartCard.SCInter                                   HWSupport       SCInter
-ScrBounce                   RES   Sources.Video.UserI.ScrSavers.ScrBounce                               ScrSavers       ScrBounce
-ScrBounceSetup              RES   Sources.Video.UserI.ScrSavers.ScrBounce.Settings                      ScrSavers       ScrBounceSetup
+ScrBounce                   C     Sources.Video.UserI.ScrSavers.ScrBounce                               ScrSavers       ScrBounce
+ScrBounceSetup              C     Sources.Video.UserI.ScrSavers.ScrBounce.Settings                      ScrSavers       ScrBounceSetup
 ScreenBlanker               ASM   Sources.Video.Render.ScrBlank                                         Video           ScrBlank
 ScreenFade                  C     closed.RiscOS.Sources.Video.Render.ScreenFade                         Video           ScreenFade
 ScreenFX                    C     Sources.Video.Render.ScreenFX                                         Video           ScreenFX
 ScreenModes                 C     Sources.Video.UserI.ScrModes                                          Video           ScrModes
-Scrolling                   RES   Sources.Video.UserI.ScrSavers.Scrolling                               ScrSavers       Scrolling
-ScrollingSetup              RES   Sources.Video.UserI.ScrSavers.Scrolling.Settings                      ScrSavers       ScrollingSetup
+Scrolling                   C     Sources.Video.UserI.ScrSavers.Scrolling                               ScrSavers       Scrolling
+ScrollingSetup              C     Sources.Video.UserI.ScrSavers.Scrolling.Settings                      ScrSavers       ScrollingSetup
 ScrSaver                    C     Sources.Video.UserI.ScrSaver                                          Video           ScrSaver
 SCSIDriver                  ASM   Sources.HWSupport.SCSI.SCSIDriver                                     HWSupport       SCSIDriver
 SCSIFiler                   ASM   Sources.FileSys.ADFS.ADFSFiler                                        FileSys         SCSIFiler
@@ -545,19 +556,17 @@ SerialMouse                 ASM   Sources.HWSupport.SerMouse                    
 SerialUtils                 ASM   Sources.HWSupport.SerialUtils                                         HWSupport       SerialUtil
 SharedCLibrary              C     Sources.Lib.RISC_OSLib                                                Lib             CLib
 SharedRISC_OSLib            C     Sources.Lib.RISC_OSLib                                                Lib             RISC_OSLib
-SharedRISC_OSLib_Headers    EXP   Sources.Lib.RISC_OSLib                                                Lib             RISC_OSLib
 SharedSnd                   ASM   Sources.Audio.SharedSnd                                               Audio           SSound
 ShareFS                     C     Sources.Networking.AUN.Access.ShareFSBlob.ShareFS                     Networking      ShareFS
 ShellCLI                    C     Sources.Desktop.ShellCLI                                              Desktop         ShellCLI
-Shred                       RES   Sources.Video.UserI.ScrSavers.Shred                                   ThirdParty      !Shred
+Shred                       BAS   Sources.Video.UserI.ScrSavers.Shred                                   ThirdParty      !Shred
 ShrinkWrap                  C     Sources.Programmer.ShrinkWrap                                         Programmer      ShrinkWrap
 SIPC                        C     closed.RiscOS.Sources.Networking.SimpleIPConf                         Networking      SIPC
-Slider                      RES   Sources.Video.UserI.ScrSavers.Slider                                  ScrSavers       Slider
-SliderSetup                 RES   Sources.Video.UserI.ScrSavers.Slider.Settings                         ScrSavers       SliderSetup
-Smear                       RES   Sources.Video.UserI.ScrSavers.Smear                                   ScrSavers       Smear
-SmearSetup                  RES   Sources.Video.UserI.ScrSavers.Smear.Settings                          ScrSavers       SmearSetup
-Snow                        RES   Sources.Video.UserI.ScrSavers.Snow                                    ThirdParty      !Snow
-SocketKVM                   C     ^.mixed.Linux.SocketKVM                                                 Video           SocketKVM
+Slider                      C     Sources.Video.UserI.ScrSavers.Slider                                  ScrSavers       Slider
+SliderSetup                 C     Sources.Video.UserI.ScrSavers.Slider.Settings                         ScrSavers       SliderSetup
+Smear                       C     Sources.Video.UserI.ScrSavers.Smear                                   ScrSavers       Smear
+SmearSetup                  C     Sources.Video.UserI.ScrSavers.Smear.Settings                          ScrSavers       SmearSetup
+Snow                        BAS   Sources.Video.UserI.ScrSavers.Snow                                    ThirdParty      !Snow
 SoundChannels               ASM   Sources.HWSupport.Sound.Sound1                                        HWSupport       Sound1
 SoundControl                C     Sources.Audio.SoundCtrl                                               Audio           SoundCtrl
 SoundDMA                    ASM   Sources.HWSupport.Sound.Sound0                                        HWSupport       Sound0
@@ -571,8 +580,19 @@ SoundInput                  ASM   closed.RiscOS.Sources.HWSupport.SoundInput    
 SoundPlay                   C     closed.RiscOS.Sources.Audio.SoundPlay                                 Audio           SoundPlay
 SoundScheduler              ASM   Sources.HWSupport.Sound.Sound2                                        HWSupport       Sound2
 Spain                       ASM   Sources.Internat.Territory.TerritoryModule                            Internat        Spain
+SparkFS                     C     Sources.FileSys.ImageFS.SparkFS.SparkFS                               FileSys         SparkFS
+SparkARJ                    C     Sources.FileSys.ImageFS.SparkFS.Codecs.SparkARJ                       FileSys         SparkARJ
+SparkCab                    C     Sources.FileSys.ImageFS.SparkFS.Codecs.SparkCab                       FileSys         SparkCab
+SparkCPIO                   C     Sources.FileSys.ImageFS.SparkFS.Codecs.SparkCPIO                      FileSys         SparkCPIO
+SparkLzh                    C     Sources.FileSys.ImageFS.SparkFS.Codecs.SparkLzh                       FileSys         SparkLzh
+SparkPackdDir               C     Sources.FileSys.ImageFS.SparkFS.Codecs.SparkPackdDir                  FileSys         SparkPackdDir
+SparkMcStuffit              C     Sources.FileSys.ImageFS.SparkFS.Codecs.SparkMcStuffit                 FileSys         SparkMcStuffit
+SparkSpark                  C     Sources.FileSys.ImageFS.SparkFS.Codecs.SparkSpark                     FileSys         SparkSpark
+SparkTar                    C     Sources.FileSys.ImageFS.SparkFS.Codecs.SparkTar                       FileSys         SparkTar
+SparkZip                    C     Sources.FileSys.ImageFS.SparkFS.Codecs.SparkZip                       FileSys         SparkZip
+SparkZoo                    C     Sources.FileSys.ImageFS.SparkFS.Codecs.SparkZoo                       FileSys         SparkZoo
 SPIDriver                   C     Sources.HWSupport.SPIDriver                                           HWSupport       SPIDriver
-SprBounce                   RES   Sources.Video.UserI.ScrSavers.SprBounce                                   ThirdParty  !SprBounce
+SprBounce                   BAS   Sources.Video.UserI.ScrSavers.SprBounce                                   ThirdParty  !SprBounce
 SpriteExtend                ASM   Sources.Video.Render.SprExtend                                        Video           SprExtend
 SpriteUtils                 ASM   Sources.Video.Render.SpriteUtil                                       Video           SpriteUtil
 Squash                      C     Sources.Programmer.Squash                                             Programmer      Squash
@@ -586,8 +606,8 @@ STBState                    C     closed.RiscOS.Sources.HWSupport.STBState      
 STBUtils                    C     closed.RiscOS.Sources.Programmer.STBUtils                             Programmer      STBUtils
 StringLib                   ASM   Sources.HWSupport.Sound.Voices.StringLib                              HWSupport       StringLib
 SuperSample                 ASM   Sources.Video.Render.Super                                            Video           Super
-Swarm                       RES   Sources.Video.UserI.ScrSavers.Swarm                                   ScrSavers       Swarm
-SwarmSetup                  RES   Sources.Video.UserI.ScrSavers.Swarm.Settings                          ScrSavers       SwarmSetup
+Swarm                       C     Sources.Video.UserI.ScrSavers.Swarm                                   ScrSavers       Swarm
+SwarmSetup                  C     Sources.Video.UserI.ScrSavers.Swarm.Settings                          ScrSavers       SwarmSetup
 Sweden                      ASM   Sources.Internat.Territory.TerritoryModule                            Internat        Sweden
 SysLoad                     C     Sources.Programmer.SysLoad                                            Programmer      SysLoad
 SystemDevices               ASM   Sources.HWSupport.SystemDevs                                          HWSupport       SystemDevs
@@ -597,7 +617,7 @@ TaskManager                 ASM   Sources.Desktop.Switcher                      
 TaskModule                  C     closed.RiscOS.Sources.Desktop.TaskModule                              Desktop         TaskModule
 TaskWindow                  ASM   Sources.Desktop.TaskWindow                                            Desktop         TaskWindow
 tboxlib                     C     Sources.Toolbox.tboxlib                                               Toolbox
-TerritoryManager            ASM   Sources.Internat.Territory.TerritoryManager                           Internat        TerrMgr
+TerritoryManager            C     Sources.Internat.Territory.TerritoryManager                           Internat        TerrMgr
 TFTP                        C     closed.RiscOS.Sources.Networking.TFTP                                 Networking      TFTP
 TFTPserver                  C     closed.RiscOS.Sources.Networking.TFTPserver                           Networking      TFTPserver
 TinyStubs                   C     Sources.Toolbox.TinyStubs                                             Toolbox         TinyStubs
@@ -658,6 +678,7 @@ binasm                      C     Tools.Sources.ResGen                          
 bison                       C     Tools.Sources.GNU.bison                                               Tools           bison
 Builder                     C     Utilities.Release.builder                                             Tools           Builder
 c++                         C     Tools.Sources.cppcmd                                                  Tools           c++
+canonical                   ASM   Tools.Sources.LibUtils                                                Tools           canonical
 cc                          C     Tools.Sources.cc                                                      Tools           cc
 cfront                      C     Tools.Sources.cpp                                                     Tools           cfront
 chmod                       C     Tools.Sources.UNIX.chmod                                              Tools           chmod
@@ -670,11 +691,14 @@ decaof                      C     Tools.Sources.decaof                          
 deccf                       C     closed.RiscOS.Tools.Sources.deccf                                     Tools           deccf
 defmod                      C     Tools.Sources.GNU.defmod                                              Tools           defmod
 destroy                     C     Tools.Sources.destroy                                                 Tools           Destroy
+df                          ASM   Tools.Sources.LibUtils                                                Tools           df
 diff                        C     Tools.Sources.diff                                                    Tools           diff
+du                          ASM   Tools.Sources.LibUtils                                                Tools           du
 DummyEconet                 ASM   Utilities.DummyEconet                                                 Tools           DummyEconet
 DummyParallel               ASM   Utilities.DummyParallel                                               Tools           DummyParallel
 egrep                       C     Tools.Sources.GNU.grep                                                Tools           egrep
 EraseCVS                    C     Utilities.CVSUtils.EraseCVS                                           Tools           EraseCVS
+f77                         C     Tools.Sources.cc                                                      Tools           f77
 FileCRC                     C     Tools.Sources.FileCRC                                                 Tools           FileCRC
 find                        C     Tools.Sources.find                                                    Tools           find
 flex                        C     Tools.Sources.GNU.flex                                                Tools           flex
@@ -683,7 +707,6 @@ gnudiff                     C     Tools.Sources.GNU.gnudiff                     
 grep                        C     Tools.Sources.GNU.grep                                                Tools           grep
 ident                       C     Tools.Sources.GNU.ident                                               Tools           ident
 ISOForm                     C     closed.RiscOS.Tools.Sources.ISOForm                                   Tools           ISOForm
-LibUtils                    ASM   Tools.Sources.LibUtils                                                Tools           LibUtils
 libfile                     C     Tools.Sources.libfile                                                 Tools           libfile
 libgnu                      C     Tools.Sources.GNU.libgnu                                              Tools           libgnu
 libgnu4                     C     Tools.Sources.GNU.libgnu4                                             Tools           libgnu4
@@ -696,9 +719,12 @@ modsqz                      C     Tools.Sources.modsqz                          
 objasm                      C     Tools.Sources.objasm                                                  Tools           objasm
 objsize                     C     Tools.Sources.objsize                                                 Tools           objsize
 Perl                        C     Utilities.Perl                                                        Tools           Perl
+pwd                         ASM   Tools.Sources.LibUtils                                                Tools           pwd
 readelf                     C     Tools.Sources.GNU.readelf                                             Tools           readelf
 ResGen                      C     Tools.Sources.ResGen                                                  Tools           resgen
 restool                     C     closed.RiscOS.Tools.Sources.restool                                   Tools           restool
+rm                          ASM   Tools.Sources.LibUtils                                                Tools           rm
+rmdir                       ASM   Tools.Sources.LibUtils                                                Tools           rmdir
 romlinker                   C     Utilities.Release.romlinker                                           Tools           romlinker
 rompress                    C     Tools.Sources.rompress                                                Tools           rompress
 ROMUnjoin                   C     Tools.Sources.ROMUnjoin                                               Tools           ROMUnjoin
@@ -722,7 +748,9 @@ Translate                   C     Tools.Sources.Translate                       
 unmodsqz                    C     Tools.Sources.unmodsqz                                                Tools           unmodsqz
 Vector                      C     closed.RiscOS.Utilities.Debugging.Vector                              Tools           Vector
 wc                          C     Tools.Sources.GNU.textutils                                           Tools           wc
+Where                       ASM   Tools.Sources.LibUtils                                                Tools           Where
 WinEdit                     C     Utilities.WinEdit                                                     Tools           WinEdit
+X                           ASM   Tools.Sources.LibUtils                                                Tools           X
 xpand                       C     Tools.Sources.xpand                                                   Tools           xpand
 #--------------------------------------------------------------------------------------------------------------------------------------
 #
@@ -744,10 +772,10 @@ WimpUtils                   ASM   Sources.SystemRes.DesktopBoot.Source.WimpUtils
 AccessPlus                  C     Sources.Networking.AUN.Apps.AccessPlus                                Utilities       Access+
 Alarm                       BAS   Sources.Apps.Alarm                                                    Apps            Alarm
 Allocate                    C     Sources.Utilities.Allocate                                            Utilities       Allocate
-AREncode                    C     closed.RiscOS.Sources.Apps.AREncode                                   Apps            AREncode
+AREncode                    C     Sources.Apps.AREncode                                                 Apps            AREncode
 ARMovie                     RES   closed.RiscOS.Sources.SystemRes.ARMovie                               SystemRes       ARMovie
-ARPlayer                    C     closed.RiscOS.Sources.Apps.ARPlayer                                   Apps            ARPlayer
-ARWork                      RES   closed.RiscOS.Sources.Apps.ARWork                                     Apps            ARWork
+ARPlayer                    C     Sources.Apps.ARPlayer                                                 Apps            ARPlayer
+ARWork                      RES   Sources.Apps.ARWork                                                   Apps            ARWork
 BorderUtils                 ASM   Sources.Utilities.Patches.BorderUtils                                 SystemRes       BorderUtil
 Blocks                      BAS   Sources.Apps.Diversions.Blocks                                        Apps            Blocks
 Calibrate                   RES   closed.RiscOS.Sources.Utilities.Calibrate                             Utilities       Calibrate
@@ -780,19 +808,21 @@ Connector                   C     Sources.Utilities.Connector                   
 CreateSEC                   BAS   Sources.Utilities.CreateSEC                                           Utilities       CreateSEC
 Diversions                  RES   Sources.Apps.Diversions.Diversions                                    Apps            Diversions
 Flasher                     BAS   Sources.Apps.Diversions.Flasher                                       Apps            Flasher
-FontMerge                   C     Sources.SystemRes.Configure                                           SystemRes       FontMerge
+FontMerge                   C     Sources.SystemRes.FontMerge                                           SystemRes       FontMerge
 FontPrint                   C     Sources.Printing.FontPrint                                            Printing        FontPrint
 Fonts                       RES   Sources.SystemRes.Fonts                                               SystemRes       Fonts
 FormEd                      BAS   Sources.Apps.FormEd                                                   Tools           FormEd
 GateWay                     C     Sources.Networking.AUN.Apps.GateWay                                   Utilities       GateWay
 HForm                       BAS   Sources.Utilities.HForm                                               Utilities       HForm
 Hopper                      C     Sources.Apps.Diversions.Hopper                                        Apps            Hopper
+ImageFSFix                  ASM   Sources.Utilities.Patches.ImageFSFix                                  SystemRes       ImageFSFix
 InetRes                     RES   Sources.SystemRes.InetRes                                             SystemRes       Internet
 InetSetup                   C     Sources.SystemRes.InetSetup                                           SystemRes       InetSetup
 Madness                     BAS   Sources.Apps.Diversions.Madness                                       Apps            Madness
 Maestro                     BAS   Sources.Apps.Maestro                                                  Apps            Maestro
 MaestroFiles                RES   Sources.Apps.Maestro
 MailMan                     BAS   Sources.Networking.AUN.Apps.MailMan                                   Utilities       MailMan
+MakeInstrumentApp           BAS   Sources.Apps.MakeInsApp                                               Apps            MakeIns
 MakeModes                   C     Sources.Apps.MakeModes                                                Apps            MakeModes
 MchConfig                   C     closed.RiscOS.Sources.SystemRes.MchConfig                             SystemRes       MchConfig
 MemNow                      BAS   Sources.Apps.Diversions.MemNow                                        Apps            MemNow
@@ -813,13 +843,15 @@ PMonitor                    C     Sources.Printing.Modules.PMonitor             
 Public                      RES   Sources.SystemRes.Public                                              SystemRes       Public
 Puzzle                      RES   Sources.Apps.Diversions.Puzzle                                        Apps            Puzzle
 QTheMusic                   RES   Sources.Audio.QTheMusic                                               ThirdParty      QTMModule
+RealTime                    BAS   Sources.Apps.RealTime                                                 Apps            RealTime
 ResApp                      RES   Sources.SystemRes.ResApp                                              SystemRes       !+Resource
 SaveCMOS                    RES   closed.RiscOS.Sources.Utilities.SaveCMOS                              Utilities       SaveCMOS
 SciCalc                     BAS   Sources.Apps.SciCalc                                                  Apps            SciCalc
 Scrap                       RES   Sources.SystemRes.Scrap                                               SystemRes       Scrap
 SDCreate                    RES   Sources.Utilities.SDCreate                                            Utilities       SDCreate
 ShowScrap                   RES   Sources.Utilities.ShowScrap                                           Utilities       ShowScrap
-SparkFS                     RES   Sources.Apps.SparkFSBin                                               ThirdParty      !SparkFS
+SparkFSApp                  C     Sources.Apps.SparkFSApp                                               Utilities       !SparkFS
+SparkFSCompressors          RES   Sources.Apps.SparkFSBin                                               Utilities       !SparkFS
 SquashApp                   C     Sources.Apps.SquashApp                                                Apps            Squash
 System                      RES   Sources.SystemRes.System                                              SystemRes       System
 T1ToFont                    C     Sources.Printing.T1ToFont                                             Printing        T1ToFont
@@ -837,8 +869,7 @@ Verify                      RES   closed.RiscOS.Sources.Utilities.Verify        
 ABRelease                   RES   Utilities.Autobuild.ABRelease                                         Autobuild       ABRelease
 #--------------------------------------------------------------------------------------------------------------------------------------
 #
-# NOTE: These are the ancilliary parts of the build tree, we need to use the parent directory
-#       specifier to get at the correct directories.
+# These are the ancilliary parts of the build tree.
 #
 #--------------------------------------------------------------------------------------------------------------------------------------
 # Component                 Type  Source directory                                                      Inst dir        Module filename

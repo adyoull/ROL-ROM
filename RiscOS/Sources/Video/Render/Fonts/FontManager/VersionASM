@@ -9,12 +9,12 @@
                         GBLS    Module_ApplicationDate
                         GBLS    Module_HelpVersion
                         GBLS    Module_ComponentName
-Module_MajorVersion     SETS    "3.80"
-Module_Version          SETA    380
+Module_MajorVersion     SETS    "3.82"
+Module_Version          SETA    382
 Module_MinorVersion     SETS    ""
-Module_Date             SETS    "20 Jul 2020"
-Module_ApplicationDate  SETS    "20-Jul-20"
+Module_Date             SETS    "29 Jul 2026"
+Module_ApplicationDate  SETS    "29-Jul-26"
 Module_ComponentName    SETS    "FontManager"
-Module_FullVersion      SETS    "3.80"
-Module_HelpVersion      SETS    "3.80 (20 Jul 2020)"
+Module_FullVersion      SETS    "3.82"
+Module_HelpVersion      SETS    "3.82 (29 Jul 2026)"
                         END

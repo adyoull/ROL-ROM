@@ -439,6 +439,7 @@ void addrouteforif(struct interface *ifp)
    {
       bzero((char *)&net, sizeof(net));
       net.sin_family = AF_INET;
+      net.sin_len = sizeof(net);
       net.sin_addr = inet_rmakeaddr(ifp->int_subnet, INADDR_ANY);
       dst = (struct sockaddr *)&net;
       DEBUGP2("#addrouteforif() dst = %08X\n\r",

@@ -25,15 +25,15 @@
 
 #include "swis.h"
 
-#include "string32.h"
-#include "messages.h"
+#include "tboxlibint/string32.h"
+#include "tboxlibint/messages.h"
 
 #include "macros.h"
 #include "os.h"
 
 #include "gadget.h"
 #include "ToolAction.h"
-#include "debug.h"
+#include "tboxlibint/debug.h"
 
 #include "toolact.h"
 
@@ -116,7 +116,7 @@ static void set_ident(tb_handle tb)
     else
     	strcpy(to, use_fade || (tb->flags & toolaction_NO_PRESSED_SPRITE) ? SPRITE_VALID_HEADER_SMALL : SPRITE_VALID_HEADER);
 
-    strcat(to, use_fade ? ident_fade_ptr(tb) : tb->flags & toolaction_ON ? ident_on_ptr(tb) : ident_off_ptr(tb));
+    strcat(to, use_fade ? ident_fade_ptr(tb) : (tb->flags & toolaction_ON) ? ident_on_ptr(tb) : ident_off_ptr(tb));
 }
 
 static os_error *set_ident_and_update(tb_handle tb)
@@ -193,7 +193,7 @@ static os_error *toolaction_add(gadget_object *ghdr, wimp_w w, wimp_i **icons_ou
     tb_handle tb;
     os_error *e = NULL;
 
-    int version = (ghdr->class_no >> 16) > gadget_SIZEOF_OBJECT(TOOL_ACTION_OBJECT_SIZE_0) ? 1 : 0;
+    int version = (ghdr->class_no_and_size >> 16) > gadget_SIZEOF_OBJECT(TOOL_ACTION_OBJECT_SIZE_0) ? 1 : 0;
 
     tobj = (toolaction_object *)ghdr->gadget;
 
@@ -340,16 +340,16 @@ static os_error *toolaction_mclick(tb_handle tb, wimp_pointer *click, toolbox_o 
     	tbaction_selected action;
     	action.size = sizeof(action);
         action.ref_no = 0;
-    	action.action_no = click->buttons & wimp_CLICK_ADJUST ? tb->adjust_action_no : tb->select_action_no;
+    	action.action_no = (click->buttons & wimp_CLICK_ADJUST) ? tb->adjust_action_no : tb->select_action_no;
         action.flags = click->buttons;
 
-    	action.data.on = tb->flags & toolaction_ON ? 1 : 0;
+    	action.data.on = (tb->flags & toolaction_ON) ? 1 : 0;
 
     	e = xtoolbox_raise_toolbox_event(0, obj, tb->cmp, (toolbox_action *)&action);
     }
 
     // show object if attached
-    click_show_obj = click->buttons & wimp_CLICK_ADJUST ? tb->adjust_click_show_obj : tb->select_click_show_obj;
+    click_show_obj = (click->buttons & wimp_CLICK_ADJUST) ? tb->adjust_click_show_obj : tb->select_click_show_obj;
     if (!e && click_show_obj)
     {
         toolbox_position_tag tag;
@@ -379,7 +379,7 @@ static os_error *toolaction_mclick(tb_handle tb, wimp_pointer *click, toolbox_o 
             pos = NULL;
         }
 
-    	e = xtoolbox_show_object(tb->flags & toolaction_SHOW_TRANSIENT ? toolbox_SHOW_AS_MENU : 0,
+    	e = xtoolbox_show_object((tb->flags & toolaction_SHOW_TRANSIENT) ? toolbox_SHOW_AS_MENU : 0,
     	    click_show_obj,
     	    tag, pos, obj, tb->cmp);
     }
@@ -475,7 +475,7 @@ static os_error *toolaction_method(tb_handle tb, os_register_block *r)
             break;
 
         case ToolAction_GetState:
-            r->registers[0] = tb->flags & toolaction_ON ? 1 : 0;
+            r->registers[0] = (tb->flags & toolaction_ON) ? 1 : 0;
             break;
 
         case ToolAction_SetPressed:
@@ -490,7 +490,7 @@ static os_error *toolaction_method(tb_handle tb, os_register_block *r)
     	    icon.i = tb->i;
             xwimp_get_icon_state(&icon);
 
-            r->registers[0] = icon.icon.flags & wimp_ICON_SELECTED ? 1 : 0;
+            r->registers[0] = (icon.icon.flags & wimp_ICON_SELECTED) ? 1 : 0;
             break;
 	}
     }

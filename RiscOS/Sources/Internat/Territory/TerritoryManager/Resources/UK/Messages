@@ -55,9 +55,7 @@ A112:Latin9
 A113:Latin6
 Unused:Unused?
 CTSynt:Territory  <D>
-CTStat:Territory  %0
 TZSynt:TimeZone   [+|-]<Hours>[:<Minutes>]
-TZStat:TimeZone   %0
 CDSTSyn:[No|Auto]DST
 
 #{DictTokens}

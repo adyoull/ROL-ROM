@@ -29,9 +29,8 @@
 #include "resourcefs.h"
 
 #include "ToolActionHdr.h"
-#include "messages.h"
-#include "objmodule.h"
-#include "utils.h"
+#include "tboxlibint/messages.h"
+#include "tboxlibint/objmodule.h"
 
 #include "toolact.h"
 

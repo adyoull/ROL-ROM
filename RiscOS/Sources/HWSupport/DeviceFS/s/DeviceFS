@@ -173,7 +173,7 @@
                 GET     hdr:ResourceFS
 
                 GET     VersionASM
-                GET     Version
+                GET     Version.s
                 GET     Errors.s
                 GET     Macros.s
 
@@ -183,8 +183,6 @@ standalonemessages SETL standalone
  |
 standalonemessages SETL {FALSE}
  ]
-
-PVirt           SETA    PVSys
 
 ; +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 ;
@@ -407,7 +405,6 @@ ModuleFlags     DCD     ModuleFlag_32bit
 ; +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 
 
-                PVJumpTable
 
 
 ; +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
@@ -418,7 +415,6 @@ ModuleFlags     DCD     ModuleFlag_32bit
 ;
 
 init            Entry
-                InitPVOps
                 LDR     r2, [wp]
                 TEQ     r2, #0                                  ; do we need to claim any workspace?
                 BNE     %10
@@ -581,17 +577,9 @@ serviceentry    LDR     wp, [wp]                                ; wp -> workspac
 
                 Pull    "r0-r2, pc"
 
-                GBLS    conditionalgetbodge
  [ standalonemessages
-                GBLS    ApplicationName
-ApplicationName SETS    "DeviceFS"
-conditionalgetbodge SETS "GET s.ResFiles"
 resourcefsfiles
- |
-conditionalgetbodge SETS ""
- ]
-                $conditionalgetbodge
- [ standalonemessages
+                ResourceFile $MergedMsgs, Resources.DeviceFS.Messages
                 DCD     0
  ]
 

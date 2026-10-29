@@ -848,13 +848,13 @@ output_to_sprite ROUT
         SWI     XOS_ReadModeVariable            ;Read the Log2BPP of the mode
         MOVCS   R1,#0
         BCS     output_to_sprite1               ;If it fails then use current screen palette as before!
+        CMP     R2,#3
+        ORREQ   R11,R11,#palette_BrainDamaged   ;If its 8BPP then mark as brain damaged.
+        BHI     output_to_sprite1               ;No palette for true colour 16/32BPP
 
         addr    LR,defpals
         LDR     R1,[LR,R2,LSL#2]
         ADD     R1,R1,LR                        ;If default for mode then convert the 0 value to a table pointer
-
-        TEQ     R2,#3
-        ORREQ   R11,R11,#palette_BrainDamaged   ;If its 8BPP then mark as brain damaged.
     ]
 output_to_sprite1
         Debug   palettes,"Palette block is at",R1

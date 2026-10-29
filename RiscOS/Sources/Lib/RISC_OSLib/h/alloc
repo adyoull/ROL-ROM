@@ -88,6 +88,12 @@ extern size_t _byte_size(void *p);
  *   requested_size(p) <= _byte_size(p) <= allocated_size(p).
  */
 
+extern void *_rma_malloc(size_t size);
+/*
+ * A variant of malloc that forces allocation to come from the RMA even if
+ * the caller is in USR mode.
+ */
+
 extern void *_sys_alloc(size_t n);
 /*
  * A paranoid variant of malloc used by the C compiler.

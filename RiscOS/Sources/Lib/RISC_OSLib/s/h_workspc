@@ -26,4 +26,33 @@ ClientFlag_APCS_A  * 1 :SHL: 0     ; client is using APCS-A
 ClientFlag_APCS_32 * 1 :SHL: 1     ; client is using APCS-32 (26 or 32 bit mode)
 ClientFlag_Sys32   * 1 :SHL: 2     ; system is running in a 32-bit mode
 
+                        ^       0  ; Offsets in a kernel init block
+kib_ROBase              #       4
+kib_RTSKDataBase        #       4
+kib_RTSKDataLimit       #       4
+
+; An RTSK$$Data area
+                        ^       0
+lang_size               #       4
+lang_codeBase           #       4
+lang_codeLimit          #       4
+lang_name               #       4
+lang_Init               #       4
+lang_Finalise           #       4
+lang_Trap               #       4
+lang_UncaughtTrap       #       4
+lang_Event              #       4
+lang_UnhandledEvent     #       4
+lang_FastEvent          #       4
+lang_Unwind             #       4
+lang_ProcName           #       4
+lang_ctorBase           #       4
+lang_ctorLimit          #       4
+lang_dtorBase           #       4
+lang_dtorLimit          #       4
+lang_ctorvecBase        #       4
+lang_ctorvecLimit       #       4
+lang_dtorvecBase        #       4
+lang_dtorvecLimit       #       4
+
                 END

@@ -59,6 +59,7 @@ Offset    Contents
                                  0011: 3: last
                                  0100: 4: penultimate
                                  0101: 5: third to last
+                                 0110: 6: fourth
            n+150    Number of months to skip
 
 Daylight saving is achieved through the use of application alarms to itself.

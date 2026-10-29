@@ -155,9 +155,9 @@ MH?14?:\Sget a total of the sizes all files within the current selection.
 MHH15?:\Sget help on the application '%0'.
 MH?15?:There is no additional help available on this object or selection.
 MH?16?:\Ropen a box showing full information on '%0'.
-MH?170?:Type in the name of an object you want to find.|MClick \s or press Return to start the search.|MThe selected objects are searched.
+MH?170?:Type in the case-insensitive pattern of an object you want to find.|MUse the wildcard * to match any number of characters, and # to match one character.|MClick \s or press Return to start searching for the selected objects.
 MH?17?:\Renter the name of an object you want to find.|MThe selected objects are searched.
-MH?180?:Type in the new file type, then press RETURN.
+MH?180?:Type in the new file type, then press Return.
 MHF18?:\Renter a new file type for the file '%0'.
 MHD18?:\Renter a new file type for all files in the directory '%0'.
 MHA18?/MHH18?:\Renter a new file type for all files in the application '%0'.
@@ -207,6 +207,7 @@ SFLRTRU:Syntax: *Filer_Truncation [-LargeIconDisplay <OS units>] [-SmallIconDisp
 SFLROPT:Syntax: *Filer_Options <switches> 
 SFLRLAY:Syntax: *Filer_Layout [-LargeIcons|-SmallIcons|-FullInfo] [-SortByName|-SortByType|-SortBySize|-SortByDate] [-ReverseSort] [-NumericalSort] 
 SFLRDCH:Syntax: *Filer_DClickHold <time in centiseconds> 
+SFLRVIS:Syntax: *Filer_Visibility [-IncludeOS|-ExcludeOS] 
 SFLRDFL:Syntax: *Desktop_Filer 
 
 #{Token0=Filer_OpenDir}
@@ -225,5 +226,7 @@ HFLROPT:*Filer_Options sets the default options for Filer operations.Switches:
 HFLRLAY:*Filer_Layout sets the default layout for filer viewers. 
 #{Token0=Filer_DClickHold}
 HFLRDCH:*Filer_DClickHold sets the time the second mouseclick must be held down for. 
+#{Token0=Filer_Visibility}
+HFLRVIS:*Filer_Visibility sets the visibility of special directories. 
 #{Token0=Desktop_Filer}
 HFLRDFL:The Filer is the Desktop file management tool.Do not use *Desktop_Filer, use *Desktop instead. 

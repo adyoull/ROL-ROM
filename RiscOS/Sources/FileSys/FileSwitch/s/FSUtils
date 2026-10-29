@@ -79,7 +79,7 @@ Copy_UpCallCode ROUT
         MOV     r0, #FSControl_ReadFSName
         MOV     r2, sp
         MOV     r3, #128
-        fvSWI   XOS_FSControl
+        SWI     XOS_FSControl
         BVS     %FT40
 
         MOV     r4, sp
@@ -192,7 +192,7 @@ CopyEntry NewSwiEntry "r0-r10",copy     ; CopyWildObject destroys all regs
         ADRNE   r1, copy_startedtime
         MOVNE   r14, #3
         STRNE   r14, [r1]
-        fvSWINE XOS_Word                ; ReadTime shouldn't give error
+        SWINE   XOS_Word                ; ReadTime shouldn't give error
 
         MOV     r14, #0                 ; We don't yet own apl space
         STRB    r14, copy_owns_apl_flag
@@ -223,7 +223,7 @@ CopyEntry NewSwiEntry "r0-r10",copy     ; CopyWildObject destroys all regs
         MOV     r0, #UpCallV            ; Sit on UpCallV
         addr    r1, Copy_UpCallCode
         MOV     r2, wp
-        fvSWI   XOS_Claim
+        SWI     XOS_Claim
         BLVS    CopyErrorExternal
         BVS     %FT87
 10
@@ -365,7 +365,7 @@ CopyEntry NewSwiEntry "r0-r10",copy     ; CopyWildObject destroys all regs
         MOV     r0, #UpCallV            ; Delink from UpCallV
         addr    r1, Copy_UpCallCode
         MOV     r2, wp
-        fvSWI   XOS_Release
+        SWI     XOS_Release
         BLVS    CopyErrorExternal
 20
         BL      Util_FreeFileStrings_R8 ; 'Cos it's nice to print verbose bits
@@ -401,8 +401,8 @@ CopyEntry NewSwiEntry "r0-r10",copy     ; CopyWildObject destroys all regs
         BEQ     %FT96
 
         ADD     r0, r0, #4              ; Point to error message
-        fvSWI   XOS_Write0              ; Z would be dead if VS but see below
-        fvSWIVC XOS_NewLine             ; Valiantly ignore error + prettify
+        SWI     XOS_Write0              ; Z would be dead if VS but see below
+        SWIVC   XOS_NewLine             ; Valiantly ignore error + prettify
 
 96 ; Prettify old style supervisor exit handling. Not needed now ?
 
@@ -927,7 +927,7 @@ CopyFile Entry
  DREG r0,"Wimp_ClaimFreeMemory: r0 = ",cc
  DREG r1,", r1 = "
  ]
-        fvSWI   XWimp_ClaimFreeMemory
+        SWI     XWimp_ClaimFreeMemory
         BVS     %FT03                   ; [no wimp]
  [ debugcopy
  DREG r2, "WimpAddr = "
@@ -945,7 +945,7 @@ CopyFile Entry
  DREG r0,"Wimp_ClaimFreeMemory: r0 = ",cc
  DREG r1,", r1 = "
  ]
-        fvSWI   XWimp_ClaimFreeMemory   ; Can't give error or fail
+        SWI     XWimp_ClaimFreeMemory   ; Can't give error or fail
 
 
 ; end of code when not using dynamic areas
@@ -1085,7 +1085,7 @@ CopyFile Entry
         CMP     r4, #0                  ; Now failed totally? >>>a186<<<
         MOVEQ   r0, #ModHandReason_Claim ; VClear
         MOVEQ   r3, #&80000000          ; So make ludicrous claim to get
-        fvSWIEQ XOS_Module              ; a reasonable error message
+        SWIEQ   XOS_Module              ; a reasonable error message
         BLVS    CopyErrorExternal
         EXIT    VS
 
@@ -1112,7 +1112,7 @@ CopyFile Entry
  DREG r0,"Wimp_ClaimFreeMemory: r0 = ",cc
  DREG r1,", r1 = "
  ]
-        fvSWI   XWimp_ClaimFreeMemory
+        SWI     XWimp_ClaimFreeMemory
  [ debugcopy
  DREG r2, "WimpAddr = "
  DREG r1, "WimpSize = "
@@ -1305,7 +1305,7 @@ Copy_CloseSrc Entry "r0-r2"
 10
         SavePSR r2
         MOV     r0, #0
-        fvSWI   XOS_Find                ; Don't call internal routine as we
+        SWI     XOS_Find                ; Don't call internal routine as we
         BLVS    CopyErrorExternal       ; may have globalerror set, and the
         RestPSR r2, VC                  ; flushing code sets V if globalerror
         EXIT                            ; was set at all
@@ -1356,7 +1356,10 @@ CopyDirectory Entry
 
         ; Ensure we're set up for this object
         BL      Copy_PromptDest
+        Push    "r7"
+        MOV     r7, #fsfile_ReadInfoNoLen
         BL      EnsureCanonicalObject
+        Pull    "r7"
 
         CMP     r0, #object_file
         BHI     %FT20                   ; If a dir, don't ask to recreate
@@ -1452,6 +1455,9 @@ CopyDirectory Entry
 ; +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 ; See if the destination file already exists or is a dir
 
+; In    r7 = source file desc^, source exists !
+;       r8 = dest file desc^
+
 ; Out   Much corruption
 ;       r1, r6, fscb set up for dest
 
@@ -1459,7 +1465,7 @@ CopyDirectory Entry
 ;       VC, EQ: copy file
 ;       VC, NE: don't copy file
 
-CopyFile_EnsureDestFileWriteable Entry
+CopyFile_EnsureDestFileWriteable Entry "r7"
 
  [ debugcopy
  BL %FT00
@@ -1491,6 +1497,7 @@ CopyFile_EnsureDestFileWriteable Entry
         DREG    r6, "scb/special is "
         DREG    fscb, "fscb is "
  ]
+        MOVVC   r7, #fsfile_ReadInfoNoLen
         BLVC    EnsureCanonicalObject
         EXIT    VS
 
@@ -1500,11 +1507,9 @@ CopyFile_EnsureDestFileWriteable Entry
         ; If is a file or source is a partition and is a partition
         TEQ     r0, #object_file
         BEQ     %FT20                   ; File may be locked, or not forcing
-        BIC     lr, r0, #object_image
+        LDR     lr, util_objecttype
         TEQ     lr, #object_file :OR: object_directory
-        LDREQ   lr, util_objecttype
-        BICEQ   lr, lr, #object_image
-        TEQEQ   lr, #object_file :OR: object_directory
+        TEQEQ   r0, #object_file :OR: object_directory
         BEQ     %FT20
 
 ; Destination is a directory. Always an error
@@ -1519,6 +1524,7 @@ CopyFile_EnsureDestFileWriteable Entry
 
 
 20 ; Destination is a file or
+        FRAMLDR r7
 
         LDR     r14, util_bitset        ; Is source newer than dest ?
         TST     r14, #util_newer
@@ -1599,12 +1605,12 @@ CopyFile_EnsureDestFileWriteable Entry
         TST     r14, #util_topconfirm   ; Shall we prompt the user ?
         BNE     %FT60
 
-        fvSWI   XOS_NewLine             ; [no. message ends]
+        SWI     XOS_NewLine             ; [no. message ends]
         BVS     %BT10
         B       %FT70                   ; Don't copy
 
 60      ADR     r0, fsw_Overwrite
-        fvSWI   XOS_Write0
+        SWI     XOS_Write0
         BL      Util_GetConfirmYN       ; EQ -> do it
         BVS     %BT10
         EXIT    NE                      ; NE -> don't copy
@@ -1661,7 +1667,7 @@ fsw_already_exists_and_is_locked_confirm        DCB "CC10", 0
         BNE     %FT80
 
         ; Not confirming - message ends
-        fvSWI   XOS_NewLine
+        SWI     XOS_NewLine
         BVS     %BT10
 
 70      BL      Util_IncrementSkipped
@@ -1705,6 +1711,7 @@ fsw_already_exists_and_is_locked_confirm        DCB "CC10", 0
 
 ; +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 ; In    r5 = source object attributes
+;       r7 = source file desc^
 
 Copy_DeleteSourceAfterCopy Entry "r1"
 
@@ -1800,6 +1807,7 @@ CopyFile_Verbose Entry "r0, r2, r3-r5, r9"
         LDMIA   r5, {r3-r4}
         ADDS    r3, r3, r9
         ADC     r4, r4, #0
+        CLRV                            ; Clear V before any exit
         STMIA   r5, {r3-r4}
 
         BL      Util_IncrementFiles_TestVerbose
@@ -1843,6 +1851,7 @@ CopyDirectory_Verbose Entry "r0, r2, r3-r5, r9-r10"
         LDMIA   r5, {r3-r4}
         ADDS    r3, r3, r9
         ADC     r4, r4, r10
+        CLRV                            ; Clear V before any exit
         STMIA   r5, {r3-r4}
 
         BL      Util_IncrementDir_TestVerbose
@@ -1854,7 +1863,7 @@ CopyDirectory_Verbose Entry "r0, r2, r3-r5, r9-r10"
         ADRNE   r2, fsw_directory_moved_as
 
         BL      Util_PrintName64
-        fvSWIVC XOS_NewLine
+        SWIVC   XOS_NewLine
         BLVS    CopyErrorExternal
         EXIT
 
@@ -1948,9 +1957,9 @@ ReadC_Escape Entry "r1, r2"
 
         MOV     r0, #15                 ; Flush current input buffer
         MOV     r1, #1
-        fvSWI   XOS_Byte
+        SWI     XOS_Byte
 
-        fvSWIVC XOS_ReadC
+        SWIVC   XOS_ReadC
         EXIT    VS
         BLCS    SAckEscape
         EXIT
@@ -1961,7 +1970,7 @@ ReadC_Escape Entry "r1, r2"
 SDescribeRMA Entry "r0, r3"
 
         MOV     r0, #ModHandReason_RMADesc ; Try RMA now
-        fvSWI   XOS_Module              ; r2 := maxblocksize; r3 := totalsize
+        SWI     XOS_Module              ; r2 := maxblocksize; r3 := totalsize
         BLVS    CopyErrorExternal
         EXIT    VS
 
@@ -1995,7 +2004,7 @@ SClaimAPL EntryS "r0, r3"
         addr    r1, anull               ; command tail
         addr    r2, Module_BaseAddr     ; CAO pointer
         addr    r3, FileSwitch_Title    ; command name
-        fvSWI   XOS_FSControl
+        SWI     XOS_FSControl
 
 90      SWI     XOS_GetEnv              ; Where can we use up to ?
         MOV     r2, #&8000
@@ -2034,7 +2043,7 @@ SFreeCopy EntryS "r0-r2"
  DREG r0,"Wimp_ClaimFreeMemory: r0 = ",cc
  DREG r1,", r1 = "
  ]
-        fvSWI   XWimp_ClaimFreeMemory   ; Can't give error
+        SWI     XWimp_ClaimFreeMemory   ; Can't give error
  ]
         EXITS                           ; Restore caller V
 

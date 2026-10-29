@@ -151,6 +151,8 @@ action window.
 #define Option_FilerAction_Recurse              0x00000010
 #define Option_FilerAction_ConfirmDeletes       0x00000020 /* RML */
 #define Option_FilerAction_Faster               0x00000040 /* RML */
+#define Option_FilerAction_NeverProxy           0x00000080 /* RISC OS Select */
+#define Option_FilerAction_ExcludeOS            0x00000100 /* OS apps are hidden */
 
 #ifdef USE_STATUS_IN_TITLE
 static char TitleString[64];
@@ -183,17 +185,10 @@ typedef struct
      char           *buffer;
 }    buffer_header;
 
-/*
-     For c.modulewrap
-*/
-extern os_error *i_am_now_active( void );
-
 #define No 0
 #define Yes (!No)
 
 #define SPACE ' '
-
-#define Max_Invocation_Name_Length 20
 
 /*
  *   Field masks for date stamping
@@ -301,6 +296,20 @@ void switch_dbox_on_off( action_environment *env, int direction, int delay )
 {
      env->time_to_boxchange = clock() + (delay * CLOCKS_PER_SEC)/100;
      env->boxchange_direction = direction;
+}
+
+/*
+        as for strcmp but case insensitive
+*/
+static int caseless_strcmp( const char *a, const char *b )
+{
+    while ( toupper( *a ) == toupper( *b ) )
+    {
+        if ( *a == 0 ) return 0;
+        a++;
+        b++;
+    }
+    return toupper( *a ) - toupper( *b );
 }
 
 /*
@@ -724,7 +733,10 @@ static os_error *start_operation( action_environment *env, actions_possible oper
     env->looknewer = (options & Option_FilerAction_Newer) != 0;
 
     env->disc_full_already = No;
-    env->auto_skip_cvs = (getenv("Filer_Action$Skip") != NULL) ? Yes : No;
+
+    env->dest_is_bootroot = No;
+
+    env->os_apps_hidden = (options & Option_FilerAction_ExcludeOS) != 0;
 
     switch_buttons( env, &abort_pause_buttons );
     set_faster_state( env );
@@ -759,6 +771,23 @@ static os_error *start_operation( action_environment *env, actions_possible oper
         break;
 
     case name:
+        /*
+                See if the destination is the boot drive
+        */
+        if ( 1 )
+        {
+            char canon[128];
+            os_regset r;
+
+            r.r[0] = FSControl_CanonicalisePath;
+            r.r[1] = (int)"<Boot$Dir>.^";
+            r.r[2] = (int)canon;
+            r.r[3] = r.r[4] = 0;
+            r.r[5] = sizeof( canon );
+            err = os_swix( OS_FSControl, &r );
+            if ( !err && strcmp( canon, auxilliary_information ) == 0 )
+                env->dest_is_bootroot = Yes; /* Target is root of boot drive */
+        }
         /*
                 Store the destination directory somewhere useful
         */
@@ -933,6 +962,14 @@ static void control_action( action_environment *env, wimp_eventstr *event )
 
     case 2:   /* Turn verbose off - hide the window */
         go_terse( env );
+        break;
+
+    case 3:   /* Allow target of actions to special OS app dirs */
+        env->os_apps_hidden = No;
+        break;
+
+    case 4:   /* Prevent target of actions to special OS app dirs */
+        env->os_apps_hidden = Yes;
         break;
 
     default:
@@ -1367,6 +1404,55 @@ static os_error *test_add_to_read_list( action_environment *env, BOOL *should_be
         wimpt_noerr( create_destination_localfile( env, source, &destination ));
     }
 
+    if ( env->os_apps_hidden && env->dest_is_bootroot &&
+         ( env->operation == Action_Copying ||
+           env->operation == Action_CopyLocal ||
+           env->operation == Action_CopyMoving ||
+           env->operation == Action_Moving ) )
+    {
+        char *start, *end;
+
+        /*
+           Check if attempting to target an OS app (or subdir thereof).
+           It is already known to be destined for the root directory.
+        */
+        start = strchr( destination, '$' );
+        if ( start != NULL )
+        {
+            start += 2; /* First char of the thing in the root */
+            end = strchr( start, '.' );
+
+            if ( end != NULL ) *end = '\0'; /* Right trim */
+
+            if ( *start == '!' /* Cheap filter */ &&
+                 ( caseless_strcmp( start, "!Boot" ) == 0 ||
+                   caseless_strcmp( start, "!Choices" ) == 0 ||
+                   caseless_strcmp( start, "!Scrap" ) == 0 ||
+                   caseless_strcmp( start, "!Territory" ) == 0 ) )
+            {
+                overflowing_free( destination );
+                overflowing_free( source );
+
+                if ( end != NULL )
+                {
+                    /* Silently skip over these to avoid mouse fatigue */
+                    *should_be_added = No;
+                    return NULL;
+                }
+
+                /* I'm sorry, I can't let you do that Dave */
+                if ( caseless_strcmp( start, "!Boot" ) == 0 )
+                    err = error( mb_osapp_bootmerge );
+                else
+                    err = error( mb_osapp_overwrite );
+                err->errnum = ErrorNumber_Locked;
+                return err;
+            }
+
+            if ( end != NULL ) *end = '.'; /* Restore */
+        }
+    }
+
     source_reload = reload_of_next_node( env->test_search );
 
     /*
@@ -1612,7 +1698,6 @@ static os_error *Do_Next_File( action_environment *env )
     os_error *err;
     char *filename;
     BOOL inhibit_confirm = No;
-    BOOL is_cvs_directory = No;
     uint32_t p = 0;
 
     err = step_to_next_node( env->test_search, &p);
@@ -1633,19 +1718,6 @@ static os_error *Do_Next_File( action_environment *env )
 
         set_bottom_info_field( env, filename );
 
-        if ( env->auto_skip_cvs )
-        {
-          size_t length = strlen( filename );
-          if (length > 4 && strcmp(filename + length - 4, ".CVS") == 0)
-          {
-              is_cvs_directory = Yes;
-          }
-          else if (length > 8 && strcmp(filename + length - 8, "./cvstag") == 0)
-          {
-              is_cvs_directory = Yes;
-          }
-        }
-
         overflowing_free( filename );
 
         switch( env->operation )
@@ -1654,11 +1726,6 @@ static os_error *Do_Next_File( action_environment *env )
         case Action_CopyLocal:
             env->action = Test_Add_To_Read_List;
             inhibit_confirm = Yes;
-            if ( is_cvs_directory == Yes)
-            {
-                skip_list_file(env->test_search);
-                env->action = Next_File;
-            }
             break;
 
         case Action_Moving:
@@ -1794,7 +1861,7 @@ static os_error *Do_Next_File( action_environment *env )
                 env->operation == Action_CopyMoving ) &&
               env->locked_not_deleted > 0 )
         {
-             char top_field[ 50 ];
+             char top_field[ Top_Info_Field_Length + 1 ];
 
              switch_buttons( env, &ok_button );
 

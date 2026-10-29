@@ -510,6 +510,7 @@ typedef struct
 #define OptionButton_GetEvent          (OptionButton_Base + 3)      /* 195 */
 #define OptionButton_SetState          (OptionButton_Base + 4)      /* 196 */
 #define OptionButton_GetState          (OptionButton_Base + 5)      /* 197 */
+#define OptionButton_SetFont           (OptionButton_Base + 6)      /* 198 */
 #define OptionButton_Max               (OptionButton_Base + 63)     /* 255 */
 #if (OptionButton_Base % 64 != 0)
 #error "Gadget codes out of sync"
@@ -651,6 +652,28 @@ extern _kernel_oserror *optionbutton_get_state ( unsigned int flags,
                                                  ComponentId option_button,
                                                  int *state
                                                );
+
+
+/*
+ * Name        : optionbutton_set_font
+ * Description : Sets the font for the specified option button
+ * In          : unsigned int flags
+ *               ObjectId window
+ *               ComponentId option_button
+ *               const char *font_name
+ *               unsigned int width
+ *               unsigned int height
+ * Out         : None
+ * Returns     : pointer to error block
+ */
+
+extern _kernel_oserror *optionbutton_set_font ( unsigned int flags,
+                                                ObjectId window,
+                                                ComponentId option_button,
+                                                const char *font_name,
+                                                unsigned int width,
+                                                unsigned int height
+                                              );
 
 
 #ifdef __cplusplus

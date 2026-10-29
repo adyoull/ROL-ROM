@@ -62,6 +62,7 @@
 #include "module.h"
 #include "debug.h"
 #include "swiveneers.h"
+#include "inet4.h" /* Internet 4 SIOCG's, ifreq, ifconf, sockaddr */
 #endif
 
 

@@ -14,19 +14,11 @@
 #
 # Makefile for NetStatus
 #
-# ************************************
-# ***     C h a n g e   L i s t    ***
-# ************************************
-# Date         Name        Description
-# ----         ----        -----------
-# 20-Dec-2002  KJB         Created.
-#
 
 COMPONENT = NetStatus
-ROM_SOURCE = s.Module
-RESOURCES = No
+ROM_SOURCE = Module.s
+CUSTOMRES = No
 
-include StdTools
 include AAsmModule
 
 # Dynamic dependencies:

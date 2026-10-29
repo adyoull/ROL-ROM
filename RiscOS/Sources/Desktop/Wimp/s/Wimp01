@@ -383,6 +383,7 @@ ThreeDFlags_NoIconBgInTransWindows	*	1<<5
 ThreeDFlags_NoFontBlending		*	1<<6
 ThreeDFlags_FullIconClipping		*	1<<7    ; we're just ignoring this flag
 ThreeDFlags_WindowOutlineOver           *       1<<8
+ThreeDFlags_NoIconBarBorder             *       1<<9
 
 arrowIconWidth_No3D     *       24
 arrowIconWidth_3D       *       32
@@ -1223,6 +1224,11 @@ checkedcolourmapping    #       1       ; nonzero => we've checked for colour ma
 osdynamicarea27         #       1       ; 27 => OS_DynamicArea 27 supported, 5 => use OS_DynamicArea 5 instead
  ]
 
+iconbar_layout          #       1       ; order of arrangement of icons
+iconbar_config_layout   #       1       ; copy of CMOS setting to allow change to be spotted
+iconbar_layout_normal   *       0       ; apps on right/devices on left
+iconbar_layout_flip     *       1       ; apps on left/devices on right
+
  [ PoppingIconBar
 popiconbar              #       1       ; nonzero => enable autofronting
         ALIGNHASH   4
@@ -1686,6 +1692,9 @@ selecttable_lastpal # 1024              ; Last sprite palette used with selectta
               [ CnP
               ; workspace bits for running the task side of things for the clipboard
 clipboard_taskhandle  # 4 ; task handle for the front end task
+clipboard_th_pending  * 0
+clipboard_th_run      * 1
+clipboard_th_dormant  * 2 ; values >= 3 are the assigned task handle
 clipboard_pollword    # 4 ; pollword for the front end poll loop
 selection_text_origin # 4 ; text origin for current unshaded selection window (if present)
               ]
@@ -2293,6 +2302,9 @@ WimpIconBarAccelerationC_Help   DCB "*Configure WimpIconBarAcceleration sets the
                                 DCB "in OS units per second per second.",cr
 WimpIconBarAccelerationC_Syntax DCB "Syntax: *Configure WimpIconBarAcceleration <rate>",0
 
+WimpIconBarLayoutC_Help         DCB "Configure WimpIconBarLayout changes the arrangement of icons on the icon bar.",cr
+WimpIconBarLayoutC_Syntax       DCB "Syntax: *Configure WimpIconBarLayout Normal|Flipped",0
+
         [ IconiseButton
 WimpIconiseButtonC_Help         DCB "*Configure WimpIconiseButton sets whether an iconise button is added to "
                                 DCB "top-level windows.",cr
@@ -2341,6 +2353,8 @@ WimpVisualFlags_Help		DCB "*WimpVisualFlags changes some aspects of the visual a
 				DCB "   Use font blending in icons.",cr
 				DCB "-WindowOutlineOver",cr
 				DCB "   Plot the window outline over the tool icons.",cr
+				DCB "-NoIconBarBorder",cr
+				DCB "   Remove the outline from the iconbar.",cr
 				DCB "-All",cr
 				DCB "   Turn all flags on.",cr
 				DCB "-WindowBorderFaceColour <&RRGGBB>",cr
@@ -2452,6 +2466,9 @@ WimpIconBarSpeedC_Syntax        DCB "SWNMIBS",0
 WimpIconBarAccelerationC_Help   DCB "HWNMIBA",0
 WimpIconBarAccelerationC_Syntax DCB "SWNMIBA",0
 
+WimpIconBarLayoutC_Help         DCB "HWNMIBL",0
+WimpIconBarLayoutC_Syntax       DCB "SWNMIBL",0
+
         [ IconiseButton
 WimpIconiseButtonC_Help         DCB "HWNMICB",0
 WimpIconiseButtonC_Syntax       DCB "SWNMICB",0
@@ -2520,6 +2537,7 @@ Helptable
         Command WimpMenuDragDelay,      1,1,Status_Keyword_Flag:OR:i_h_flag,WimpMenuDragDelayC
         Command WimpIconBarSpeed,       1,1,Status_Keyword_Flag:OR:i_h_flag,WimpIconBarSpeedC
         Command WimpIconBarAcceleration,1,1,Status_Keyword_Flag:OR:i_h_flag,WimpIconBarAccelerationC
+        Command WimpIconBarLayout,      1,1,Status_Keyword_Flag:OR:i_h_flag,WimpIconBarLayoutC
         [ SpritePriority
         Command WimpSpritePrecedence,   1,1,Status_Keyword_Flag:OR:i_h_flag,WimpSpritePrecedenceC
         ]
@@ -2547,8 +2565,6 @@ Helptable
         ]
         DCB     0
         ALIGN
-
-        PVJumpTable
 
 ;............................................................................
 
@@ -3024,16 +3040,9 @@ greys_16
 ; tries "<filename>23" if hi-res mono, and/or "<filename>22" if 2x2 OS units
 
 IconSprites_Code
-        Push    "R7-R9,LR"
+        Push    "R7-R8,LR"
         LDR     wsptr,[R12]
 ;
-      [ :LNOT: Medusa
-        Push    "R0"
-        MOV     R0,#ModHandReason_RMADesc
-        SWI     XOS_Module
-        MOV     R9,R3                   ; how much free RMA there was before merging
-        Pull    "R0"
-      ]
         MOV     R8,R0                   ; R8 -> original filename
         MOV     R5,R0                   ; R5 = position at which to insert system variable
 01      LDRB    LR,[R0],#1              ; skip leading space
@@ -3158,16 +3167,16 @@ IconSprites_Code
  ]
 
       [ :LNOT: Medusa                   ; Medusa uses DA
-        MOV     R0,#1                   ; The merge might have bumped up the RMA while both sets of sprites
-        MOV     R1,#-&10000000          ; were loaded. Try and shrink RMA.
-        SWI     XOS_ChangeDynamicArea   ; -256M will give "Unable to move memory"
-        MOV     R0,#1
-        MOV     R1,R9                   ; Put back the same amount of free space as on entry
-        SWI     XOS_ChangeDynamicArea   ; May fail if APPSPACE is in use, that's ok.
+        MOV     R0,#ModHandReason_RMADesc
+        SWI     XOS_Module              ; The merge might have bumped up the RMA while both sets of sprites
+        RSBS    R1,R3,#128*1024         ; were loaded. Resize the RMA, leaving a cushion of 128k. 
+        MOVNE   R0,#1
+        SWINE   XOS_ChangeDynamicArea   ; May fail if APPSPACE is in use, that's ok.
+90
         CLRV
       ]
 95
-        Pull    "R7-R9,PC"
+        Pull    "R7-R8,PC"
 
 IconThemeSysVar = "<Wimp$IconTheme>"
 IconThemeSysVarLen * . - IconThemeSysVar
@@ -3684,6 +3693,17 @@ gotwork
         LDR     R0, [R3, R2, LSL#2]
         STR     R0, iconbar_scroll_accel
 ;
+        ; Read WimpIconBarLayout
+        MOV     R0, #ReadCMOS
+        MOV     R1, #Misc1CMOS
+        SWI     XOS_Byte
+        TST     R2, #1 :SHL: 1 ; preserves V
+        MOVEQ   R0, #iconbar_layout_normal
+        MOVNE   R0, #iconbar_layout_flip
+        MOVVS   R0, #iconbar_layout_normal
+        STRB    R0, iconbar_config_layout
+        STRB    R0, iconbar_layout
+;
         ; Read WimpSpritePrecedence
       [ SpritePriority
         MOV     R0, #ReadCMOS
@@ -3936,7 +3956,7 @@ gotwork
         [ CnP
         BL      clipboard_create_sprite_area
         ADRL    R14,clipboard_taskhandle
-        MOV     R0,#0
+        MOV     R0,#clipboard_th_pending
         STR     R0,[R14]
         STR     R0,cnp_iconautoscr_state
         MOV     R0,#-1
@@ -4306,7 +4326,7 @@ Service2
         Push    "LR"                    ; called on Service_Reset
         [ CnP
         ADRL    R14,clipboard_taskhandle
-        MOV     R1,#0
+        MOV     R1,#clipboard_th_pending
         STR     R1,[R14]
         MOV     R1,#Service_Reset
         ]
@@ -5102,7 +5122,7 @@ vduinput2
 
 
 readvduvars2
-        Push    "R0-R4,LR"
+        Push    "R0-R6,LR"
 
         ADR     R0,vduinput2
         ADR     R1,vduoutput
@@ -5143,7 +5163,7 @@ readvduvars2
 
 leavereadvduvars2
         STRVS   R0,[sp]
-        Pull    "R0-R4,PC"
+        Pull    "R0-R6,PC"
 
 readvduvars
         Push    "R0,R1,LR"
@@ -7644,7 +7664,7 @@ WimpKillSprite_Code
 	DCB	"ButtonBorderFaceColour=BBFC/E,ButtonBorderShallowColour=BBSC/E,ButtonBorderOppColour=BBOC/E,"
 	DCB	"ButtonColour=BC/E,ButtonWellColour=BWC/E,ButtonHighlightColour=BHC/E,"
 	DCB	"NoFontBlending=NFB/S,FontBlending=FB/S,"
-	DCB     "WindowOutlineColour=WOC/E,WindowOutlineOver=WOO/S",0
+	DCB     "WindowOutlineColour=WOC/E,WindowOutlineOver=WOO/S,NoIconBarBorder=NIBB/S",0
 	ALIGN
 
 WimpVisualFlags_Code
@@ -7699,6 +7719,9 @@ WimpVisualFlags_Code
 	LDR	r1,[sp,#80]
 	TEQ	r1,#0
 	ORRNE	r2,r2,#ThreeDFlags_WindowOutlineOver
+	LDR	r1,[sp,#84]
+	TEQ	r1,#0
+	ORRNE	r2,r2,#ThreeDFlags_NoIconBarBorder
 
 	LDR	r1,[sp,#28]		; window border face colour
 	BL	%FT02

@@ -1,7 +1,6 @@
 DispName:LAN Manager
 _Version:Filled by build system
 WhoTCPIP:Lan Manager/TCPIP client
-WhoBEUI:Lan Manager/NetBEUI client
 WhoLogon:Lan Manager/Logon client
 XtrLogon:Logon Network
 Free:Bytes free
@@ -23,6 +22,7 @@ NoDC:<not found>
 NoHome:(unset)
 LocProb:error(s) locating network resources
 LocDesc:Last error
+WkSp:workspace
 Serv:Server
 Drvs:Drives
 Prns:Printers
@@ -36,6 +36,14 @@ NMMode2:First caps
 NMHid:Hidden files and directories
 Exc:Excluded
 Inc:Included
+NMChr:Characters $ & @ ^ % in SMB2 names
+NMChr0:Shown as escapes, apart from $ shown as <
+NMChr1:Shown as < + = , >
+CchMode:Cache for mounts made from now on
+CchOn:On
+CchOff:Off
+CchNone:Not built in
+CchMnt:cache
 D00:EnumShares could not log on to %s
 D01:EnumShares call on %s
 D02:Can't find master browser or DC for %s
@@ -91,7 +99,7 @@ E33:File sharing violation
 E34:Connection limit has been reached
 E35:Share name does not exist
 E36:Bad LanManFS command line
-E37:LanManFS requires RISC OS 3.00 or later
+E37:LanManFS requires RISC OS 3.50 or later
 E38:Initialisation failed
 E39:Network driver not found
 E40:Network interface is of incorrect type
@@ -117,3 +125,6 @@ E59:Could not connect to home directory
 E60:User name not recognised
 E61:User account has been disabled
 E62:LanManFS in use
+E63:Symbolic link could not be followed
+E64:Object has been modified; please try again
+E65:Server did not confirm the connection's security settings

@@ -122,7 +122,7 @@ install_tool${CUSTOMINSTALLTOOL}: ${TARGET}
 resources: ${RES_DEPENDS}
         ${MKDIR} ${RESFSDIR}
 ifneq (${RES_FILES},)
-        ${INSTRES} -I Resources.${LOCALE}.ROM,Resources.UK.ROM,Resources.ROM,Resources.{LOCALE},Resources.UK,Resources ${RESFSDIR} ${RES_FILES}
+        ${INSTRES} -I Resources.${LOCALE}.ROM,Resources.UK.ROM,Resources.ROM,Resources.${LOCALE},Resources.UK,Resources ${RESFSDIR} ${RES_FILES}
 endif
 ifneq (,$(filter Messages,${INSTAPP_VERSION}))
         ${INSERTVERSION} ${RESFSDIR}.Messages > ${RESFSDIR}._Awk_
@@ -132,10 +132,16 @@ ifneq (,$(filter Messages,${INSTAPP_VERSION}))
 endif
         @${ECHO} ${COMPONENT}: resources copied to Messages module
 
-rom${CUSTOMROM}: ${ROM_MODULE}
+rom: rom_${CUSTOMROM}
+        @${NOP}
+
+rom_: ${ROM_MODULE}
         @${ECHO} ${COMPONENT}: rom module built
 
-install_rom${CUSTOMROM}: ${ROM_MODULE}
+install_rom: install_rom_${CUSTOMROM}
+        @${NOP}
+
+install_rom_: ${ROM_MODULE}
         ${CP} ${ROM_MODULE} ${INSTDIR}.${COMPONENT} ${CPFLAGS}
         @${ECHO} ${COMPONENT}: rom module installed
 
@@ -143,7 +149,7 @@ ${TARGET}: ${SRCS_} ${DIRS}
 ifneq (${TARGET},${SRCS})
         ${FAPPEND} bas.${TARGET} ${SRCS_}
 endif
-ifneq (,${SQUISH})
+ifneq (no,${SQUISHED})
         ${BASCRUNCH} -1 bas.${TARGET} crunched.${TARGET}
         ${SQUISH} ${SQUISHFLAGS} -from crunched.${TARGET} -to $@
 else

@@ -12,9 +12,8 @@
 | See the License for the specific language governing permissions and
 | limitations under the License.
 |
-WimpSlot -min 1024k
-| This was prefix.  PREFIX DOES NOT WORK IN THE BUILD.  ALWAYS USE DIR INSTEAD.
 Dir <Obey$Dir>
+<<<<<<< port
 
 | If you have Makatic, you should auto-generate the library
 | Makefile and launch it with something like this:
@@ -30,3 +29,6 @@ Dir <Obey$Dir>
 | if you don't have the means to regenerate it otherwise.
 
 amu_machine -f AutoGenMfS all
+=======
+amu_machine all
+>>>>>>> rool

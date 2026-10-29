@@ -100,9 +100,6 @@ pdebug_module	SETL	{FALSE}
 	GBLL	dadebug_module			; Use DADebug module
 dadebug_module	SETL	{FALSE}
 
-	GBLL	debug_hal			; Use HAL_DebugTX
-debug_hal	SETL	{FALSE}
-
 	GBLL	debug_nullterminatedstrings	; Print control characters in strings
 debug_nullterminatedstrings	SETL	{FALSE}
 
@@ -196,7 +193,7 @@ $lab
         |
         SUB     sp, sp, #4
 	Push	"R0-R12, LR"
-        MRS	LR, CPSR
+        mymrs  ,LR, CPSR
         STR     LR, [sp, #14*4]
         ]
 
@@ -256,11 +253,7 @@ $lab
 	]
 	Pull	"R0-R12"
 	LDR	LR, [sp, #4]
-        [ No32bitCode
         RestPSR LR,,f                   ; restore flags
-        |
-        MSR	CPSR_sf, LR
-        ]
 	LDR	LR, [sp], #8		; correct stack
 	]
 	MEND
@@ -273,7 +266,7 @@ $lab
         |
         SUB     sp, sp, #4
 	Push	"R0-R12, LR"
-        MRS	LR, CPSR
+        mymrs  ,LR, CPSR
         STR     LR, [sp, #14*4]
         ]
 
@@ -341,11 +334,7 @@ $lab
 
 	Pull	"R0-R12"
 	LDR	LR, [sp, #4]
-        [ No32bitCode
         RestPSR LR,,f                   ; restore flags
-        |
-        MSR	CPSR_sf, LR
-        ]
 	LDR	LR, [sp], #8		; correct stack
 	]
 	MEND
@@ -358,7 +347,7 @@ $lab
         |
         SUB     sp, sp, #4
 	Push	"R0-R12, LR"
-        MRS	LR, CPSR
+        mymrs  ,LR, CPSR
         STR     LR, [sp, #14*4]
         ]
 
@@ -407,11 +396,7 @@ $lab
 	]
 	Pull	"R0-R12"
 	LDR	LR, [sp, #4]
-        [ No32bitCode
         RestPSR LR,,f                   ; restore flags
-        |
-        MSR	CPSR_sf, LR
-        ]
 	LDR	LR, [sp], #8		; correct stack
 	]
 	MEND
@@ -432,11 +417,7 @@ locn	SETS	"$reg":RIGHT:(:LEN:"$reg"-1)
 	LDR	R0, [sp, #:INDEX:$reg * 4 - 4]	; R13 is not stacked
 	|
 	[       $reg = sp
-	[ No32bitCode
 	ADD	R0, sp, #15*4
-	|
-	ADD	R0, sp, #16*4
-	]
 	|
 	LDR	R0, [sp, #:INDEX:$reg * 4]
 	]
@@ -491,7 +472,8 @@ $lab	B$cond	%FT99
 	MEND
 
 	MACRO
-	InsertNDRDebugRoutines1
+	InsertNDRDebugRoutines
+	[	debug
 
 Neil_ConvertHex8			; prints number in R0
 	Push	"R0, LR"
@@ -561,9 +543,7 @@ Neil_Write0_R2max
         EXITS
 
 Neil_WriteC
-	[	debug_hal
-	EntryS	"R0-R3, R8, R9"
-	ELIF	pdebug_module
+	[	pdebug_module
         EntryS  "R0-R2"
 	|
         EntryS  "R0, R1"
@@ -591,21 +571,16 @@ Neil_WriteC
 	]
 	LDR	R1, Neil_FileHandle
 	CMP	R1, #0		; 0 => writec, -1 => none, >0 => file
-	[	debug_hal
-	MOV	R8, #0
-	MOV	R9, #86
-	SWI	OS_Hardware
-
-	ELIF	debug_module
+	[	debug_module
 	SWIEQ	XDebugIt_WriteC
-
-	ELIF	pdebug_module
+	|
+	[	pdebug_module
 	MOVEQ	R0,#0
         ADDEQ   R1,R13,#Proc_RegOffset ; yuck :)
 	MOVEQ	R2,#1
 	SWIEQ	&6F900		; XPDebugM_Send
-
-	ELIF	dadebug_module
+	|
+	[	dadebug_module
 	BGT	%FT01
 	LDR	LR, dadebug_writec
 	CMP	LR, #0		; undefined?
@@ -617,14 +592,10 @@ Neil_WriteC
 	|
 	SWIEQ	XOS_WriteC
 	]
+	]
+	]
 	SWIGT	XOS_BPut
         EXITS
-
-	MEND
-	MACRO
-	InsertNDRDebugRoutines
-	[	debug
-	InsertNDRDebugRoutines1
 
 Neil_NewLine
 	ROUT

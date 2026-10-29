@@ -23,7 +23,7 @@
 #define __resf_h
 
 #ifndef __Toolbox_h
-#include "objects.toolbox.h"
+#include "tboxlibint/objects/toolbox.h"
 #endif
 
 #include "kernel.h"

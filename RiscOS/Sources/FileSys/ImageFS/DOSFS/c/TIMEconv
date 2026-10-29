@@ -24,7 +24,7 @@
 #include "swis.h"
 #include "DebugLib/DebugLib.h"
 #include "Global/FileTypes.h"
-#include "Global/OSWords.h"
+#include "Global/OsWords.h"
 
 #include "DOSFS.h"
 #include "TIMEconv.h"

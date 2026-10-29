@@ -17,7 +17,11 @@
 ;
 ; Copyright (C) Acorn Computers Ltd., 1989.
 ;
-; Add new entries ONLY AT THE END of the list
+; DO NOT ADD ENTRIES TO EXISTING CHUNKS WHICH HAVE BEEN RELEASED TO USERS!
+; Old versions of CLib will plant a ticking time bomb in apps by filling the
+; entries with garbage.
+; *ESPECIALLY* don't add new entries to this file, because it's already been
+; split in two in order to help fix past mistakes.
 ;
 ; IDJ: 11-Apr-94:  Entry2 added to allow aliasing of entry points known to the ARM compiler
 ;                  eg x$stack_overflow and __rt_stkovf_split_small
@@ -208,13 +212,11 @@
 
         Entry   _clib_finalisemodule, , , unveneered
         Entry   _clib_version, imported, , unveneered
-        Entry   _CLib_Finalise, imported, _lib_shutdown, unveneered
+        Entry   _CLib_Finalise, imported, _armsys_lib_shutdown, unveneered
         Entry   tmpnam, imported, , unveneered
 
         Entry   _swi, imported, , unveneered
         Entry   _swix, imported, , unveneered
-        Entry   _vswi, imported, , unveneered
-        Entry   _vswix, imported, , unveneered
 
 ; __va_illegal_arg 0
         END

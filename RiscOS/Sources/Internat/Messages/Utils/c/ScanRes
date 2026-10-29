@@ -212,6 +212,7 @@ appendfile( object *op, char *path, char *respath, FILE *fp )
 
   fbuf = (char *)malloc( totallen );
 
+<<<<<<< port
   if ( fbuf != NULL )
   {
     FILE *rp = fopen( path, "rb" );
@@ -275,6 +276,63 @@ appendfile( object *op, char *path, char *respath, FILE *fp )
   {
     error( "Not enough memory to append '%s'", path );
   }
+=======
+        if ( fbuf != NULL )
+        {
+                FILE *rp = fopen( path, "rb" );
+                if ( rp != NULL )
+                {
+                        resfile *rf = (resfile *)fbuf;
+                        char *path = fbuf+sizeof(resfile);
+
+                        /* Clear fbuf. */
+                        clear( (word *)fbuf, totallen>>2 );
+
+                        /* Set up resource file header. */
+                        rf->next = totallen;
+                        rf->loadaddr = op->loadaddr;
+                        rf->execaddr = op->execaddr;
+                        rf->length = op->length;
+                        rf->access = 3;
+
+                        /* Copy ResourceFS file name. */
+                        if ( resp != NULL )
+                        {
+                                /* Work out length of respath up to and including "Resources". */
+                                int sublen = resp-respath+9;
+                                strncpy( path, respath, sublen );
+
+                                /* Strip out chars trailing after "Resources" up to next directory separator. */
+                                strcpy( path+sublen, resendp );
+                        }
+                        else
+                        {
+                                strcpy( path, respath );
+                        }
+
+                        /* Store file length + 4 */
+                        *(int *)(path+pathlen) = op->length+4;
+
+                        /* Load resource file. */
+                        if ( fread( fbuf+totallen-filelen, sizeof(char), op->length, rp ) != op->length )
+                                error( "Error reading '%s'", path );
+
+                        fclose( rp );
+
+                        if ( fwrite( fbuf, sizeof(char), totallen, fp ) != totallen )
+                                error( "Error writing to output file", NULL );
+                }
+                else
+                {
+                        error( "Can't open '%s' for read", path );
+                }
+                free( fbuf );
+        }
+        else
+        {
+                error( "Not enough memory to append '%s'", path );
+        }
+>>>>>>> rool
 }
 
 static void
@@ -292,6 +350,7 @@ stripleaf( char *path )
   if ( sep != 0 ) *sep = '\0';
 }
 
+<<<<<<< port
 static int
 compare_object(const void *a, const void *b)
 {
@@ -300,52 +359,53 @@ compare_object(const void *a, const void *b)
 
 static void
 descend(char *path, char *respath, FILE *fp)
+=======
+void
+descend( char *path, char *respath, FILE *fp )
+>>>>>>> rool
 {
-  char buf[10000];
-  int offset = 0;
-  object *op = (object *)buf;
-  object *object_ptrs[1000];
-  int objects = 0;
-  // printf("descend(): path=%s, respath=%s\n", path, respath);
+        char *buf = malloc( BUFSZ );
+        int offset = 0;
 
-  // Read all directory entries into buffer, recording pointers
-  do
-  {
-    int nread;
-    _swi(OS_GBPB, _INR(0, 6)|_OUTR(3, 4), 10, path, op, 80, offset, buf + sizeof(buf) - (char *)op, 0, &nread, &offset);
-    while (nread > 0)
-    {
-      if (objects > 1000)
-      {
-        error("Too many object in directory");
-        return;
-      }
-      object_ptrs[objects++] = op;
-      op = (object *)(((int)(op->name)+strlen(op->name)+4)&~3);
-      nread -= 1;
-    }
-  } while (offset != -1);
+//  printf("descend(): path=%s, respath=%s\n", path, respath);
 
-  // Sort pointers to directory entries before processing
-  qsort(object_ptrs, objects, sizeof(object *), &compare_object);
+        if ( buf != NULL )
+        {
+                do
+                {
+                        object *op = (object *)buf;
+                        int nread;
 
-  for(offset = 0; offset != objects; ++offset)
-  {
-    op = object_ptrs[offset];
-    appendleaf(path, op->name);
-    switch ( op->type )
-    {
-      case 2:
-        descend(path, respath, fp);
-        break;
+                        _swi( OS_GBPB, _IN(0)|_IN(1)|_IN(2)|_IN(3)|_IN(4)|_IN(5)|_IN(6)|_OUT(3)|_OUT(4),
+                                10, path, buf, 80, offset, BUFSZ, 0, &nread, &offset );
 
-      default:
-        appendfile(op, path, respath, fp);
-        break;
-    }
-    stripleaf( path );
-  }
+                        while ( nread > 0 )
+                        {
+                                appendleaf( path, op->name );
+                                switch ( op->type )
+                                {
+                                        case 2:
+                                                descend( path, respath, fp );
+                                                break;
+
+                                        default:
+                                                appendfile( op, path, respath, fp );
+                                                break;
+                                }
+                                stripleaf( path );
+                                op = (object *)(((int)(op->name)+strlen(op->name)+4)&~3);
+                                nread -= 1;
+                        }
+                } while ( offset != -1 );
+
+                free( buf );
+        }
+        else
+        {
+                error( "Not enough memory to descend '%s'", path );
+        }
 }
+
 
 
 /* This routine parses any territory line passed in and strips out all the

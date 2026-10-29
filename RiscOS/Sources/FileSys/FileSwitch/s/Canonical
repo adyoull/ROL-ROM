@@ -1192,9 +1192,10 @@ ResolveWildcardBySteam Entry "r1,r3,r4,r5,r6,r7"
 ; Out   r2 = RMAlloced resolved wildcard, or NULL if not found
 ;
 
-ResolveWildcard Entry "r0,r1,r2,r3,r4,r5,fscb"
+ResolveWildcard Entry "r0,r1,r2,r3,r4,r5,r7,fscb"
 
         ; Ensure the directory exists, but don't care about it's attributes
+        MOV     r7, #fsfile_ReadInfoNoLen
         BL      EnsureCanonicalObject
         BLVC    AssessDestinationForPathTailForDirRead
         EXIT    VS

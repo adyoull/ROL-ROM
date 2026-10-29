@@ -98,7 +98,7 @@ SetTime ROUT
         BL      HTBS9
 12
         MOV     R0, SP
-        KSWI    XRTC_Write              ; Try update hardware
+        SWI     XRTC_Write              ; Try update hardware
 
         MOV     R0, R4
         BL      RegToRealTime           ; Update soft copy regardless
@@ -129,7 +129,7 @@ ReadTime ROUT
         ASSERT  (RTCTimeStruct_Size :AND: 3)=0
         SUB     R13, R13, #RTCTimeStruct_Size
         MOV     R0, R13
-        KSWI    XRTC_Read
+        SWI     XRTC_Read
         ADDVS   R13, R13, #RTCTimeStruct_Size
         Pull    "PC",VS
 

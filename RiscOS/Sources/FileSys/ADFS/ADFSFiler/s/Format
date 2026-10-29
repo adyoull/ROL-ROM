@@ -203,6 +203,10 @@ fw_block_size   *       @-fw_next
 ; Error:        V set, r0 -> error block
 
 format_verify_get_memory Entry "r1-r7"  ; Do not stack r0 or r8
+      [ NVMe
+        ADRL    r1, str_templatefile_nvme
+        SWI     XWimp_OpenTemplate
+      |
       [ SDFS
         ADRL    r1, str_templatefile_sdfs
         SWI     XWimp_OpenTemplate
@@ -216,6 +220,7 @@ format_verify_get_memory Entry "r1-r7"  ; Do not stack r0 or r8
       |
         ADRL    r1, str_templatefile
         SWI     XWimp_OpenTemplate
+      ]
       ]
       ]
         EXIT    VS
@@ -841,7 +846,7 @@ StartFormat     ROUT
         SETV
         Pull    "r1,PC"                 ; Otherwise, don't start until disc can be dismounted
 01
-      [ :LNOT: SCSI :LAND: :LNOT: SDFS
+      [ :LNOT: (SCSI :LOR: SDFS :LOR: NVMe)
         LDR     r3,[r8,#fw_format]
 
         ADD     r0,r8,#fw_formatspec

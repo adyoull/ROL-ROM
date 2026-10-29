@@ -96,6 +96,22 @@ DetectMonitorID ROUT
         ;    r12 = preserved
         Push    "r1-r10, lr"
 
+        LDR     r0, DevDesc             ; Get the device specific word from the HAL
+        LDR     r0, [r0, #HALDevice_VDUDeviceSpecificField]
+        Debug   id, "DeviceSpecificField is", r0
+
+        TST     r0, #VDUVIDC20DeviceSpecific_TVOutput
+        BEQ     %FT10                   ; TV out flag not set, skip to monitor detection
+        TST     r0, #VDUVIDC20DeviceSpecific_TVOutputNTSC
+        MOVEQ   r2, #4_1333             ; TV flag + NTSC, fake an NTSC TV monitor
+        MOVNE   r2, #4_0333             ; TV flag only,   fake a PAL TV monitor
+        ;            ^^^^^^
+        ;            ^^^^^^ ID format: 0=low, 1=high, 2=hsync, 3=random.
+        ;                   Bit order: ID3, ID2, ID1, ID0.
+        B       %FT90                   ; ID bits forced, skip over detection
+10
+        Debug   id, "Monitor ID detection start"
+
         LDR     r3, BaseOfIOMD
         LDRB    r0, IsMedusa
         MOVS    r0, r0
@@ -179,6 +195,7 @@ DetectMonitorID ROUT
         TST     r5, #8
         ORRNE   r2, r2, #3:SHL:6
 90
+        Debug   id, "Monitor ID bits =", r2
         MOV     r0, r2
         Pull    "r1-r10, pc"
 

@@ -1,6 +1,5 @@
 ;
 ; This file is automatically maintained by srccommit, do not edit manually.
-; Last processed by srccommit version: 1.68.
 ;
                         GBLS    Module_MajorVersion
                         GBLA    Module_Version
@@ -10,14 +9,12 @@
                         GBLS    Module_ApplicationDate
                         GBLS    Module_HelpVersion
                         GBLS    Module_ComponentName
-                        GBLS    Module_ComponentPath
-Module_MajorVersion     SETS    "2.09"
-Module_Version          SETA    209
+Module_MajorVersion     SETS    "2.10"
+Module_Version          SETA    210
 Module_MinorVersion     SETS    ""
-Module_Date             SETS    "17 Jan 2003"
-Module_ApplicationDate  SETS    "17-Jan-03"
+Module_Date             SETS    "16 Nov 2024"
+Module_ApplicationDate  SETS    "16-Nov-24"
 Module_ComponentName    SETS    "NetStatus"
-Module_ComponentPath    SETS    "RiscOS/Sources/Networking/NetStatus"
-Module_FullVersion      SETS    "2.09"
-Module_HelpVersion      SETS    "2.09 (17 Jan 2003)"
+Module_FullVersion      SETS    "2.10"
+Module_HelpVersion      SETS    "2.10 (16 Nov 2024)"
                         END

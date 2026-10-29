@@ -143,6 +143,7 @@ typedef struct action_environment
     int                     looknewer:1;
     int                     faster:1;
     int                     faster_stuff_hidden:1;
+    int                     os_apps_hidden:1;
 
     /* indicates an error state */
     int                     in_error:1;
@@ -156,8 +157,8 @@ typedef struct action_environment
     /* this flags that a disc full error has already been notified */
     int                     disc_full_already:1;
 
-    /* this flags that we are ignoring CVS files in Copy and CopyLocal */
-    int                     auto_skip_cvs:1;
+    /* this flags that the action destination dir is the boot drive */
+    int                     dest_is_bootroot:1;
 } action_environment;
 
 BOOL message_event_handler( wimp_eventstr *event, void *environment );

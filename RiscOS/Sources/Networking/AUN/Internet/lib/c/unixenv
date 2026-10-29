@@ -436,7 +436,7 @@ panic(const char *str, ...)
 #if 0
 # define NSTAB	12
 #else
-# define NSTAB	96
+# define NSTAB	SOCKTABSIZE
 #endif
 
 struct stab_entry

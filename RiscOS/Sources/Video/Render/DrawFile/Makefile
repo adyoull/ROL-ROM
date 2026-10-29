@@ -17,20 +17,18 @@
 COMPONENT   = DrawFile
 HDRS        =
 OBJS        = bbox callback declare main render riscos textarea trfm verify
-DBG_OBJS    = ${OBJS} hostfs jc_trace
+DBG_OBJS    = ${OBJS} jc_trace
 ifeq ("${CMDHELP}","None")
 CMHGFILE    = header310
 else
 CMHGFILE    = header
 endif
 LIBS        = ${OSLIB} ${ASMUTILS}
-CINCLUDES   = -IOS:
-CFLAGS      = -ff -fach -wp
+CINCLUDES   = ${OSINC} ${RINC}
 CDFLAGS     = -DTRACE=1
 CDEFINES    = -DDRAWFILE
 RAMCDEFINES = -DSTANDALONE
 RES_AREA    = files_messages
-RESFSDIR    = ${RESDIR}.${COMPONENT}
 
 include CModule
 

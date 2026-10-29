@@ -24,7 +24,7 @@
 #include <sys/time.h>
 #include <sys/types.h>
 #include <swis.h>
-#include <Global/HalEntries.h>
+#include <Global/HALEntries.h>
 #include "unixlib.h"
 #include "asm.h"
 #include "stdio.h"

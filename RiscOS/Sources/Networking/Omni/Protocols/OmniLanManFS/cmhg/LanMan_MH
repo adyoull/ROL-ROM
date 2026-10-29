@@ -33,10 +33,11 @@ initialisation-code: LM_Initialise
 finalisation-code: LM_Finalise
 
 ; Service calls: FSRedeclare; ResourceFSStarting; DCIDriverStatus; OmniAction
-; InternetStatus
+; InternetStatus; ModulePostInit (re-attempt Free / OmniClient registration when those modules load)
 service-call-handler: LM_Service Service_OmniAction Service_ResourceFSStarting,
   Service_FSRedeclare,
-  Service_DCIDriverStatus Service_InternetStatus Service_DCIProtocolStatus
+  Service_DCIDriverStatus Service_InternetStatus Service_DCIProtocolStatus,
+  Service_ModulePostInit
 
 swi-handler-code:      LM_Swi
 
@@ -47,12 +48,18 @@ swi-decoding-table:    LanMan,
 
 
 generic-veneers: callback_entry/callback_handler,	; for anti-idleout callback
-                 callevery_entry/callevery_handler
+                 callevery_entry/callevery_handler,
+                 suicide_cb,
+                 fsentry_open,
+                 fsentry_getbytes,
+                 fsentry_putbytes,
+                 fsentry_args,
+                 fsentry_close,
+                 fsentry_file,
+                 fsentry_func,
+                 fsentry_gbpb
 
 vector-handlers: NBIP_CallbackFn/NBIP_CallbackFn_handler_ctrl,
-#ifndef NO_NETBEUI
-                 ReceiveFn TickerFn LLC_CallbackFn,
-#endif
                  EventFn
 
 #ifdef NO_INTERNATIONAL_HELP
@@ -79,9 +86,15 @@ command-keyword-table: LM_Command
            help-text: "*LMInfo displays debugging information\n",
            invalid-syntax: "Syntax:\t*LMInfo", ),
 
-    LMNameMode(min-args:0, max-args:2, add-syntax:, fs-command:,
-           help-text: "*LMNameMode sets the capitalisation of DOS short names on DOS shares and whether hidden files are shown.\n"
-           invalid-syntax: "Syntax:\t*LMNameMode  [-PreserveCase | -Lowercase | -FirstCaps] [-IncludeHidden | -ExcludeHidden]", ),
+    LMNameMode(min-args:0, max-args:3, add-syntax:, fs-command:,
+           help-text: "*LMNameMode sets the capitalisation of DOS short names on DOS shares, whether hidden files are shown, "
+                      "and how $ & @ ^ are show under SMB2.\n"
+           invalid-syntax: "Syntax:\t*LMNameMode [-PreserveCase | -Lowercase | -FirstCaps] [-IncludeHidden | -ExcludeHidden] "
+                           "[-SMB2LegacyChars | -SMB2EscapedChars]", ),
+
+    LMCache(min-args:0, max-args:1, add-syntax:, fs-command:,
+           help-text: "*LMCache sets whether mounts made from now on keep a cache, or with no argument shows the setting\n",
+           invalid-syntax: "Syntax:\t*LMCache [On | Off]", ),
 
     LMLogoff(min-args:0, max-args:0, add-syntax:, fs-command:,
            help-text: "*LMLogoff clears the workgroup and default user settings "
@@ -109,11 +122,6 @@ command-keyword-table: LM_Command
            help-text: "*Configure FS sets the file server or domain name from "
                       "which LanManFS will attempt to boot\n",
            invalid-syntax: "Syntax:\t*Configure FS file-server-name", ),
-
-    LMTransport(min-args:0, max-args:1, add-syntax:, configure:, status:,
-           help-text: "*Configure LMTransport sets whether LanManFS should use "
-                      "NetBEUI or TCP/IP as transport protocol\n",
-           invalid-syntax: "Syntax:\t*Configure LMTransport IP | NetBEUI", ),
 
     LMNameServer(min-args:0, max-args:1, add-syntax:, configure:, status:,
            help-text: "*Configure LMNameServer sets the address of a "
@@ -145,9 +153,13 @@ command-keyword-table: LM_Command
            help-text: "HINFO",
            invalid-syntax: "SINFO", ),
 
-    LMNameMode(min-args:0, max-args:2, international:, fs-command:,
+    LMNameMode(min-args:0, max-args:3, international:, fs-command:,
            help-text: "HNMOD",
            invalid-syntax: "SNMOD", ),
+
+    LMCache(min-args:0, max-args:1, international:, fs-command:,
+           help-text: "HLCCH",
+           invalid-syntax: "SLCCH", ),
 
     LMLogoff(min-args:0, max-args:0, international:, fs-command:,
            help-text: "HLOGO",
@@ -172,10 +184,6 @@ command-keyword-table: LM_Command
     FS(min-args:0, max-args:1, international:, configure:, status:,
            help-text: "HCFFS",
            invalid-syntax: "SCFFS", ),
-
-    LMTransport(min-args:0, max-args:1, international:, configure:, status:,
-           help-text: "HCTRN",
-           invalid-syntax: "SCTRN", ),
 
     LMNameServer(min-args:0, max-args:1, international:, configure:, status:,
            help-text: "HCNMS",

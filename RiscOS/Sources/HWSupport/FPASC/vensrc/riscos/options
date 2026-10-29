@@ -24,18 +24,17 @@ XMessageTrans_ErrorLookup       *       &61506
 ;
 ; Include header files
 ;
-                GET     ListOpts
-                GET     Macros
-                GET     Services
-                GET     ModHand
-                GET     EnvNumbers
+                GET     Hdr:ListOpts
+                GET     Hdr:Macros
+                GET     Hdr:Services
+                GET     Hdr:CPU.Arch
+                GET     Hdr:ModHand
+                GET     Hdr:EnvNumbers
                 GET     $VeneerDir.FPEMacros$FileExt
-                GET     VersionASM
-                GET     PublicWS
-                GET     OSRSI6
+                GET     Hdr:PublicWS
+                GET     Hdr:OSRSI6
 
-                GET     hdr:CPU.PVOps
-PVirt           SETA    PVSys
+                GET     VersionASM
 
     [   Arm600
 ;
@@ -88,22 +87,22 @@ lr_undef        RN      14
         MACRO
         SetMode $newmode, $reg1, $regoldpsr
       [ "$regoldpsr"=""
-        pvMRS   $reg1, CPSR
+        MRS     $reg1, CPSR
         BIC     $reg1, $reg1, #&1F
         ORR     $reg1, $reg1, #$newmode
-        pvMSR   CPSR_c, $reg1
+        MSR     CPSR_c, $reg1
       |
-        pvMRS   $regoldpsr, CPSR
+        MRS     $regoldpsr, CPSR
         BIC     $reg1, $regoldpsr, #&1F
         ORR     $reg1, $reg1, #$newmode
-        pvMSR   CPSR_c, $reg1
+        MSR     CPSR_c, $reg1
       ]
         MEND
 
 ;
 ; a couple of useful files to GET
 ;
-        GET     SWIs
+        GET     Hdr:SWIs
         GET     Hdr:RISCOS
 
     |
@@ -139,8 +138,8 @@ debug                   SETA    0
 
         [       debug > 0
 
-                GET     HostFS
-                GET     Debug
+                GET     Hdr:HostFS
+                GET     Hdr:Debug
 
 Host_Debug      SETL    False
 Debug_MaybeIRQ  SETL    False
@@ -228,16 +227,16 @@ DynamicRounding         SETL    {FALSE}
 ; 'Low' is for builds with zero page present
 ; 'High' is for builds with zero page relocated to &FFFF0000
 ; 'Local' is for RAM builds with unknown zero page location. Instead of storing our workspace pointer in zero page we'll store it inside the module.
-; Anything else is interpreted as an address for zero page.
 
- IF FPEAnchorType = "Low"
+ [ FPEAnchorType = "Low"
 FPEAnchor         * Legacy_FPEAnchor
- ELIF FPEAnchorType = "High"
+ |
+   [ FPEAnchorType = "High"
 FPEAnchor         * &ffff0000 + Legacy_FPEAnchor
- ELIF FPEAnchorType = "Local"
- ELSE
-FPEAnchor         * $FPEAnchorType + Legacy_FPEAnchor
- ENDIF
+   |
+     ASSERT FPEAnchorType = "Local"
+   ]
+ ]
 
         END
 

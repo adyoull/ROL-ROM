@@ -15,22 +15,20 @@
 #ifndef SMBFIND_H
 #define SMBFIND_H
 
-typedef struct SMBFind_t
-{
-  DWORD         Resume;
-  DWORD         Offset;
-  hSHARE        hS;
-  char          ROPath[256];
+typedef struct SMBFind_t {
+  uint32_t Resume;
+  uint32_t Offset;
+  hSHARE hS;
+  char ROPath[256];
 
-  WORD          SID;
-  DWORD         ResumeKey;
-  char          FileName[DOS_NAME_LEN];
+  uint16_t SID;
+  uint32_t ResumeKey;
+  char FileName[DOS_NAME_LEN];
 
 } SMBFind_t;
 
-err_t SMBFind_EnumDir(SMBFind_t *fnd, int dir_offset, const char* ro_path, int count,
-                                 ENUM_DIR_FN dirfn, void *dirfn_handle,
-                                  int *dir_offset_out);
-
+/* Enumerate a directory, calling dirfn for each entry.  Pure wire iterator. */
+err_t SMBFind_EnumDir(SMBFind_t *fnd, int dir_offset, const char *ro_path, int count, ENUM_DIR_FN dirfn, void *dirfn_handle,
+                      int *dir_offset_out);
 
 #endif

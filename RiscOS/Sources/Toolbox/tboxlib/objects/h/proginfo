@@ -24,15 +24,15 @@
 #define __ProgInfo_h
 
 #ifndef __os_h
-#include "os.h"
+#include "../os.h"
 #endif
 
 #ifndef __window_h
-#include "objects/window.h"
+#include "window.h"
 #endif
 
 #ifndef __wimp_h
-#include "twimp.h"
+#include "../twimp.h"
 #endif
 
 /* ProgInfo SWI calls ****************************************************************************/

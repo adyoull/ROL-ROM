@@ -29,7 +29,7 @@
 #include "Global/RISCOS.h"
 
 #include "VersionNum"
-#include "DHCPhdr.h"
+#include "DHCPHdr.h"
 
 #include "sys/types.h"
 #include "sys/socket.h"
@@ -401,15 +401,27 @@ static _kernel_oserror *dhcp_cmd_execute(const char *arg_string, void *private_w
 
 _kernel_oserror *dhcp_command(const char *arg_string, int argc, int cmd_no, void *private_word)
 {
+	char iname[IFNAMSIZ + 1];
+	dhcp_interface *di;
         (void) argc;
 
 	switch (cmd_no) {
 		case CMD_DHCPInfo:
+			di = NULL; /* Print all interfaces unless specified */
+			(void) strncpy(iname, arg_string, IFNAMSIZ);
+			iname[IFNAMSIZ] = '\0';
+			iname[strcspn(iname, "\r\n\t ")] = '\0';
+			if (strlen(iname)) {
+				/* Is the specified interface known? */
+				di = interfaces_find(iname);
+				if (di == NULL) {
+					return module_make_error(ErrorNumber_DHCP_NoSuchInterface);
+				}
+			}
 			_swix(OS_Write0, _IN(0),
 				Module_Title " " Module_MajorVersion " "
-				Module_MinorVersion " (" Module_Date ")");
-			_swix(OS_NewLine, 0);
-			interfaces_print_information(NULL);
+				Module_MinorVersion " (" Module_Date ")\n");
+			interfaces_print_information(di);
 			break;
 
 		case CMD_DHCPExecute:

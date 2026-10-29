@@ -584,20 +584,20 @@ OsFileCDir      ROUT                                    ; 8
         ;       R1 => Name
         ;       R4 => Size (or zero for not given)
         MOV     r7, r1
-        MOV     r8, #2                                  ; Default number of sectors
+        MOV     r6, #2                                  ; Default number of sectors
         TEQ     r4, #0                                  ; Was there an input parameter ??
         BEQ     %30
-        MOV     r8, #0                                  ; Minimum number of sectors (-1)
-        ADR     r6, CDirSizeTable
+        MOV     r6, #0                                  ; Minimum number of sectors (-1)
+        ADR     r14, CDirSizeTable
         ADR     r3, CDirSizeTableEnd
 20
-        TEQ     r3, r6
+        TEQ     r3, r14
         BEQ     %30
-        LDRB    r5, [ r6 ], #1
+        LDRB    r5, [ r14 ], #1
         CMP     r5, r4
-        ADDLE   r8, r8, #1                              ; Increment sector count if not there yet
+        ADDLE   r6, r6, #1                              ; Increment sector count if not there yet
         BLE     %20
-30                                                      ; R7 is the name, R8 is the number of sectors
+30                                                      ; R6 is the number of sectors, R7 is the name
         MOV     r0, r7
         ADR     r1, CommandBuffer
         MOV     r2, #4
@@ -629,7 +629,7 @@ ErrorNetFSTypesDontMatch
         ]       ; UseMsgTrans
 
 40
-        STRB    r8, [ r1, #0 ]                          ; The size to use, in sectors
+        STRB    r6, [ r1, #0 ]                          ; The size to use, in sectors
         MOV     r2, #1
         MOV     r0, r7
         BL      CopyObjectNameInDoingTranslation
@@ -847,7 +847,7 @@ GBPBCreate
         MOV     r1, r11
         MOV     r4, #0                                  ; Pointer value
 GBPBCreateLoop
-        SUBS    r3, r5, r4                              ; How far is left to go in the file
+        SUB     r3, r5, r4                              ; How far is left to go in the file
         Push    "r0, r1"
         MOV     r0, #NetFS_PartCreate
         SUB     r1, r9, r3
@@ -855,6 +855,7 @@ GBPBCreateLoop
         STRVS   r0, [ sp ]
         Pull    "r0, r1"
         BVS     FileBadExit
+        CMP     r3, #0
         BEQ     GBPBCreateFinished
         CMP     r3, #CreateSize
         MOVLO   r2, r5

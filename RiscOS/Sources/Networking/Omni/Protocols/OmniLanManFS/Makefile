@@ -16,25 +16,32 @@
 #
 
 COMPONENT    = LanManFS
-OBJS         = Xlate Transact Stats SMB RPC Printers Omni NetBIOS NBIP \
-               NameCache Logon LLC LanMan CoreFn buflib Attr \
-               Interface Auth md5c md4c
-CINCLUDES    = ${TCPIPINC}
+OBJS         = Xlate Transact Stats SMB SMB2 SMB2Xport SMB2Unicode RPC \
+               Printers Omni NBIP NameCache Cache Logon LanMan \
+               CoreFn Workspace buflib Attr Interface Auth md5c md4c
+CINCLUDES    = ${TCPIPINC} ${MBEDTLSINC}
 HDRS         =
 CMHGFILE     = LanMan_MH
-CMHGDEPENDS  = LanMan LLC Logon NBIP Omni
-LIBS         = ${NET4LIBS} ${ASMUTILS}
+CMHGDEPENDS  = LanMan Logon NBIP Omni CoreFn
+LIBS         = ${SPNEGOLIB} ${KDFLIB} ${MBEDTLSLIB} ${SRHEAPLIB}
+LIBS        += ${NET5LIBS} ${ASMUTILS}
 RES_PATH     = ThirdParty.OmniClient
-CDEFINES     = -DCOMPAT_INET4 -DLONGNAMES ${OPTIONS}
+CDEFINES     = -DRISCOS -DMBEDTLS_CONFIG_FILE="\"ro_config.h\"" ${OPTIONS}
 CFLAGS       = ${C_NOWARN_NON_ANSI_INCLUDES}
-CDFLAGS      = -DDEBUG -DDEBUGLIB -DTRACE -Dprintf=module_printf
+CDFLAGS      = -DDEBUG -DDEBUGLIB
 ROMCDEFINES  = -DROM
 CMHGDEFINES  = ${OPTIONS}
 ifeq ("${CMDHELP}","None")
 CMHGDEFINES += -DNO_INTERNATIONAL_HELP
 endif
+# The per-mount cache is built in unless CACHE=FALSE, which compiles Cache.c to functions
+# that do nothing, so every mount runs uncached and the rest of the filing system can be
+# debugged with the cache out of the picture.
+ifneq ("${CACHE}","FALSE")
+CDEFINES    += -DLM_CACHE
+endif
 # Carry our own ThirdParty resources, don't put them in the Messages module
-CUSTOMRES    = custom
+CUSTOMRES    = no
 RESDIR       = ${MERGEDRDIR}
 OBJS        += ${RES_OBJ}
 INSTRES_FILES = ROM.Sprites

@@ -19,4 +19,4 @@ BITS    *       12
         GBLL    Module
 Module  SETL    {TRUE}
 
-        LNK s.zcat_ass
+        LNK zcat_ass.s

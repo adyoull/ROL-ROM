@@ -19,7 +19,7 @@
  *
  */
 
-#include "debug.h"
+#include "tboxlibint/debug.h"
 
 #include "swis.h"
 #include "kernel.h"

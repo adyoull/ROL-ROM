@@ -42,9 +42,13 @@
 
 #include "debug.h"
 #include "module.h"
+#include "inet4.h" /* Internet 4 msghdr, sockaddr */
 #include "InetHdr.h"
 
 struct socket *socktab[SOCKTABSIZE];
+#if SOCKTABSIZE > FD_SETSIZE
+#error "More sockets than there are bits in the fd_set"
+#endif
 
 static int getsockslot(void);
 static int do_sock_select(struct socket *so, int which);

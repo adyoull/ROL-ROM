@@ -56,7 +56,17 @@ You can now reboot in order to try out this version of RISC OS.
 You will be prompted when the machine boots as to whether you
 would like to softload or continue booting with your ROM installed (in the 
 ROM chip on the motherboard) version of RISC OS.
-Press 'y' or 'n' on the keyboard to indicate your choice when asked.
+
+Multiple ROM versions
+---------------------
+
+The Softload facility caters for several ROMs, offering a choice which to use,
+and remembering the last used.
+This requires that before installing this !Boot, any existing ROM
+called 'riscos' in your !Boot.Resources.SoftLoad is renamed, otherwise the
+new install will overwrite it.
+
+Please see !Help in !Boot.Resources.SoftLoad for further details.
 
 Thanks!
 

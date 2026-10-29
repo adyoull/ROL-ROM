@@ -138,7 +138,7 @@ DateAndTime_Flag_UseSpecified   *      1:SHL:30
 DateAndTime_Flag_UseCurrent     *      0:SHL:30
 DateAndTime_Flag_Extension      *      1:SHL:31
 
-                                ^      ErrorBase_TerritoryManager
+                                ^      &190
 TerritoryError_UnknownTerritory #      1
 TerritoryError_UnknownAlphabet  #      1
 TerritoryError_NoTerritory      #      1
@@ -148,7 +148,7 @@ TerritoryError_BadTimeBlock     #      1
 TerritoryError_NoMoreZones      #      1
 TerritoryError_NoRuleDefined    #      1
 TerritoryError_Spare            #      8
-                                ASSERT @ <= &1A0
+                                ASSERT @ <= (ErrorBase_TerritoryManager + 16)
 
       [ :DEF: TerritoryService  ; Hide this during generation of CLib:swis.h
                                 ^      TerritoryService

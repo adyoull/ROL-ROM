@@ -63,7 +63,10 @@ clean::
 	${WIPE} s ${WFLAGS}
 	${RM} keygen
 	${RM} keyconvert
+<<<<<<< port
 	${STRIPDEPEND} keygen/mk
+=======
+>>>>>>> rool
 	@echo ${COMPONENT}: cleaned
 
 keygen: keygen.c throwback.c unicdata.c
@@ -72,7 +75,7 @@ keygen: keygen.c throwback.c unicdata.c
 
 keyconvert: keyconvert.c unicdata.c
 	${MKDIR} s
-	${MAKE} -f keygen/mk COMPONENT=keygen THROWBACK=${THROWBACK}
+	${MAKE} -f keyconvert/mk COMPONENT=keyconvert THROWBACK=${THROWBACK}
 
 install: ${LAYOUTS}
 

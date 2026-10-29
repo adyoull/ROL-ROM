@@ -14,23 +14,11 @@
 #
 # Makefile for CDFS
 #
-# ***********************************
-# ***    C h a n g e   L i s t    ***
-# ***********************************
-# Date       Name         Description
-# ----       ----         -----------
-# 25-May-94  AMcC         Created.
-# 03-Jan-95  AMcC         Now exports hdr.CDFS
-# 27-Feb-95  AMcC   	  Resources now copied to CDFSRes
-# 29-Nov-95  RWB          Added install: option
-# 04-Nov-02  BJGA         Now uses shared makefiles
-#
 
 COMPONENT  = CDFS
 HEADER1    = CDFS
 ROM_SOURCE = Main.s
 
-include StdTools
 include AAsmModule
 
 # Dynamic dependencies:

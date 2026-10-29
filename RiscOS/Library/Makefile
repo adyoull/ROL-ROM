@@ -20,15 +20,17 @@ install_:
 
 install_DDE: install_Dir
 	${MKDIR} ${INSTDIR}.Build
+	${MKDIR} ${INSTDIR}.ToolOptions
 	${MKDIR} ${INSTDIR}.Unix
-	${CP} Build.canonical  ${INSTDIR}.canonical       ${CPFLAGS}
-	${CP} Build.stripdepnd ${INSTDIR}.stripdepnd      ${CPFLAGS}
-	${CP} Unix.chmod       ${INSTDIR}.Unix.chmod      ${CPFLAGS}
-	${CP} Unix.mkdir       ${INSTDIR}.mkdir           ${CPFLAGS}
-	${CP} Build.FAppend    ${INSTDIR}.FAppend         ${CPFLAGS}
-	${CP} Build.Touch      ${INSTDIR}.Touch           ${CPFLAGS}
-	${CP} Build.InstRes    ${INSTDIR}.Build.InstRes   ${CPFLAGS}
-	${CP} Build.InstViaRG  ${INSTDIR}.Build.InstViaRG ${CPFLAGS}
+	${CP} Build.stripdepnd    ${INSTDIR}.Build.stripdepnd    ${CPFLAGS}
+	${CP} Build.FAppend       ${INSTDIR}.Build.FAppend       ${CPFLAGS}
+	${CP} Build.Touch         ${INSTDIR}.Build.Touch         ${CPFLAGS}
+	${CP} Build.InstRes       ${INSTDIR}.Build.InstRes       ${CPFLAGS}
+	${CP} Build.InstViaRG     ${INSTDIR}.Build.InstViaRG     ${CPFLAGS}
+	${CP} ToolOptions.APCS-32 ${INSTDIR}.ToolOptions.APCS-32 ${CPFLAGS}
+	${CP} ToolOptions.APCS-R  ${INSTDIR}.ToolOptions.APCS-R  ${CPFLAGS}
+	${CP} Unix.chmod          ${INSTDIR}.Unix.chmod          ${CPFLAGS}
+	${CP} Unix.mkdir          ${INSTDIR}.Unix.mkdir          ${CPFLAGS}
 
 install_STB: install_Dir
 	${CP} Unix.chmod ${INSTDIR}.chmod ${CPFLAGS}

@@ -29,14 +29,14 @@
 #include "swis.h"
 
 
-#include "const.h"
-#include "macros.h"
-#include "string32.h"
-#include "messages.h"
-#include "objects/toolbox.h"
-#include "objects/menu.h"
-#include "debug.h"
-#include "mem.h"
+#include "tboxlibint/const.h"
+#include "tboxlibint/macros.h"
+#include "tboxlibint/string32.h"
+#include "tboxlibint/messages.h"
+#include "tboxlibint/objects/toolbox.h"
+#include "tboxlibint/objects/menu.h"
+#include "tboxlibint/debug.h"
+#include "tboxlibint/mem.h"
 
 
 #include "auxiliary.h"
@@ -163,8 +163,9 @@ extern _kernel_oserror *events_prefilter (_kernel_swi_regs *r)
    }
    if (global_menu.flags & GLOBAL_MENU_INFO_FLAGS_SHOW_NEXT) {
 
-      global_menu.flags = (global_menu.flags
+      global_menu.flags = ((global_menu.flags
                         |   GLOBAL_MENU_INFO_FLAGS_IS_SHOWING)
+                        |   GLOBAL_MENU_INFO_FLAGS_SUB_SHOWING)
                         &  ~GLOBAL_MENU_INFO_FLAGS_SHOW_NEXT;
 
       if ((e = ((global_menu.current == global_menu.top)?menu_show_actual():menu_show_submenu_actual())) != NULL) {
@@ -394,20 +395,14 @@ _kernel_oserror *event_menu_warning (wimp_Message message_block, TaskDescriptor 
    toolbox_event.hdr.flags = 0;
 
    if (int_entry->flags & MENU_INT_ENTRY_FLAGS_GENERATE_SUBMENU_EVENT) {
-      if (submenu_event) {
 
-         toolbox_event.hdr.size            =  sizeof (ToolboxEventHeader);
-         toolbox_event.hdr.event_code      =  submenu_event;
+      toolbox_event.hdr.size          =  sizeof (Menu_SubMenu_Event);
+      toolbox_event.hdr.event_code    =  submenu_event ? submenu_event : Menu_SubMenu;
 
-      } else {
+      menu_sm                         =  (Menu_SubMenu_Event *) &toolbox_event;
+      menu_sm->x                      =  coords->x;
+      menu_sm->y                      =  coords->y;
 
-         toolbox_event.hdr.size            =  sizeof (Menu_SubMenu_Event);
-         toolbox_event.hdr.event_code      =  Menu_SubMenu;
-
-         menu_sm                           =  (Menu_SubMenu_Event *) &toolbox_event;
-         menu_sm->x                        =  coords->x;
-         menu_sm->y                        =  coords->y;
-      }
       regs.r[0]                   =  0;
       regs.r[1]                   =  (int) object_id;
       regs.r[2]                   =  component_id;

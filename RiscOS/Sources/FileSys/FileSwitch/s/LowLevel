@@ -44,6 +44,19 @@
 
 CallFSFile_Given Entry "r0-r12" ; Never (ever) trust lower level routines
 
+ [ fsfilestats
+        ADRL    r9, fsfilestats_calls
+        CMP     r0, #fsfile_Load
+        ADDEQ   r9, r9, #(fsfilestatslimit-fsfile_Load)*4
+        CMPLO   r0, #fsfilestatslimit-1
+        BHI     %FT01           ; (r0 > fsfile_Load) || ((r0 < fsfile_Load) && (r0 >= fsfilestatslimit))
+        ADD     r9, r9, r0, LSL #2
+        LDR     lr, [r9]
+        ADDS    lr, lr, #1      ; Stop incrementing on overflow
+        STRCC   lr, [r9]
+01
+ ]
+
  [ osfile5cache
         ; OSFile5Cache format:
         ; 5 words of OSFile5 info
@@ -78,7 +91,7 @@ CallFSFile_Given Entry "r0-r12" ; Never (ever) trust lower level routines
  ]
         BNE     %FT05                   ; fscb mismatch
 
-        fvSWI   XOS_ReadMonotonicTime
+        SWI     XOS_ReadMonotonicTime
  [ debugfile5cache
         BVC     %FT01
         DLINE   "time read VS ",cc
@@ -128,10 +141,11 @@ CallFSFile_Given Entry "r0-r12" ; Never (ever) trust lower level routines
         BNE     %FT05
 
         ; match
-        TEQ     r1, #NULL
-        BLNE    strlen
-        ADDNE   r9, r1, r3
-        ADDNE   r9, r9, #1
+ [ fsfilestats
+        LDR     r9, fsfilestats_cachehit
+        ADDS    r9, r9, #1
+        STRCC   r9, fsfilestats_cachehit
+ ]
         LDR     r9, OsFile5Cache
         LDMIA   r9, {r0,r2-r5}             ; pick up old info
  [ debugfile5cache
@@ -150,14 +164,18 @@ CallFSFile_Given Entry "r0-r12" ; Never (ever) trust lower level routines
         DLINE   "special(scb) ",cc
 01
  ]
-        LDREQ   r9, OsFile5Cache
-        LDMEQIA r9, {r0,r2-r5}
- [ debugfile5cache
-        BNE     %FT01
-        DLINE   "hit"
-01
+        BNE     %FT05
+ [ fsfilestats
+        LDR     r9, fsfilestats_cachehit
+        ADDS    r9, r9, #1
+        STRCC   r9, fsfilestats_cachehit
  ]
-        BEQ     %FT15
+        LDR     r9, OsFile5Cache
+        LDMIA   r9, {r0,r2-r5}
+ [ debugfile5cache
+        DLINE   "hit"
+ ]
+        B       %FT15
 
 05
  [ debugfile5cache
@@ -188,7 +206,7 @@ CallFSFile_Given Entry "r0-r12" ; Never (ever) trust lower level routines
 
         MOV     lr, #Nowt
         STR     lr, [r2, #5*4]          ; store fscb as Nowt before info available
-        fvSWI   OS_ReadMonotonicTime
+        SWI     OS_ReadMonotonicTime
         EXIT    VS
         ADD     r0, r0, #200            ; 2 seconds of cache time
         STR     r0, [r2, #6*4]
@@ -488,24 +506,18 @@ SortSpecialForFSEntry EntryS "r1,r2"
 
         ; Check if FS is duff
         AND     r14, r14, #&ff
- [ debugdollarstrip
-        BREG    r14, "FS#:",cc
- ]
         ADR     r2, DuffFSTable
         LDRB    r2, [r2, r14, LSR #3]
- [ debugdollarstrip
-        BREG    r2, " mask byte:",cc
- ]
         AND     r14, r14, #7
         MOV     r2, r2, LSR r14
- [ debugdollarstrip
-        BREG    r2, " shifted:"
- ]
         TST     r2, #1
         EXITS   EQ
 
         ; FS is duff - check PassedFilename for absence of $
         LDR     r2, PassedFilename
+        TEQ     r2, #0          ; <=> was called from FSUtils[2|3] which junk the passed filename
+        BEQ     %FT50           ; after expanding wildcards, so we know r1 is a canonicalised path
+                                ; and is safe to strip regardless of PassedFilename
  [ debugdollarstrip
         DSTRING r2,"Filing system is duff, checking for $s:"
  ]
@@ -516,7 +528,7 @@ SortSpecialForFSEntry EntryS "r1,r2"
         EXITS   EQ
         TEQ     lr, #0
         BNE     %BT40
-
+50
         ; $-Strip now on
  [ debugdollarstrip
         DSTRING r1,"$-strip ",cc
@@ -578,7 +590,7 @@ SortSpecialForFSEntry EntryS "r1,r2"
 ; In    r1 = pointer to path tail
 ;       fscb^
 ;
-; Out   r1 string has $. stripped if appropriate
+; Out   r1 string has $. re-added if appropriate
 ;
 SortSpecialForFSExit EntryS "r1,r2,r3"
 
@@ -599,13 +611,16 @@ SortSpecialForFSExit EntryS "r1,r2,r3"
 
         ; FS is duff - check PassedFilename for presence of $
         LDR     r2, PassedFilename
+        TEQ     r2, #0          ; <=> was called from FSUtils[2|3] which junk the passed filename
+        BEQ     %FT08           ; after expanding wildcards, so we know r1 is a canonicalised path
+                                ; and is safe to unstrip regardless of PassedFilename
 05
         LDRB    lr, [r2], #1
         TEQ     lr, #"$"
         EXITS   EQ
         TEQ     lr, #0
         BNE     %BT05
-
+08
  [ debugdollarstrip
         DSTRING r1,"$-insert ",cc
  ]
@@ -1603,7 +1618,7 @@ DoUpCallModifyingFile Entry "r0-r12"    ; Push *everything* to bullet-proof agai
  DREG   r6, ",",cc
  DREG   r7, ","
  ]
-        fvSWI   XOS_UpCall
+        SWI     XOS_UpCall
         Pull    "r8"
 
 85

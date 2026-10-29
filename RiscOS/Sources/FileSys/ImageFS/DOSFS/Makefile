@@ -16,23 +16,24 @@
 #
 
 COMPONENT    = DOSFS
-OBJS         = DOSFS DOSFSctl DOSclusters DOSdirs DOSnaming Helpers MsgTrans \
+OBJS         = DOSFS DOSclusters DOSdirs DOSnaming DOSctl Helpers MsgTrans \
                OpsArgs OpsFind OpsFunc OpsFile OpsGetPut \
-               Statics TIMEconv StaticDefs Accessors
-ROM_OBJS     = ${OBJS} init
+               Statics TIMEconv Accessors
+CDEFINES     = -DNONFLOPPIES
 ROMCDEFINES  = -DROM
 RES_AREA     = dosfs_msgarea
 CMHGDEFINES  = ${CDEFINES}
-CMHGDEPENDS  = DOSFS MsgTrans
+CMHGDEPENDS  = DOSFS DOSctl MsgTrans
 ASMHDRS      = DOSFS
 HDRS         =
-CINCLUDES    = -IC:
 LIBS         = ${ASMUTILS}
+
+ifeq ("${CMDHELP}","None")
+CMHGDEFINES += -DNO_INTERNATIONAL_HELP
+endif
 
 include CModule
 
-DBG_LIBS    += ${NET5LIBS}
-CFLAGS      += -DNONFLOPPIES
 CDFLAGS     += -DDEBUGLIB
 
 # Dynamic dependencies:

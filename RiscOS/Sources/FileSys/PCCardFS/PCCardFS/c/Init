@@ -41,6 +41,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include "kernel.h"
+#include "swis.h"
+#include "AsmUtils/rminfo.h"
+#include "Global/ModHand.h"
 
 #include "Defs.h"
 #include "Structs.h"
@@ -74,6 +77,13 @@
 _kernel_oserror *PCCardFS_Initialise(char *cmd_tail, int podule_base, void *pw)
     {
     _kernel_oserror             *error = NULL;
+    #ifndef ROM
+    _kernel_swi_regs            callregs;
+
+    callregs.r[0] = (int)Resources();
+    error = _kernel_swi(ResourceFS_RegisterFiles, &callregs, &callregs);
+    if (error) return error;
+    #endif
 
     #if Debug == TRUE
         Set_DebugVar_Name("pccardfsdebug");
@@ -84,7 +94,6 @@ _kernel_oserror *PCCardFS_Initialise(char *cmd_tail, int podule_base, void *pw)
     /*************************************************************************************/
     /**   The following code will always be executed.                                   **/
     /*************************************************************************************/
-    atexit(&PCCardFS_Terminate);                        /* register exit routine         */
     Private_Word = pw;
 
     error = InitialiseWorkspace();                      /* Claim and initialise workspace */
@@ -92,7 +101,7 @@ _kernel_oserror *PCCardFS_Initialise(char *cmd_tail, int podule_base, void *pw)
     if (error == NULL) error = InitialiseResources();
     if (error == NULL) error = Initialise_FilingSystem();
 
-    if(error) PCCardFS_Terminate();
+    if(error) PCCardFS_Terminate(1, 0, pw);
     return(error);
 }
 
@@ -105,10 +114,11 @@ _kernel_oserror *PCCardFS_Initialise(char *cmd_tail, int podule_base, void *pw)
 /***  This function will be called whenever the module is about to be terminated. It   ***/
 /***  wil ensure that the module exits cleanly. It performs the following:-            ***/
 /***                                                                                   ***/
-/***    1) Release any calimed RMA Space                                               ***/
+/***    1) Release any claimed RMA Space                                               ***/
+/***    2) Close the messages                                                          ***/
 /***                                                                                   ***/
 /*****************************************************************************************/
-void PCCardFS_Terminate(void)
+_kernel_oserror *PCCardFS_Terminate(int fatal, int podule, void *pw)
     {
     _kernel_swi_regs            callregs;
 
@@ -116,7 +126,7 @@ void PCCardFS_Terminate(void)
     /***        Release Workspace Memory                                               ***/
     /*************************************************************************************/
     if (Workspace != NULL) {
-        callregs.r[0] = FREE_RMA_SPACE;
+        callregs.r[0] = ModHandReason_Free;
         callregs.r[2] = (int)Workspace;
         _kernel_swi(OS_Module, &callregs, &callregs);
         #if Debug == TRUE
@@ -138,11 +148,16 @@ void PCCardFS_Terminate(void)
     /*************************************************************************************/
     callregs.r[0] = (int)Message_FileDescriptor;
     _kernel_swi(MessageTrans_CloseFile, &callregs, &callregs);
-
+    #ifndef ROM
+    callregs.r[0] = (int)Resources();
+    _kernel_swi(ResourceFS_DeregisterFiles, &callregs, &callregs);
+    #endif
 
     #if Debug == TRUE
         DebugMessage("cK","*****          Terminating PCCardFS          ****\n\n");
     #endif
+
+    return NULL;
 }
 
 
@@ -171,7 +186,7 @@ _kernel_oserror *InitialiseWorkspace(void)
         DebugMessage("cK","Initialising workspace\n");
     #endif
 
-    callregs.r[0] = CLAIM_RMA_SPACE;
+    callregs.r[0] = ModHandReason_Claim;
     callregs.r[3] = WorkSpaceSize;
     if (_kernel_swi(OS_Module, &callregs, &callregs) != NULL) error = SetError(ERROR__NO_RMA);
     else {
@@ -220,10 +235,10 @@ void InitialiseVariables(void)
         | (HD_SUPPORTS_POWER_EJECT      << HD_SUPPORTS_POWER_EJECT__SHIFT)
         ;
 
-    FS_Header.Title             = (int)FILING_SYSTEM_NAME - Image_Base;
-    FS_Header.Boot_Text         = (int)FS_BOOT_STRING - Image_Base;
-    FS_Header.DiscOp_Routines   = (int)&PCCardFS_DiscOpVeneer - Image_Base;
-    FS_Header.MiscOp_Routines   = (int)&PCCardFS_MiscOpVeneer - Image_Base;
+    FS_Header.Title             = (int)FILING_SYSTEM_NAME - (int)Image_RO_Base;
+    FS_Header.Boot_Text         = (int)FS_BOOT_STRING - (int)Image_RO_Base;
+    FS_Header.DiscOp_Routines   = (int)&PCCardFS_DiscOpVeneer - (int)Image_RO_Base;
+    FS_Header.MiscOp_Routines   = (int)&PCCardFS_MiscOpVeneer - (int)Image_RO_Base;
 
     #if Debug == TRUE
         DebugMessage("cK","Initialised the Filing System Block\n");

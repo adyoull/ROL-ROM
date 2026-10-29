@@ -43,6 +43,9 @@ sparebuffer     SETL    {TRUE}
                 GBLL    osfile5cache
 osfile5cache    SETL    {TRUE}
 
+                GBLL    fsfilestats
+fsfilestats     SETL    {FALSE}            ; Gather stats for CallFSFile_Given and osfile5cache
+
                 GBLL    kludgeforNFS
 kludgeforNFS    SETL    {FALSE}
 

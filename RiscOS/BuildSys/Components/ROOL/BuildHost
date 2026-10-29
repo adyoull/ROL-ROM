@@ -70,14 +70,14 @@ WinEdit                 -options INSTDIR=<Install$Dir>.Apps
 #
 # Targets - RiscOS/Library/*
 #
-LibUtils                -options INSTDIR=<Install$Dir>.Library.Acorn COMPONENT=Where
-LibUtils                -options INSTDIR=<Install$Dir>.Library.Build COMPONENT=canonical
-LibUtils                -options INSTDIR=<Install$Dir>.Library.Misc  COMPONENT=X
-LibUtils                -options INSTDIR=<Install$Dir>.Library.Unix  COMPONENT=df
-LibUtils                -options INSTDIR=<Install$Dir>.Library.Unix  COMPONENT=du
-LibUtils                -options INSTDIR=<Install$Dir>.Library.Unix  COMPONENT=pwd
-LibUtils                -options INSTDIR=<Install$Dir>.Library.Unix  COMPONENT=rm
-LibUtils                -options INSTDIR=<Install$Dir>.Library.Unix  COMPONENT=rmdir
+Where                   -options INSTDIR=<Install$Dir>.Library.Acorn
+canonical               -options INSTDIR=<Install$Dir>.Library.Build
+X                       -options INSTDIR=<Install$Dir>.Library.Misc
+df                      -options INSTDIR=<Install$Dir>.Library.Unix
+du                      -options INSTDIR=<Install$Dir>.Library.Unix
+pwd                     -options INSTDIR=<Install$Dir>.Library.Unix
+rm                      -options INSTDIR=<Install$Dir>.Library.Unix
+rmdir                   -options INSTDIR=<Install$Dir>.Library.Unix
 
 #
 # Targets - RiscOS/Library/Acorn
@@ -128,7 +128,7 @@ stripdepnd              -options INSTDIR=<Install$Dir>.Library.Build
 TarExtend               -options INSTDIR=<Install$Dir>.Library.Build
 tokenise                -options INSTDIR=<Install$Dir>.Library.Build
 Translate               -options INSTDIR=<Install$Dir>.Library.Build
-Do                       -options INSTDIR=<Install$Dir>.Library.Build COMPONENT=do TARGET=
+Do                      -options INSTDIR=<Install$Dir>.Library.Build COMPONENT=do TARGET=
 
 #
 # Targets - RiscOS/Library/GNU

@@ -173,6 +173,10 @@
 ;; 26-Mar-98  0.87 RML Added Ursula service call table.
 ;;----------------------------------------------------------------------------
 
+ [ :LNOT: :DEF: NVMe
+        GBLL    NVMe
+NVMe    SETL    {FALSE}
+ ]
  [ :LNOT: :DEF: SCSI
         GBLL    SCSI
 SCSI    SETL    {FALSE}
@@ -208,6 +212,9 @@ Module_BaseAddr
         GET     Hdr:Proc
         GET     Hdr:MsgTrans
         GET     Hdr:MsgMenus
+      [ NVMe
+        GET     Hdr:NVMeFS
+      |
       [ SDFS
         GET     Hdr:SDFS
       |
@@ -215,6 +222,7 @@ Module_BaseAddr
         GET     Hdr:SCSIFS
       |
         GET     Hdr:ADFS
+      ]
       ]
       ]
         GET     Hdr:Territory
@@ -252,6 +260,11 @@ DragsToIconBar  SETL    {TRUE}
                 GBLS    SWIPrefix
                 GBLS    FSTitle
                 GBLA    FSNumber
+ [ NVMe
+SWIPrefix       SETS    "NVMeFS"
+FSTitle         SETS    "NVMe"
+FSNumber        SETA    fsnumber_NVMeFS
+ |
  [ SDFS
 SWIPrefix       SETS    "SDFS"
 FSTitle         SETS    "SDFS"
@@ -265,6 +278,7 @@ FSNumber        SETA    fsnumber_SCSIFS
 SWIPrefix       SETS    "ADFS"
 FSTitle         SETS    "ADFS"
 FSNumber        SETA    fsnumber_adfs
+ ]
  ]
  ]
 
@@ -388,7 +402,7 @@ bryoffset       *       64
 
 shareoptions_share     *    1:SHL:0      ; for sparrow
 
- [ :LNOT: SDFS
+ [ :LNOT: (SDFS :LOR: NVMe)
  [ SCSI
 ; +++++++++++ SCSIFiler CMOS
 
@@ -626,6 +640,10 @@ PathDefault     DCB     "Resources:$$.Resources.$FSTitle.Filer."
 
       [ standalone
 ResourceFSFiles
+      [ NVMe
+        ResourceFile    $MergedMsgs,        Resources.NVMeFiler.Messages
+        ResourceFile    LocalRes:Templates, Resources.NVMeFiler.Templates
+      |
       [ SDFS
         ResourceFile    $MergedMsgs,             Resources.SDFSFiler.Messages
         ResourceFile    Resources.SDFS.<UserIF>, Resources.SDFSFiler.Sprites
@@ -639,6 +657,7 @@ ResourceFSFiles
       |
         ResourceFile    $MergedMsgs,        Resources.ADFSFiler.Messages
         ResourceFile    LocalRes:Templates, Resources.ADFSFiler.Templates
+      ]
       ]
       ]
         DCD 0
@@ -668,7 +687,7 @@ Desktop_$FSTitle.Filer_Help
 
 Desktop_$FSTitle.Filer_Syntax  DCB   "Syntax: *Desktop_"       ; drop through!
  |
- [ SCSI :LOR: SDFS
+ [ SCSI :LOR: SDFS :LOR: NVMe
 Desktop_$FSTitle.Filer_Help          DCB     "HSFLDSK", 0
 Desktop_$FSTitle.Filer_Syntax        DCB     "SSFLDSK", 0
  |
@@ -1200,6 +1219,10 @@ ADFSFiler_Start ROUT
         BEQ     Abort
       ]
 
+      [ NVMe
+        ADRL    R1,str_templatefile_nvme
+        SWI     XWimp_OpenTemplate
+      |
       [ SDFS
         ADRL    R1,str_templatefile_sdfs
         SWI     XWimp_OpenTemplate
@@ -1213,6 +1236,7 @@ ADFSFiler_Start ROUT
       |
         ADRL    R1,str_templatefile
         SWI     XWimp_OpenTemplate
+      ]
       ]
       ]
         BVS     ErrorAbort
@@ -1542,7 +1566,7 @@ update_menu_iconbar
         BICNE   r14, r14, #is_shaded
         STR     r14, m_floppydisc+m_headersize+mi_size*mo_fl_dismount+mi_iconflags
         LDR     r14, m_floppydisc+m_headersize+mi_size*mo_fl_format+mi_iconflags
-      [ SCSI :LOR: SDFS ; always shade the format item
+      [ SCSI :LOR: SDFS :LOR: NVMe ; always shade the format item
         ORR     r14, r14, #is_shaded
       |
         ORREQ   r14, r14, #is_shaded
@@ -1550,7 +1574,7 @@ update_menu_iconbar
       ]
         STR     r14, m_floppydisc+m_headersize+mi_size*mo_fl_format+mi_iconflags
         LDR     r14, m_floppydisc+m_headersize+mi_size*mo_fl_backup+mi_iconflags
-      [ SCSI :LOR: SDFS ; always shade the backup item
+      [ SCSI :LOR: SDFS :LOR: NVMe ; always shade the backup item
         ORR     r14, r14, #is_shaded
       |
         ORREQ   r14, r14, #is_shaded
@@ -1640,14 +1664,14 @@ update_menu_iconbar
         TEQ     r8, #4                          ; Only have CMOS for SCSI drive 4
         BEQ     %FT03
       ]
-      [ SCSI :LOR: SDFS
+      [ SCSI :LOR: SDFS :LOR: NVMe
         ; Shade share
         LDR     r14, m_floppydisc+m_headersize+mi_size*mo_fl_share+mi_iconflags
         ORR     r14, r14, #is_shaded
         STR     r14, m_floppydisc+m_headersize+mi_size*mo_fl_share+mi_iconflags
       ]
 03
-      [ :LNOT: SDFS
+      [ :LNOT: (SDFS :LOR: NVMe)
         BL      scan_CMOS                        ; check current state of CMOS
       ]
         EXIT
@@ -2120,7 +2144,7 @@ go_fl_free
         EXIT
 
 go_fl_share     ; Tick the entry
-     [ :LNOT: SDFS
+     [ :LNOT: (SDFS :LOR: NVMe)
         LDR     r4, [r2], #4
         CMP     r4, #mo_fl_notsh             ; check if 'not shared' has being selected
         BEQ     unset_share
@@ -2178,7 +2202,7 @@ dismountit_byname       Entry "r1"
         SWI     XOS_CLI
         EXIT
 
- [ :LNOT: SDFS
+ [ :LNOT: (SDFS :LOR: NVMe)
 
 ; set share options (protected/unprotected)
 
@@ -2702,7 +2726,7 @@ adfsCMOS_Pbit7   *   2_10000000
  ]
 
 
- ] ; :LNOT: SDFS
+ ] ; :LNOT: (SDFS :LOR: NVMe)
 
 
 ; A couple of procedure to tick and check sharedisc submenu
@@ -3207,13 +3231,13 @@ AddToIconBar Entry "r1-r3, r5"
         SWIPL   XWimp_DeleteIcon
         ADD     sp, sp, #8
 
- [ :LNOT: SDFS
+ [ :LNOT: (SDFS :LOR: NVMe)
         BL      call_share              ; check if S/P bits in CMOS are set
  ]
 
         EXIT
 
- [ :LNOT: SDFS
+ [ :LNOT: (SDFS :LOR: NVMe)
 
 ; If S bit is set in CMOS, then call ShareD_CreateShare with the set option (protected/unprotected)
 call_share      EntryS
@@ -3699,6 +3723,10 @@ SendHelpMessage
 ;       [r1..] = message, terminated by 0
 ;       r2 = size of string, including the terminator
 
+ [ NVMe
+str_messagefile       DCB "NVMeFiler:Messages", 0
+str_templatefile_nvme DCB "NVMeFiler:Templates", 0
+ |
  [ SDFS
 str_messagefile       DCB "SDFSFiler:Messages", 0
 str_templatefile_sdfs DCB "SDFSFiler:Templates", 0
@@ -3710,6 +3738,7 @@ str_templatefile_scsi DCB "SCSIFiler:Templates", 0
 str_messagefile DCB     "ADFSFiler:Messages", 0
  ]
 str_templatefile DCB     "ADFSFiler:Templates", 0
+ ]
  ]
                 ALIGN
 
@@ -4038,7 +4067,7 @@ BuildFormatMenu ROUT
 
 10
 
-      [ :LNOT: SCSI :LAND: :LNOT: SDFS
+      [ :LNOT: (SCSI :LOR: SDFS :LOR: NVMe)
 ; Check if we want to grey it out
         Push    "r0-r11"
         LDR     R11,[r0,#EnumFormats_DiscFormatSWI]

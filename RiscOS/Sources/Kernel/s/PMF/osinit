@@ -147,15 +147,11 @@ InitHostedDAs
         ; RAMDisc
         MOV     r1, #ChangeDyn_RamFS    ; Area number
         MOV     r3, #-1                 ; Base address dynamic
-      [ PVSys > 0
-        MOV     r4, #AreaFlags_RAMDisc  ; Area flags
-      |
         ARM_read_ID r4
         AND     r4, r4, #&F000
         CMP     r4, #&A000
         MOVEQ   r4, #AreaFlags_RAMDisc_SA ; Area flags, if StrongARM  (introduced for Ursula)
         MOVNE   r4, #AreaFlags_RAMDisc  ; Area flags
-      ]
       [ PMPRAMFS
         MOV     r5, #PMPRAMFS_Size*4096
         ORR     r4, r4, #DynAreaFlags_PMP
@@ -178,7 +174,7 @@ InitHostedDAs
         BL      GetConfiguredSize       ; in: r0 = CMOS address, out: r2 = size
         MOVS    r1, r2
         MOV     r0, #ChangeDyn_RamFS
-        KSWINE  XOS_ChangeDynamicArea
+        SWINE   XOS_ChangeDynamicArea
       ]
 
         ; FontArea
@@ -277,7 +273,10 @@ ReadCMOSDefaults
         LDR     R11, =ZeroPage+KeyWorkSpace
         BL      UpdateLEDs
 
+<<<<<<< port
  [ PagedMemory
+=======
+>>>>>>> rool
         MOV     R0, #SystemSpeedCMOS
         BL      Read
         TST     R0, #&20                ; Cache off when b5 set
@@ -286,7 +285,6 @@ ReadCMOSDefaults
         LDREQ   R1, =MMUC_I + MMUC_C + MMUC_W
         MOV     R0, #MMUCReason_ModifyControl
         BL      MMUControlSub
- ]
 
         BL      Read_Configd_MonitorType
         LDR     r1, =ZeroPage+VduDriverWorkSpace+CurrentMonitorType ; set current to default
@@ -318,12 +316,12 @@ PostInit ROUT
         Push    R14
         BYTEWS  WsPtr
 
-        KSWI    XPortable_ReadFeatures
+        SWI     XPortable_ReadFeatures
         BVC     %FT01
 
         MOV     R0, #0
         MOV     R1, #0
-        KSWI    XPortable_Speed         ; attempt to make the portable go fast!
+        SWI     XPortable_Speed         ; attempt to make the portable go fast!
         MOVVC   R1, #PortableFeature_Speed
         MOVVS   R1, #0
 01

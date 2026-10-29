@@ -26,16 +26,16 @@
 #include "swis.h"
 
 
-#include "const.h"
-#include "macros.h"
-#include "debug.h"
-#include "mem.h"
-#include "messages.h"
-#include "slist.h"
+#include "tboxlibint/const.h"
+#include "tboxlibint/macros.h"
+#include "tboxlibint/debug.h"
+#include "tboxlibint/mem.h"
+#include "tboxlibint/messages.h"
+#include "tboxlibint/slist.h"
 
-#include "objects/toolbox.h"
-#include "objects/DCS.h"
-#include "objects/quit.h"
+#include "tboxlibint/objects/toolbox.h"
+#include "tboxlibint/objects/DCS.h"
+#include "tboxlibint/objects/Quit.h"
 
 #include "object.h"
 #include "events.h"

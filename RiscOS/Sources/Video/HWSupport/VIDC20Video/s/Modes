@@ -182,6 +182,7 @@ GV_SetMode ROUT
         ADD     sp, sp, #PrepTableSize
         MOV     r4, #0                  ; Claim
         Pull    "r0-r3, r5, pc"
+        LTORG
 
 GV_VetMode ROUT
         ; => r0 = VIDC Type 3 mode list
@@ -321,6 +322,7 @@ GV_VetMode ROUT
 90
         MOV     r4, #0                  ; Claim
         Pull    "r1-r3,r5-r8, pc"
+        LTORG
 
 BandwidthCheck
         ; => r0 = VIDC Type 3 mode list
@@ -395,7 +397,7 @@ CalculateVCO
 05
         ; Use VCLK/RCLK
         SUB     sp, sp, #BestVCOValuesStack
-        MOV     r12, #-1                ; Smallest error for values in or out of VCO range
+        MOV     r10, #-1                ; Smallest error for values in or out of VCO range
         MOV     r11, #-1                ; Smallest error for values in VCO range
         STR     r11, BestDInRange
         STR     r11, BestVInRange
@@ -459,7 +461,7 @@ CalculateVCO
         RSBS    r14, r6, r1, LSL #fpshf ; r14 = min-this, if this<min
         SUBCC   r14, r6, r2, LSL #fpshf ; else r14 = this-max, ie r14 = how much this is outside range
 
-        CMP     r7, r12
+        CMP     r7, r10
         BHI     %FT50                   ; Worse than the best case for in or out of VCO range, so ignore
         BCC     %FT45                   ; Is definitely better than the best case for in or out
 
@@ -467,17 +469,23 @@ CalculateVCO
         CMP     r14, r9
         BCS     %FT50                   ; Not lower error, so skip
 45
-        MOV     r12, r7
+        MOV     r10, r7
         STR     r3, BestDInOrOutOfRange
         STR     r4, BestRInOrOutOfRange
         STR     r8, BestVInOrOutOfRange
         STR     r14, BestRangeError
 50
-      [ :LNOT: DontUseVCO               ; If we don't use the VCO, R has to be 1
+        ; Check if we can use the VCO
+        LDR     r6, DevDesc             ; Get the device specific word that the HAL sent us
+        LDR     r6, [r6, #HALDevice_VDUDeviceSpecificField]
+        TST     r6, #VDUVIDC20DeviceSpecific_DontUseVCO
+        BNE     %FT55                   ; Don't use VCO, so R has to be 1
+
+        ; VCO is allowed, try next value of R4
         ADD     r4, r4, #1
         CMP     r4, #16                 ; R goes from 2 to 16 (was 2 to 64)
         BLS     %BT15
-      ]
+55
         ADD     r3, r3, #1
         CMP     r3, #8                  ; D goes from 1 to 8
         BLS     %BT10
@@ -512,6 +520,7 @@ CalculateVCO
 
         ADD     sp, sp, #BestVCOValuesStack
         Pull    "r4-r12, pc"
+        LTORG
 
 CalculateFIFO
         ; => r0 = VIDC Type 3 mode list

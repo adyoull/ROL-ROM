@@ -12,15 +12,17 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-/*
-*  Lan Manager client
-*
-*  Attr.C --  RISCOS file-type subsystem
-*
-*  Versions
-*  18-08-94 INH Original
-*
-*/
+/* Attr.c - RISC OS file-type subsystem.
+ *
+ * On 8.3 shares the wire format has no place for RISC OS load/exec/type metadata, so we keep a
+ * per-directory side-file called "RISCOS.EA" containing one record per leaf.  Reads and writes
+ * here cache and update that file.
+ *
+ * On long-name shares the filetype is folded into the leaf's ",ttt" suffix and
+ * Xlt_SplitLeafnameX2 handles encode/decode directly - the .EA mechanism is bypassed entirely.
+ * Every external in this file therefore branches on SMB_IsLongNameFS() at the top, so on
+ * long-name shares most of these functions are effectively no-ops.
+ */
 
 /* System includes */
 
@@ -29,7 +31,6 @@
 #include <string.h>
 #include "kernel.h"
 #include "swis.h"
-#include "Interface/MimeMap.h"
 #include "Global/FileTypes.h"
 
 /* Our includes */
@@ -45,76 +46,77 @@
 
 /* "Default" filetype logic ------------------------------------- */
 
-/* This is used when the file-type logic can't provide
-   RISCOS attributes for the given filename (e.g. when they're
-   DOS files, or someone's deleted the RISCOS.EA file).
-*/
+/* Fallback type-from-extension table for 8.3 shares when neither OmniFiler nor MimeMap recognise
+ * the leaf.  Tiny by design - if neither of the previous two helpers can resolve a common
+ * extension, this is the last-resort guess.
+ */
 
-struct ext_type
-{
+struct ext_type {
   char *ext;
-  int   type;
+  int type;
 };
 
-static const struct ext_type FTypes[] =
-{
-  { "TXT", 0xFFF },  /* Text */
-  { "C",   0xFFF },
-  { "H",   0xFFF },
-  { "ASM", 0xFFF },
-  { "JPG", 0xC85 },  /* JPEG */
-  { "PS",  0xFF5 },  /* Postscript */
-  { NULL,  0     }
+static const struct ext_type FTypes[] = {
+    {"TXT", 0xFFF}, // Text
+    {"C",   0xFFF},
+    {"H",   0xFFF},
+    {"ASM", 0xFFF},
+    {"JPG", 0xC85}, // JPEG
+    {"PS",  0xFF5}, // Postscript
+    {NULL,  0    }
 };
 
 /* ---------------- */
 
-static void GetDefaultType ( char *leafname, RISCOS_ATTRIBS *ra )
-{
+/* Set the filetype field of `ra->loadaddr` from a leaf's extension or the configured default.
+ *
+ * Tries three sources in order of preference: OmniFiler's ConvertClientToAcorn SWI (handles
+ * complex DOS->RO type mappings), MimeMap_Translate on the bare extension, then the small static
+ * FTypes table as a last resort.  Falls back to LM_Vars.default_type when nothing matches.
+ *
+ * Parameters:
+ *   leafname  DOS-form leaf, or NULL/empty for the bare default
+ *   ra        RISC OS attribute block; only the filetype field of loadaddr is updated
+ */
+static void GetDefaultType(char *leafname, RISCOS_ATTRIBS *ra) {
   const struct ext_type *pET;
   int ftype;
-  _kernel_swi_regs rset ;
+  uint32_t mm_type = 0;
+  char *ext;
+
+  if (leafname == NULL || leafname[0] == '\0') {
+    ra->loadaddr = (ra->loadaddr & 0xFFF000FF) | (LM_Vars.default_type << 8);
+    return;
+  }
 
   /* See if OmniFiler can help us */
 
-  if ( Omni_GetDefaultType(leafname, &ftype) == OK )
-  {
-    debug2("Omni gave default type %X for '%s'\n", ftype, leafname );
-    ra->loadaddr = (ra->loadaddr & 0xFFF000FF) |
-                   ((ftype << 8) & 0x000FFF00);
+  if (Omni_GetDefaultType(leafname, &ftype) == OK) {
+    vdebug("Omni gave default type %X for \"%s\"\n", ftype, leafname);
+    ra->loadaddr = (ra->loadaddr & 0xFFF000FF) | ((ftype << 8) & 0x000FFF00);
     return;
   }
 
-  leafname = strchr(leafname, '.');
-  if ( leafname == NULL )  /* No extension */
-  {
-    debug2("Assuming filetype %03x for '%s' due to no suffix\n", LM_Vars.default_type, leafname );
-    ra->loadaddr = (ra->loadaddr & 0xFFF000FF) |
-                   (LM_Vars.default_type << 8);
+  ext = strchr(leafname, '.');
+  if (ext == NULL) { // No extension
+    vdebug("Assuming filetype %03x due to no suffix\n", LM_Vars.default_type);
+    ra->loadaddr = (ra->loadaddr & 0xFFF000FF) | (LM_Vars.default_type << 8);
     return;
   }
 
-  leafname++;  /* Skip '.' */
+  ext++; // Skip '.'
 
   /* Have a look in the mimemap */
-  rset.r[0] = MMM_TYPE_DOT_EXTN;
-  rset.r[1] = (int)leafname;
-  rset.r[2] = MMM_TYPE_RISCOS;
-  if (_kernel_swi(MimeMap_Translate, &rset, &rset) == NULL)
-  {
-    ra->loadaddr = (ra->loadaddr & 0xFFF000FF) |
-                   (rset.r[3] << 8);
-    debug2("Mimemap gave type %X for '%s'\n", rset.r[3], leafname );
+  if (Xlt_TypeForExtension(ext, &mm_type)) {
+    ra->loadaddr = (ra->loadaddr & 0xFFF000FF) | (mm_type << 8);
+    vdebug("Mimemap gave type %X for \"%s\"\n", (int)mm_type, ext);
     return;
   }
 
   /* Look through the feable small table */
-  for ( pET = FTypes; pET->ext != NULL; pET++ )
-  {
-    if ( strcmp ( pET->ext, leafname ) == 0 )
-    {
-      ra->loadaddr = (ra->loadaddr & 0xFFF000FF) |
-                     (pET->type << 8);
+  for (pET = FTypes; pET->ext != NULL; pET++) {
+    if (strcmp(pET->ext, ext) == 0) {
+      ra->loadaddr = (ra->loadaddr & 0xFFF000FF) | (pET->type << 8);
       return;
     }
   }
@@ -122,44 +124,38 @@ static void GetDefaultType ( char *leafname, RISCOS_ATTRIBS *ra )
 
 /* Attribute-file logic --------------------------- */
 
-/* We keep RISCOS attributes in a file "RISCOS.EA" in each
-   directory. This consists of one or more 'ATTR_REC'
-   structures as defined below.
-*/
+/* We keep RISCOS attributes in a file "RISCOS.EA" in each directory.
+ *
+ * This consists of one or more 'ATTR_REC' structures as defined below.
+ */
 
-#define ATTR_FILENAME  "RISCOS.EA"
+#define ATTR_FILENAME "RISCOS.EA"
 
-typedef struct
-{
-  char           name[16];
+typedef struct {
+  char name[16];
   RISCOS_ATTRIBS attr;
-}
-  ATTR_REC;
+} ATTR_REC;
 
 #define ATTR_REC_SIZE sizeof(ATTR_REC)
 
+#define SEARCH_FAILED (-2) // SearchFileForEntry could not read the attributes file
 
-/* We also keep a cache of the attributes file, to avoid
-   continual network traffic when reading a whole directory.
-*/
+/* We also keep a cache of the attributes file, to avoid continual network traffic when reading a whole directory. */
 
 #define CACHE_SIZE 128
 
-/* This is set so that typically a whole RISCOS directory's
-   worth (77 files) can be kept in the cache.
-   13/6/96: change from 80 to 128 so that it's a whole number of
-   disk sectors.
-*/
+/* Sized so that a typical RISC OS directory's worth (77 files) fits in the cache, and so that the cache is a whole
+ * number of disk sectors (128 entries x sizeof(ATTR_REC)).
+ */
 
-static char     AttrFileName[DOS_NAME_LEN];
-                               /* Name of file for which AttrCache
-                                  holds entries */
+static char AttrFileName[DOS_NAME_LEN];
+/* Name of file for which AttrCache holds entries */
 static ATTR_REC AttrCache[CACHE_SIZE];
-static int      AttrCacheLen;  /* Number of valid entries in cache */
-static int      AttrCacheStart; /* Offset (in records) of first
+static int AttrCacheLen;   /* Number of valid entries in cache */
+static int AttrCacheStart; /* Offset (in records) of first
                                    record in cache */
 
-static bool     AttrAllInCache; /* This is set if the entire attrib file
+static bool AttrAllInCache; /* This is set if the entire attrib file
                                 is held in the cache, or if there is no
                                 attrib. file. This cuts out a lot of
                                 network activity when it is set. */
@@ -169,318 +165,362 @@ static char AttrLeafName[LEAFNAME_SIZE];
 
 /* ---------------------- */
 
-/* SetFileName makes sure AttrFileName is the name of the
-   attribute file for the file name given. If this involves
-   a change to AttrFileName, the cache is invalidated.
-
-   The name should always be in upper-case (as supplied by
-   the Xlate conversion functions) to ensure the match works.
-*/
-
-static err_t SetFileName ( char *name )
-{
+/* Point AttrFileName at the RISCOS.EA file alongside `name`, invalidating the cache if it moves.
+ *
+ * The cache is keyed by the .EA file's path; a path change means the cached records belong to a
+ * different directory and must be flushed.  AttrLeafName captures the requested leaf (uppercased
+ * for the case-insensitive match against on-disk records, which are also stored uppercased).
+ *
+ * Parameters:
+ *   name  full DOS path; the leaf portion identifies the file whose attributes we want
+ *
+ * Returns: OK on success, EBADNAME if `name` has no '\\' separator.
+ */
+static err_t SetFileName(char *name) {
   char *tmp;
-  int path_len;  /* Length of file's pathname */
+  int path_len; // Length of file's pathname
 
-  tmp = strrchr(name, '\\'); /* Get pathname */
-  if ( tmp == NULL )         /* Shouldn't actually happen! */
+  tmp = strrchr(name, '\\'); // Get pathname
+  if (tmp == NULL) {         // Shouldn't actually happen!
     return EBADNAME;
+  }
 
-  strcpyn_upper ( AttrLeafName, tmp+1, LEAFNAME_SIZE );
-  path_len = (tmp-name)+1; /* Length including last '\' */
+  /* Uppercase the leaf for case-insensitive matches against on-disk records. */
+  strcpyn_upper(AttrLeafName, tmp + 1, LEAFNAME_SIZE);
+  path_len = (tmp - name) + 1; // Length including last '\'
 
-  if ( strncmp ( AttrFileName, name, path_len ) == 0 &&
-       strcmp ( AttrFileName+path_len, ATTR_FILENAME ) == 0
-     )
-    return OK;  /* Still in cache! */
+  /* Refuse a directory path so long that composing <dir>RISCOS.EA would overrun AttrFileName - this also
+   * bounds the strncmp cache probe below, which reads path_len bytes of AttrFileName. */
+  if ((size_t)path_len + strlen(ATTR_FILENAME) + 1u > sizeof(AttrFileName)) {
+    return EBADNAME;
+  }
 
-  AttrCacheLen=0;  /* Invalidate cache */
+  /* Same directory's .EA file as last time?  Cache contents remain valid. */
+  if (strncmp(AttrFileName, name, path_len) == 0 && strcmp(AttrFileName + path_len, ATTR_FILENAME) == 0) {
+    return OK; // Still in cache!
+  }
+
+  AttrCacheLen = 0; // Invalidate cache
   AttrAllInCache = false;
 
-  /* Form filename */
-  strncpy ( AttrFileName, name, path_len );
-  strcpy ( AttrFileName+path_len, ATTR_FILENAME );
+  /* New directory: compose <dir>\RISCOS.EA and remember it for the next call. */
+  strncpy(AttrFileName, name, path_len);
+  strcpy(AttrFileName + path_len, ATTR_FILENAME);
   return OK;
 }
 
-
-
 /* ----------------------------------------- */
 
-static int GetEntryPos ( char *name )
-{
+/* Scan the in-memory AttrCache linearly for a matching leafname.
+ *
+ * The first-char fast-out keeps the common no-match cheap; the strcmp is only paid when the
+ * leading byte matches.
+ *
+ * Parameters:
+ *   name  uppercase leafname to search for
+ *
+ * Returns: cache slot index in [0, AttrCacheLen), or -1 if not found.
+ */
+static int GetEntryPos(char *name) {
   int i;
-  char ch = name[0];   /* Used as speedup */
+  char ch = name[0]; // Used as speedup
 
-  for ( i=0; i<AttrCacheLen; i++ )
-    if ( ch == AttrCache[i].name[0] &&
-         strcmp ( name, AttrCache[i].name ) == 0 )
+  for (i = 0; i < AttrCacheLen; i++) {
+    if (ch == AttrCache[i].name[0] && strcmp(name, AttrCache[i].name) == 0) {
       return i;
+    }
+  }
 
   return -1;
 }
 
+/* Terminate the name of each of the first `count` records read into AttrCache.
+ *
+ * The records come straight from the RISCOS.EA file on the server, and a corrupt or hostile file need not hold a NUL in each
+ * name field, yet the names are compared and formatted as strings.  A name this module writes is at most LEAFNAME_SIZE - 1
+ * characters, so the byte overwritten is already its terminator or padding.
+ */
+static void TerminateRecordNames(int count) {
+  int i;
+
+  for (i = 0; i < count; i++) {
+    AttrCache[i].name[sizeof(AttrCache[i].name) - 1u] = '\0';
+  }
+}
 
 /* ----------------------------- */
 
-static int SearchFileForEntry ( int FH, char *name )
-{
+/* Page the RISCOS.EA file through the cache, scanning each window for a matching leafname.
+ *
+ * Each iteration reads up to CACHE_SIZE records into AttrCache and checks them via GetEntryPos.
+ * If a short read comes back from the first chunk, the whole file fits and AttrAllInCache is set
+ * so subsequent lookups can skip the wire entirely.
+ *
+ * Parameters:
+ *   FH    SMB file handle for the open RISCOS.EA file
+ *   name  uppercase leafname to search for
+ *
+ * Returns: in-cache slot index of the match, -1 if the leafname wasn't found, or SEARCH_FAILED if the file could not be read.
+ */
+static int SearchFileForEntry(int FH, char *name) {
   uint len;
-  int  pos;
+  int pos;
   AttrCacheStart = 0;
   AttrAllInCache = false;
 
-  while(1)
-  {
+  while (1) {
+    /* Read one cache-window's worth of records starting at the current file offset.  A failed read must not pass for the end
+     * of the file, or the records not read would count as absent.
+     */
     len = 0;
-    SMB_Read ( FH, AttrCacheStart*ATTR_REC_SIZE,
-                     CACHE_SIZE * ATTR_REC_SIZE,
-               (BYTE *)AttrCache, &len );
+    if (SMB_Read(FH, AttrCacheStart * ATTR_REC_SIZE, CACHE_SIZE * ATTR_REC_SIZE, (uint8_t *)AttrCache, &len) != OK) {
+      AttrCacheLen = 0;
+      return SEARCH_FAILED;
+    }
 
     AttrCacheLen = len / ATTR_REC_SIZE;
+    TerminateRecordNames(AttrCacheLen);
 
-    if ( AttrCacheStart == 0 && AttrCacheLen < CACHE_SIZE )
+    /* First window was short: whole file fits, so we can skip the file on subsequent lookups. */
+    if (AttrCacheStart == 0 && AttrCacheLen < CACHE_SIZE) {
       AttrAllInCache = true;
+    }
 
+    /* Found it in this window - return the in-cache slot index for the caller to dereference. */
     pos = GetEntryPos(name);
-    if ( pos >= 0 )
+    if (pos >= 0) {
       return pos;
+    }
 
-    if ( AttrCacheLen < CACHE_SIZE ) /* No more file */
-       return -1;
+    if (AttrCacheLen < CACHE_SIZE) { // No more file
+      return -1;
+    }
 
-    AttrCacheStart+= AttrCacheLen;
+    AttrCacheStart += AttrCacheLen;
   }
 }
 
 /* --------------------------- */
 
-static bool CacheEmpty (void)
-{
+/* Test whether every record in the cache window has its name field zeroed.
+ *
+ * Used by Attr_DeleteInfo to decide whether a tombstoned record leaves the whole cache window
+ * empty - if so, the window can be compacted out of the file rather than left as dead weight.
+ *
+ * Returns: true if all AttrCacheLen records have an empty name; false otherwise.
+ */
+static bool CacheEmpty(void) {
   int i;
-  for ( i=0; i<AttrCacheLen; i++)
-  {
-    if (AttrCache[i].name[0] != 0)
+  for (i = 0; i < AttrCacheLen; i++) {
+    if (AttrCache[i].name[0] != 0) {
       return false;
+    }
   }
   return true;
 }
 
 /* --------------------------- */
 
-static void FileDataMove( int FH, uint from, uint to )
-{
-  /* ONLY WORKS IF FROM > TO */
+/* Slide bytes in an open file leftwards (compact), then truncate to the new length.
+ *
+ * Used by Attr_DeleteInfo to compact a tombstoned cache window out of the .EA file when every
+ * record in the window has become empty.  Reads each chunk into AttrCache and writes it back at
+ * the lower offset; once the source runs dry, truncates the file to `to`.  ONLY VALID when
+ * from > to - a no-op otherwise.
+ *
+ * Side-effect: AttrCacheLen is overwritten and AttrAllInCache is cleared, since the cache no
+ * longer reflects any particular file window.
+ *
+ * Parameters:
+ *   FH    SMB file handle for the open .EA file
+ *   from  source offset (must be > to)
+ *   to    destination offset
+ */
+static void FileDataMove(int FH, uint from, uint to) {
   uint req_len, len;
 
-  if (from <= to) return;
+  /* Guard against caller using us as a no-op or a right-shift (which would corrupt the file). */
+  if (from <= to) {
+    return;
+  }
   req_len = from - to;
 
-  do
-  {
+  /* Slide chunks down using AttrCache as scratch; loop exits on the first short read (EOF). */
+  do {
     len = 0;
 
-    SMB_Read ( FH, from, req_len, (BYTE *)AttrCache, &len );
-    if ( len != 0 )
-      SMB_Write ( FH, to, len, (BYTE *)AttrCache, NULL );
+    /* A failed read leaves the rest of the file where it is, rather than truncating it away. */
+    if (SMB_Read(FH, from, req_len, (uint8_t *)AttrCache, &len) != OK) {
+      AttrCacheLen = 0;
+      AttrAllInCache = false;
+      return;
+    }
+    if (len != 0) {
+      SMB_Write(FH, to, len, (uint8_t *)AttrCache, NULL);
+    }
 
     from += len;
     to += len;
-  }
-    while ( len == req_len );
+  } while (len == req_len);
 
-  SMB_Truncate ( FH, to );
+  /* New EOF is the write head; AttrCache no longer matches any particular file window. */
+  SMB_Truncate(FH, to);
   AttrCacheLen = len / ATTR_REC_SIZE;
-  AttrAllInCache = false;  /* Can't be sure, so assume not! */
+  TerminateRecordNames(AttrCacheLen);
+  AttrAllInCache = false; // Can't be sure, so assume not!
 }
 
 /* ------------------------------------------------------ */
 
-/* This routine determines which of the saved attributes are
-   read back from the RISCOS.EA file, and which are still
-   generated by converting from DOS.
-*/
-
-static void InsertAttribs ( RISCOS_ATTRIBS *src, RISCOS_ATTRIBS *dst )
-{
-  if ( (src->loadaddr & 0xFFF00000) != 0xFFF00000 )
-  {
+/* Selectively overlay saved attributes onto a DOS-derived attribute block.
+ *
+ * The .EA file can store either a full load/exec pair (for files with absolute load addresses, no
+ * datestamp) or only a filetype embedded in the load address (for normally-typed files).  The
+ * top-nibble check distinguishes: 0xFFF means "this is a date/type stamp" so only the filetype
+ * field is overlaid (preserving the DOS-derived date); otherwise the saved load/exec wholesale
+ * replaces the destination.
+ *
+ * Parameters:
+ *   src  saved attributes from the .EA file
+ *   dst  destination block already populated with DOS-derived date+attr; mutated in place
+ */
+static void InsertAttribs(RISCOS_ATTRIBS *src, RISCOS_ATTRIBS *dst) {
+  if ((src->loadaddr & 0xFFF00000) != 0xFFF00000) {
     /* If it's a load/exec address rather than time/date stamp */
     dst->loadaddr = src->loadaddr;
     dst->execaddr = src->execaddr;
-  }
-  else
-  {
+  } else {
     /* Preserve time & date stamp given by DOS */
-    dst->loadaddr = (dst->loadaddr & 0xFFF000FF) |
-                    (src->loadaddr & 0x000FFF00);
+    dst->loadaddr = (dst->loadaddr & 0xFFF000FF) | (src->loadaddr & 0x000FFF00);
   }
 }
 
 /* Attr_InvalidateDrive() --------------------------------- */
 
-/* Called when the meaning of a drive letter changes, so that
-   we can invalidate the cache.
-*/
-
-void Attr_InvalidateDrive( char drvletter )
-{
-  (void) drvletter; /* Ignore it */
-  AttrCacheLen=0;  /* Invalidate cache */
+void Attr_InvalidateDrive(char drvletter) {
+  UNUSED(drvletter);
+  AttrCacheLen = 0;
   AttrAllInCache = false;
   AttrFileName[0] = 0;
 }
 
 /* Attr_GetInfo() ----------------------------------------- */
 
-/*
-   This attempts to fill in the RISCOS_ATTRIBS structure
-   for the file given in 'filename'. As a convenience to the
-   'read-directory' routine, it allows the leaf name to be passed
-   in separately.
-*/
-
-#ifdef LONGNAMES
-static err_t Attr_GetInfoX2 ( char *filename, char *leafname,
-      RISCOS_ATTRIBS *pRA )
-{
+/* Long-name share fast path for Attr_GetInfo.
+ *
+ * On long-name shares the filetype lives in the leaf's ",ttt" suffix - hand the leaf
+ * to Xlt_SplitLeafnameX2 and we're done.  A failure to split means "no explicit type
+ * suffix" and the caller's load address already carries whatever Xlt_CnvDOStoRO derived from the
+ * date, which is the right answer.
+ *
+ * Parameters:
+ *   filename  full DOS path (used when leafname is NULL)
+ *   leafname  bare leaf, or NULL to derive it from filename
+ *   pRA       RISCOS_ATTRIBS to update with the decoded filetype
+ *
+ * Returns: OK always.
+ */
+static err_t Attr_GetInfoX2(char *filename, char *leafname, RISCOS_ATTRIBS *pRA) {
   char *lastcomma;
-  if (Xlt_SplitLeafnameX2 ( (leafname != NULL) ? leafname : filename, pRA, &lastcomma ) != OK) {
-    /* Something asked using a RISC OS name.  Need to do a lookup
-     * for the file.
-     */
-    //GetDefaultType ( leafname, pRA );
-    //return EATTRIBREAD;
-  }
+  (void)Xlt_SplitLeafnameX2((leafname != NULL) ? leafname : filename, pRA, &lastcomma);
   return OK;
 }
-#endif
 
-err_t Attr_GetInfo ( char *filename, char *leafname,
-      RISCOS_ATTRIBS *pRA )
-{
-  int Attr_FH;  /* File handle for attrib file */
+err_t Attr_GetInfo(char *filename, char *leafname, RISCOS_ATTRIBS *pRA) {
+  int Attr_FH; // File handle for attrib file
   int pos;
   DOS_ATTRIBS da;
 
-#ifdef LONGNAMES
-  if (SMB_IsLongNameFS(filename))
-    return Attr_GetInfoX2 ( filename, leafname, pRA );
-#endif
-
-  if ( SetFileName(filename) != OK )
-    return EBADNAME;
-
-  if ( leafname != NULL )
-    strcpyn_upper(AttrLeafName, leafname, LEAFNAME_SIZE);
-
-  /* Is it already in cache? */
-
-  pos = GetEntryPos(AttrLeafName);
-  if ( pos >= 0 )
-    goto got_pos;
-
-  if ( AttrAllInCache )
-    goto get_failed;
-
-  /* Else, try to read from file */
-
-  if ( SMB_Open ( MODE_RD, AttrFileName, &da, &Attr_FH, NULL ) == OK )
-  {
-    pos = SearchFileForEntry ( Attr_FH, AttrLeafName );
-    SMB_Close (Attr_FH, &da);
-
-    if ( pos >= 0 )
-      goto got_pos;
+  /* Long-name shares carry the type in the leaf suffix; no .EA side file involved. */
+  if (SMB_IsLongNameFS(filename)) {
+    return Attr_GetInfoX2(filename, leafname, pRA);
   }
-  else
-  {
+
+  /* Set up the cache key from the path; if the caller pre-extracted the leaf, prefer that
+   * (avoids re-parsing the trailing component).
+   */
+  if (SetFileName(filename) != OK) {
+    return EBADNAME;
+  }
+
+  if (leafname != NULL) {
+    strcpyn_upper(AttrLeafName, leafname, LEAFNAME_SIZE);
+  }
+
+  /* Hit in the in-memory window: jump straight to the overlay step. */
+  pos = GetEntryPos(AttrLeafName);
+  if (pos >= 0) {
+    goto got_pos;
+  }
+
+  /* Whole file already mapped and the leaf wasn't there - no point reopening. */
+  if (AttrAllInCache) {
+    goto get_failed;
+  }
+
+  /* Cache miss with the file not fully mapped: page through .EA looking for the leaf. */
+  if (SMB_Open(MODE_RD, AttrFileName, &da, &Attr_FH, NULL) == OK) {
+    pos = SearchFileForEntry(Attr_FH, AttrLeafName);
+    SMB_Close(Attr_FH, &da);
+
+    if (pos >= 0) {
+      goto got_pos;
+    }
+  } else {
+    /* No .EA file at all - record "nothing to find" so the next call doesn't reopen. */
     AttrCacheLen = 0;
     AttrAllInCache = true;
   }
 
 get_failed:
-  GetDefaultType ( AttrLeafName, pRA );
+  GetDefaultType(AttrLeafName, pRA);
   return EATTRIBREAD;
 
 got_pos:
-  InsertAttribs ( &AttrCache[pos].attr, pRA );
-
+  InsertAttribs(&AttrCache[pos].attr, pRA);
 
   return OK;
 }
 
-/* Note:
-
-   This particular technique will leave behind data in the
-   attrib. cache after the file has been closed. Potentially,
-   another user could then change the contents of the attrib
-   file, and when the cache is next used it will have stale data
-   in. I don't think this is too much of a problem, however,
-   as most actions will flush the cache, and updates to type
-   information are relatively infrequent.
-
-*/
-
 /* ------------------------------------------ */
 
-/* For the 'Delete' and 'Set' calls, we do not make use of data
-   in the cache, as it is potentially stale and the consequences
-   of using it are more severe.
-
-   'Delete' works as follows:
-
-   First, the block of the .EA file containing the record to be
-   deleted is read into the cache. If no such record exists, we
-   finish now. The record is then deleted by writing zeros over
-   its 'name' field: this change is written back to disk.
-   However, if all the entries in this cache block now contain
-   zeroed names, the file is compacted by removing the whole
-   cache block from the file.
-*/
-
-err_t Attr_DeleteInfo ( char *pathname )
-{
-  int Attr_FH;  /* File handle for attrib file */
+err_t Attr_DeleteInfo(char *pathname) {
+  int Attr_FH; // File handle for attrib file
   int pos;
   DOS_ATTRIBS da;
 
-#ifdef LONGNAMES
-  if (SMB_IsLongNameFS(pathname))
+  if (SMB_IsLongNameFS(pathname)) {
     return OK;
-#endif
+  }
 
-  if ( SetFileName(pathname) != OK )
+  if (SetFileName(pathname) != OK) {
     return EBADNAME;
+  }
 
   AttrAllInCache = false;
 
   /* Try to read/write the file */
 
-  if ( SMB_Open ( MODE_RDWR, AttrFileName, &da, &Attr_FH, NULL ) != OK )
+  if (SMB_Open(MODE_RDWR, AttrFileName, &da, &Attr_FH, NULL) != OK) {
     return EATTRIBWRITE;
+  }
 
   /* Find position of entry */
 
-  pos = SearchFileForEntry ( Attr_FH, AttrLeafName );
+  pos = SearchFileForEntry(Attr_FH, AttrLeafName);
 
-  if ( pos < 0 ) /* Can't find it: don't worry! */
+  if (pos < 0) { // Can't find it: don't worry!
     goto close_file;
+  }
 
   /* Found entry: zero it out */
 
   AttrCache[pos].name[0] = 0;
 
-  if ( !CacheEmpty() )   /* Just update this one */
-  {
-    SMB_Write ( Attr_FH, (AttrCacheStart+pos)*ATTR_REC_SIZE,
-                 ATTR_REC_SIZE,
-               (BYTE *)&AttrCache[pos], NULL );
-  }
-  else
-  {
-    FileDataMove ( Attr_FH, (AttrCacheStart+AttrCacheLen) * ATTR_REC_SIZE,
-                        AttrCacheStart * ATTR_REC_SIZE );
+  if (!CacheEmpty()) { // Update only this one
+    SMB_Write(Attr_FH, (AttrCacheStart + pos) * ATTR_REC_SIZE, ATTR_REC_SIZE, (uint8_t *)&AttrCache[pos], NULL);
+  } else {
+    FileDataMove(Attr_FH, (AttrCacheStart + AttrCacheLen) * ATTR_REC_SIZE, AttrCacheStart * ATTR_REC_SIZE);
   }
 
 close_file:
@@ -490,114 +530,101 @@ close_file:
 
 /* ---------------------- */
 
-/* Attr_SetInfo():
-
-   Saves the RISCOS attribs for a given file. If the attrib. file
-   doesn't exist it is created, & the new data is written to the
-   end. Otherwise, we search through the file looking for a 'free'
-   slot (with a 0 byte at the start of 'name'), which is filled
-   in.
-*/
-extern err_t Attr_SetInfo ( char *pathname, RISCOS_ATTRIBS *pRA )
-{
+extern err_t Attr_SetInfo(char *pathname, RISCOS_ATTRIBS *pRA) {
   err_t err;
-  int Attr_FH;  /* File handle for attrib file */
+  int Attr_FH; // File handle for attrib file
   int pos;
   DOS_ATTRIBS da;
 
-  debug1("SetInfo for '%s'\n", pathname);
+  debug("SetInfo for \"%s\"\n", pathname);
 
-#ifdef LONGNAMES
-  /* Wonderfully enough, we don't actually need an implementation
-   * of this at all!
-   */
-  if (SMB_IsLongNameFS(pathname))
+  /* Wonderfully enough, we don't actually need an implementation of this at all! */
+  if (SMB_IsLongNameFS(pathname)) {
     return OK;
-#endif
+  }
 
-
-  if ( SetFileName(pathname) != OK )
+  if (SetFileName(pathname) != OK) {
     return EBADNAME;
+  }
 
   AttrAllInCache = false;
 
   /* Try to read/write the file */
 
-  err = SMB_Open ( MODE_RDWR, AttrFileName, &da, &Attr_FH, NULL );
+  err = SMB_Open(MODE_RDWR, AttrFileName, &da, &Attr_FH, NULL);
 
-  if ( err == OK )   /* File exists */
+  if (err == OK) // File exists
   {
     /* Look for existing entry - if there is one, amend it */
-    pos = SearchFileForEntry ( Attr_FH, AttrLeafName );
-    if ( pos >= 0 )
-    {
-      debug0("Found existing entry");
+    pos = SearchFileForEntry(Attr_FH, AttrLeafName);
+    if (pos == SEARCH_FAILED) {
+      goto read_failed;
+    }
+    if (pos >= 0) {
+      debug("Found existing entry");
       goto write_new;
     }
 
     /* Look for free entry - if there is one, use it */
-    pos = GetEntryPos ( "" );
-    if ( pos >= 0 )
-    {
-      debug0("Found in-cache free entry");
+    pos = GetEntryPos("");
+    if (pos >= 0) {
+      debug("Found in-cache free entry");
       goto write_new;
     }
 
-    pos = SearchFileForEntry ( Attr_FH, "" );
-    if ( pos >= 0 )
-    {
-      debug0("Found file free entry");
+    pos = SearchFileForEntry(Attr_FH, "");
+    if (pos == SEARCH_FAILED) {
+      goto read_failed;
+    }
+    if (pos >= 0) {
+      debug("Found file free entry");
       goto write_new;
     }
 
     /* Else, add new entry */
 
-    if ( AttrCacheLen == CACHE_SIZE )
-    {
-      debug0("Adding new block to file");
+    if (AttrCacheLen == CACHE_SIZE) {
+      debug("Adding new block to file");
       pos = 0;
       AttrCacheStart += AttrCacheLen;
       AttrCacheLen = 1;
-    }
-    else
-    {
-      debug0("Extending file");
+    } else {
+      debug("Extending file");
       pos = AttrCacheLen;
       AttrCacheLen++;
     }
     goto write_new;
-  }
-  /* If attrib file doesn't exist, create one */
-  else if ( err == EFILENOTFOUND )
-  {
+  } else if (err == EFILENOTFOUND) { // If attrib file doesn't exist, create one
     da.utime = 0;
     da.attr = ATTR_HID | ATTR_NORM | ATTR_ARC;
     da.length = 0;
-    err = SMB_Create ( AttrFileName, &da, &Attr_FH );
-    debug1("Create attr file, res %d\n", err);
-    if ( err == OK )
-    {
-      AttrCacheStart = 0;   /* Write new info at beginning of file */
+    err = SMB_Create(AttrFileName, &da, &Attr_FH);
+    debug("Create attr file, res %d\n", err);
+    if (err == OK) {
+      AttrCacheStart = 0; // Write new info at beginning of file
       AttrCacheLen = 1;
       pos = 0;
       goto write_new;
     }
+  } else {
+    debug("Open \"%s\" gave error %d\n", AttrFileName, err);
   }
-  else
-    debug2("Open '%s' gave error %d\n", AttrFileName, err);
 
   /* All attempts have failed! */
   return EATTRIBWRITE;
 
+read_failed:
+  /* Without the records, a new entry could land on one in use. */
+  SMB_Close(Attr_FH, &da);
+  return EATTRIBWRITE;
+
 write_new:
-  debug2(" - new entry at base %d pos %d", AttrCacheStart, pos );
+  debug(" - new entry at base %d pos %d", AttrCacheStart, pos);
   AttrAllInCache = false;
   strcpy(AttrCache[pos].name, AttrLeafName);
   AttrCache[pos].attr = *pRA;
 
-  SMB_Write ( Attr_FH, (AttrCacheStart+pos)*ATTR_REC_SIZE,
-                 ATTR_REC_SIZE,
-               (BYTE *)&AttrCache[pos], NULL );
+  SMB_Write(Attr_FH, (AttrCacheStart + pos) * ATTR_REC_SIZE, ATTR_REC_SIZE, (uint8_t *)&AttrCache[pos], NULL);
 
   SMB_Close(Attr_FH, &da);
   return OK;
@@ -605,65 +632,62 @@ write_new:
 
 /* ---------------------------------- */
 
-/* This will remove the RISCOS.EA file from the given
-   dir if it's effectively redundant. It's called before
-   a 'delete directory' command, to make sure it doesn't
-   fail because the RISCOS.EA file is still there!
+/* Set AttrFileName to dirname\leaf.
+ *
+ * Parameters:
+ *   dirname  DOS directory path
+ *   leaf     leaf name to append
+ *
+ * Returns: true if the whole path fitted; false if it was cut short, when AttrFileName must not be used.
+ */
+static bool MakeAttrFileName(const char *dirname, const char *leaf) {
+  int n = snprintf(AttrFileName, sizeof(AttrFileName), "%s\\%s", dirname, leaf);
 
-   It works as follows: we read through RISCOS.EA, to see
-   if any of the files it refers to actually exist. If
-   none do, RISCOS.EA is deleted.
+  return n >= 0 && (size_t)n < sizeof(AttrFileName);
+}
 
-   Note that we use the 'AttrFileName' buffer for this;
-   we clear it after use, because its must stay in step
-   with the contents of the cache, as checked by
-   SetFileName().
-*/
-
-void Attr_CheckEmptyDir (char *dirname)
-{
-  int  i, FH;
+void Attr_CheckEmptyDir(char *dirname) {
+  int i, FH;
   uint pos, len;
   DOS_ATTRIBS da, da2;
 
   AttrAllInCache = false;
   AttrCacheLen = 0;
 
-#ifdef LONGNAMES
-  /* Shouldn't be any RISCOS.EA file present - user must delete it if
-   * there is one - we're not hiding it away on long filename shares
+  /* Shouldn't be any RISCOS.EA file present - user must delete it if there is one - we're not hiding it away on long filename
+   * shares
    */
-  if (SMB_IsLongNameFS(dirname))
+  if (SMB_IsLongNameFS(dirname)) {
     return;
-#endif
+  }
 
   /* Open Attr file */
 
-  sprintf ( AttrFileName, "%s\\%s", dirname, ATTR_FILENAME );
-
-  if ( SMB_Open ( MODE_RD, AttrFileName, &da, &FH, NULL ) != OK )
+  if (!MakeAttrFileName(dirname, ATTR_FILENAME) || SMB_Open(MODE_RD, AttrFileName, &da, &FH, NULL) != OK) {
+    AttrFileName[0] = 0;
     return;
+  }
 
   pos = 0;
 
-  do
-  {
+  do {
     len = 0;
-    SMB_Read ( FH, pos*ATTR_REC_SIZE,
-                     CACHE_SIZE * ATTR_REC_SIZE,
-               (BYTE *)AttrCache, &len );
+    if (SMB_Read(FH, pos * ATTR_REC_SIZE, CACHE_SIZE * ATTR_REC_SIZE, (uint8_t *)AttrCache, &len) != OK) {
+      SMB_Close(FH, &da); // Records not read cannot be shown unused, so keep the file
+      AttrFileName[0] = 0;
+      return;
+    }
 
     len /= ATTR_REC_SIZE;
+    TerminateRecordNames((int)len);
 
-    /* Try to find a file which exists */
-    for ( i=0; i<len; i++ )
-    {
-      if ( AttrCache[i].name[0] != 0 )
-      {
-        sprintf ( AttrFileName, "%s\\%s", dirname, AttrCache[i].name );
-        if (SMB_GetAttribs ( AttrFileName, &da2 ) == OK )
-        {
-          SMB_Close ( FH, &da );
+    /* Try to find a file which exists, counting one that cannot be checked (including a path too long to name) as
+     * existing.
+     */
+    for (i = 0; i < len; i++) {
+      if (AttrCache[i].name[0] != 0) {
+        if (!MakeAttrFileName(dirname, AttrCache[i].name) || SMB_GetAttribs(AttrFileName, &da2) != EFILENOTFOUND) {
+          SMB_Close(FH, &da);
           AttrFileName[0] = 0;
           return;
         }
@@ -671,20 +695,17 @@ void Attr_CheckEmptyDir (char *dirname)
     }
 
     pos += len;
-  }
-    while ( len == CACHE_SIZE );
+  } while (len == CACHE_SIZE);
 
   /* If it doesn't, delete the attrib file */
 
-  SMB_Close ( FH, &da );
-  sprintf ( AttrFileName, "%s\\%s", dirname, ATTR_FILENAME );
-  debug1("Deleting %s", AttrFileName);
+  SMB_Close(FH, &da);
+  (void)MakeAttrFileName(dirname, ATTR_FILENAME); // Fitted when the file was opened above
+  debug("Deleting \"%s\"\n", AttrFileName);
 
   da.utime = 0;
-  da.attr  = 0;  /* Reset hidden attribute */
-  SMB_SetAttribs ( AttrFileName, &da );
-  SMB_Delete ( AttrFileName );
+  da.attr = 0; // Reset hidden attribute
+  SMB_SetAttribs(AttrFileName, &da);
+  SMB_Delete(AttrFileName, false);
   AttrFileName[0] = 0;
 }
-
-

@@ -36,18 +36,21 @@ PntM9:Sprite and name,Full sprite details|Using desktop colours
 PntMA:Misc,Save,Paint,Edit,>Zoom,Grid F1
 PntMB:Save
 PntMC:>Sprite   F3,>PNG,>JPEG,>Palette ^F3
-PntMD:>Select ECF,Select colour|Show colours ^‹F1,Show tools    ^F1|Small colours,>Edit palette
+PntMD:>Select ECF,Select colour,>SeePntMR|Show colours ^‹F1,Show tools    ^F1
 PntME:Edit
-PntMF:Flip vertically    F2,Flip horizontally ‹F2,Rotate             ^R,Scale x            F4,Scale y           ‹F4,Shear              ^H,>Adjust size        ^S|>Insert columns     F5,>Insert rows        F6,>Delete columns    ‹F5,>Delete rows       ‹F6|Mask,Palette
+PntMF:Flip vertically    F2,Flip horizontally ‹F2,Rotate             ^R,Scale x            F4,Scale y           ‹F4,Shear              ^H|>Insert columns     F5,>Insert rows        F6,>Delete columns    ‹F5,>Delete rows       ‹F6|>Adjust size        ^S,>Adjust resolution  ^D,Adjust mask,Adjust palette
 PntMG:Rotate
 PntMH:Grid
 PntMI:>Info,Snapshot...,Choices...,Quit
 PntMJ:Factor
 PntMK:Misc
-PntML:>Info,>Sprite|>Print PRINT
+PntML:>Info,>Sprite,New view,>Print PRINT
 PntMM:Misc
 PntMN:>Info,>File,Sort by name,Sort by size
 PntMO:Show,Colour
+PntMP:Colours
+PntMQ:Small size,>SeePntMR
+PntMR:Edit colour %s
 PntF1:SpriteFile
 PntF2:This sprite file has been modified
 PntF3:Sprite file '%s' has been modified
@@ -78,23 +81,25 @@ PntTJ:Insert text
 PntTK:Spray can
 PntTL:Use sprite as brush
 PntW1:  Sprite file window
-PntW21:%d by %d
-PntW22:? by ?
-PntW23:mode %d
+PntW21:%s by %s
+PntW22:mode %s at %s DPI
+PntW23:%s bytes
 PntW24:%s colours
-PntW3:has old style palette
+PntW25:%s, %s
 PntW3a:has palette
-PntW4:no palette
-PntW5:has mask
-PntW6:no mask
+PntW3b:no palette
+PntW3c:full 256 palette
+PntW3d:partial palette
+PntW4a:has mask
+PntW4b:no mask
+PntW4c:8bpp alpha mask
+PntW4d:%dbpp alpha channel
 PntW7:"%.12s" Colours
 PntW8:Edit colour
 PntW9:not present
 PntWA:Printer in use
 PntWB:Mode
 PntWC:Colours
-PntWD:has alpha mask
-PntWE:has alpha channel
 PntWF:"%.12s" Background Colour
 PntWG:Editing the current artist-friendly palette requires rearranging the sprite image data. Choose Rearrange to proceed, or Default to use a standard palette without changing the image data.
 PntWH:Cannot save Paint choices
@@ -122,6 +127,9 @@ PntGI:8bpp Alpha
 PntGJ:RISC OS 3.6
 PntGrS:Show above 4:1
 PntGrO:Off
+FSys:System Font
+FPts:pt
+FPxs:px
 NEWCOL0:2 colours
 NEWCOL1:4 colours
 NEWCOL2:16 colours
@@ -136,8 +144,8 @@ NEWPAL2:Greyscale
 NEWPAL3:|64 (fixed)
 NEWPAL4:16 (fixed)
 NEWTRA0:None
-NEWTRA1:Simple mask
-NEWTRA2:Alpha mask
+NEWTRA1:Simple
+NEWTRA2:Alpha
 NEWTRA3:Alpha channel
 
 # Export default values
@@ -153,8 +161,8 @@ PntH5:\TPaint application, an editor for sprite files.|MA sprite file contains o
 PntH6:This is a colour \w.|M\Schoose the colour to use on the associated sprite.
 PntH7:Use this \w to create a sprite.|MFill in the appropriate fields and click OK.
 PntH76:This tick-box controls whether the new sprite has a transparency mask.
-PntH7k:This writable field specifies the sprite name, which must be different from the name of other sprites in the file.
-PntH7h:This numeric writable field controls the width of the sprite (in pixels).
+PntH7h:This writable field specifies the sprite name, which must be different from the name of other sprites in the file.
+PntH7k:This numeric writable field controls the width of the sprite (in pixels).
 PntH7m:This numeric writable field controls the height of the sprite (in pixels).
 PntH7a/PntH7b/PntH7c:These radio buttons control the horizontal resolution (in dots per inch) of the new sprite.
 PntH7d/PntH7e/PntH7f:These radio buttons control the vertical resolution (in dots per inch) of the new sprite.
@@ -177,6 +185,9 @@ PntHH:Escape
 PntHI:\Tselected foreground colour.|M\Sshow this sprite's colour selector \w.|MClick \a to show the tool \w.|MDrag the icon right to swap the foreground and background colours.
 PntHJ:\Tselected background colour.|M\Sshow this sprite's colour selector \w or a background colour chooser.|MClick \a to show the tool \w.|MDrag the icon left to swap the foreground and background colours.
 PntHK:This dialogue box asks you to choose whether you want the sprite's palette arranged in an artist-friendly order or the RISC OS default order.|MChoosing the default order may improve performance but will rearrange the colours \w.
+PntHL:Use this \w to change the horizontal and vertical resolution of this sprite.|MClick \s on the Adjust button to set this new resolution.
+PntHL3/PntHL4/PntHL5:These radio buttons control the horizontal resolution (in dots per inch) of this sprite.
+PntHL6/PntHL7/PntHL8:These radio buttons control the vertical resolution (in dots per inch) of this sprite.
 PntHT1:\Sset or clear individual pixels in a sprite \w.
 PntHT2:\Suse the spray can.|MWritable icons will appear at the bottom of the toolbox to allow the spray density and radius to be set.
 PntHT3:\Suse another sprite as a paintbrush on the current one.|MA writable icon will appear at the bottom of the toolbox: enter the name of the brush into it.
@@ -193,7 +204,7 @@ PntHTD:\Sreplace one colour with another.|MClick \s in the sprite \w and the sel
 PntHTE:\Spaint outline circles.|MTo paint each circle, click \s at its centre and then at a point on the edge.
 PntHTF:\Spaint ellipse outlines.|MTo paint each ellipse, click \s at its centre, at a point that gives the width at the centre, and at a point on the edge.
 PntHTG:\Spaint circular arcs.|MTo paint each arc click \s at the circle centre, and at the start and end of the arc.
-PntHTH:\Spaint text, using the system font.|MEnter the desired text in the writable icon that appears when this tool is selected, then click \s in a sprite \w to paint the text.
+PntHTH:\Spaint text.|MEnter the desired text in the writable icon that appears when this tool is selected, choose a font, then click \s in a sprite \w to paint the text.
 PntHTI:\Spaint filled circles.|MTo paint each circle, click \s at its centre and then at a point on the edge.
 PntHTJ:\Spaint filled ellipses.|MTo paint each ellipse, click \s at its centre, at a point that gives the width at the centre, and at a point on the edge.
 PntHTK:\Spaint circle segments.|MTo paint each segment click \s at the circle centre, and at the start and end of the segment.
@@ -204,8 +215,8 @@ PntHTO:\SAND the current colour with the colour found when plotted.
 PntHTP:\SEOR the current colour with the colour found when plotted.
 PntHTQ:\Tbrush pane. Click \s on a brush to use it. Drag a sprite here to make a new brush.
 NEWCOLH0/NEWCOLH1/NEWCOLH2/NEWCOLH3/NEWCOLH4/NEWCOLH5/NEWCOLH6/NEWCOLH7:\Sselect the required number of colours.
-NEWPALH0/NEWPALH1/NEWPALH2/NEWPALH3/NEWPALH4:\Sselect the required palette type.
-NEWTRAH0/NEWTRAH1/NEWTRAH2/NEWTRAH3:\Sselect the required transparency mask type.
+NEWPALH0/NEWPALH1/NEWPALH2/NEWPALH3/NEWPALH4/EDIT3d0/EDIT3d1/EDIT3d2/EDIT3d3/EDIT3c4:\Sselect the required palette type.
+NEWTRAH0/NEWTRAH1/NEWTRAH2/NEWTRAH3/EDIT3c0/EDIT3c1/EDIT3c2/EDIT3c3:\Sselect the required transparency mask type.
 ICONB0/FILER00/EDIT00:\Rsee information on Paint.
 ICONB1:\Scapture part of the screen as a sprite.
 ICONB2:\Schange Paint's configuration.
@@ -229,7 +240,8 @@ FILER35:\Sto paste the clipboard contents into this file.
 FILER36:\Rchange the name of this sprite.
 FILER37:\Sdelete this sprite.
 FILER3b/EDIT01:\Ropen a box showing information about this sprite.
-FILER3c/EDIT02:\Ropen a box which will enable you to print this sprite.
+EDIT02:\Sopen another view onto this sprite.
+FILER3c/EDIT03:\Ropen a dialogue from which you can print this sprite.
 FILER4:\Rcreate a sprite.
 EDIT1:\Rsave this sprite.
 EDIT10/FILER38:\Ropen a save box to save the sprite, separately from the rest of the sprite file.
@@ -238,11 +250,10 @@ EDIT12/FILER3a:\Ropen a save box to export the sprite as a JPEG format image.
 EDIT13:\Ropen a save box, to save this sprite's palette as a Palette file.
 EDIT2:\Rcontrol the colours and tools used during painting.
 EDIT20:\Rpaint with simple dither (Extended Colour Fill) patterns.
-EDIT21:\Sselect the colour that was under the pointer when the menu was opened.
-EDIT22:\Sshow the colour selector \w for this sprite. This is used to set the colours used when painting.
-EDIT23:\Sshow the toolbox \w, which is used to select painting tools (paint brush, spray can etc).
-EDIT24:\Stoggle the colour selector \w's size. The small display is particularly useful for 256-colour sprites.
-EDIT25:\Rchange the colours of the palette (this option will be greyed out if your sprite does not have an editable palette).
+EDIT21:\Suse the pixel under the pointer when the menu was opened as the foreground colour.
+EDIT22/COLM1:\Rchange the colours of the palette (this option will be greyed out if the colour is not editable, or the sprite has no palette).
+EDIT23:\Sshow the colour selector \w for this sprite. This is used to set the colours used when painting.
+EDIT24:\Sshow the toolbox \w, which is used to select painting tools (paint brush, spray can etc).
 EDIT3:\Rperform various operations on the whole sprite.
 EDIT30:\Sflip this sprite vertically.
 EDIT31:\Sflip this sprite horizontally.
@@ -250,16 +261,18 @@ EDIT32:\Rrotate this sprite.
 EDIT33:\Rstretch this sprite horizontally.
 EDIT34:\Rstretch this sprite vertically.
 EDIT35:\Rshear this sprite.
-EDIT36:\Rchange the physical size (number of rows and columns) of this sprite.
-EDIT37:\Rinsert columns of pixels into this sprite, at the position you were pointing at when you pressed MENU.
-EDIT38:\Rinsert rows of pixels into this sprite, at the position you were pointing at when you pressed MENU.
-EDIT39:\Rdelete columns of pixels from this sprite, at the position you were pointing at when you pressed MENU.
-EDIT3a:\Rdelete rows of pixels from this sprite, at the position you were pointing at when you pressed MENU.
-EDIT3b:\Sadd or remove a mask from this sprite.|MA mask uses more memory but allows the use of the 'transparent' colour, which will be added to the colour selected \w.
-EDIT3c:\Sadd or remove a palette from this sprite. If a sprite has no palette, the screen palette colours are used.
+EDIT36:\Rinsert columns of pixels into this sprite, at the position you were pointing at when you pressed MENU.
+EDIT37:\Rinsert rows of pixels into this sprite, at the position you were pointing at when you pressed MENU.
+EDIT38:\Rdelete columns of pixels from this sprite, at the position you were pointing at when you pressed MENU.
+EDIT39:\Rdelete rows of pixels from this sprite, at the position you were pointing at when you pressed MENU.
+EDIT3a:\Rchange the physical size (number of rows and columns) of this sprite.
+EDIT3b:\Rchange the horizontal and vertical resolution of this sprite.
+EDIT3c:\Radd or remove a mask from this sprite.|MA mask uses more memory but allows the use of the 'transparent' colour, which will be added to the colour selected \w.
+EDIT3d:\Radd or remove a palette from this sprite. If a sprite has no palette, the screen palette colours are used.
 EDIT4:\Rzoom in on this sprite.
 EDIT5:\Sturn the grid on or off (indicated by a tick).|M\Rset the colour of the grid.|MThe grid only appears when you are zoomed in by 4:1 or more.
 INFO:This \w displays information about Paint.
+COLM0:\Stoggle the colour selector \w's size. The small display is particularly useful for 256-colour sprites.
 SAVEAS:Either drag \s from the file icon to a directory display, or fill in the name of a file and click \s on OK, to save as a sprite file.
 DBOXTCOL:Either drag \s on the sliders, or fill in the values for red, green and blue, or click \s on a coloured icon, or click \s on the arrows, and click \s on OK, to use the colour on the central icon.
 MAGNIFIER/CHOYe/CHOYf:Either fill in the numerator and denominator, or click \s on the arrows, to use the given zoom factor.

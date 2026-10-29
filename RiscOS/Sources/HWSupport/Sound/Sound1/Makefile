@@ -26,9 +26,8 @@ COMPONENT = SoundChannels
 TARGET    = Sound1
 HELPSRC   = HelpSrc
 TOKHELPSRC= ${TOKENSOURCE}
-RESFSDIR  = ${RESDIR}.SoundChann
+RESFSDIR  = ${RESDIR}${SEP}SoundChann
 
-include StdTools
 include AAsmModule
 
 # Dynamic dependencies:

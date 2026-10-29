@@ -549,14 +549,12 @@ BOOL txtmisc_paraend(txt t, txt_index i) {
   };
 }
 
-#ifndef UROM
 BOOL txtmisc_parastart(txt t, txt_index i) {
   if (i == 0) return TRUE;
   if (txtmisc_paraend(t, i-1)) return TRUE;
   if (i == 1) return FALSE;
   return (txtmisc_paraend(t, i-2));
 }
-#endif
 
 #ifndef UROM
 txt_index txtmisc_bop(txt t, txt_index i) {

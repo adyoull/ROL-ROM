@@ -60,11 +60,6 @@
 #include "netinet/if_ether.h"
 #endif
 
-#ifdef NS
-#include "netns/ns.h"
-#include "netns/ns_if.h"
-#endif
-
 #ifdef	ISO
 #include <netiso/iso.h>
 #include <netiso/iso_var.h>
@@ -167,7 +162,6 @@ looutput(ifp, m, dst, rt)
 	switch (dst->sa_family) {
 	case AF_INET:
 	case AF_IPX:
-	case AF_NS:
 	case AF_ISO:
 	case AF_APPLETALK:
 		break;
@@ -268,12 +262,6 @@ if_simloop(ifp, m, dst, hlen)
 	case AF_IPX:
 		ifq = &ipxintrq;
 		isr = NETISR_IPX;
-		break;
-#endif
-#ifdef NS
-	case AF_NS:
-		ifq = &nsintrq;
-		isr = NETISR_NS;
 		break;
 #endif
 #ifdef ISO

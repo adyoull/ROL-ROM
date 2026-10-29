@@ -206,6 +206,7 @@ SFLRTRU:Syntax: *Filer_Truncation [-LargeIconDisplay <OS units>] [-SmallIconDisp
 SFLROPT:Syntax: *Filer_Options <schalter> 
 SFLRLAY:Syntax: *Filer_Layout [-LargeIcons | -SmallIcons | -FullInfo] [-SortByName | -SortByType | -SortBySize | -SortByDate] [-ReverseSort] [-NumericalSort] 
 SFLRDCH:Syntax: *Filer_DClickHold <Zeit in Zentelsekunden (cs)> 
+SFLRVIS:Syntax: *Filer_Visibility [-IncludeOS|-ExcludeOS] 
 SFLRDFL:Syntax: *Desktop_Filer 
 
 #{Token0=Filer_OpenDir}
@@ -224,5 +225,7 @@ HFLROPT:*Filer_Options legt Standardoptionen für Fileroperationen fest.Schalte
 HFLRLAY:*Filer_Layout legt das Standardlayout der Verzeichnisanzeige fest. 
 #{Token0=Filer_DClickHold}
 HFLRDCH:*Filer_DClickHold legt die erforderliche Haltezeit für den zweiten Klick eines Doppelklicks fest. 
+#{Token0=Filer_Visibility}
+HFLRDCH:*Filer_Visibility legt die sichtbarkeit des speziellen Verzeichnissen. 
 #{Token0=Desktop_Filer}
 HFLRDFL:Der Filer ist das Dateimanagement-Werkzeug des RISC-OS-Schreibtischs.Verwenden Sie nicht *Desktop_Filer, sondern *Desktop. 

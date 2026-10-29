@@ -394,9 +394,7 @@ void cnp_drag_poll_response(wimp_eventstr *e)
 
 { /*We received a userdrag event code. See if we need to act.*/
   wimp_mousestr mouse;
-  wimp_w source_w = current_drag_op.window->handle;
 
-  e=e; /*Stops the compiler warning*/
   wimp_get_point_info (&mouse);
 
   current_drag_op.drag_finished=TRUE;
@@ -407,7 +405,7 @@ void cnp_drag_poll_response(wimp_eventstr *e)
   { /*We have a source window.  Are we going to the same window or different?*/
     /*If same, then we do nothing*/
 
-    if (source_w != mouse.w)
+    if (current_drag_op.window->handle != mouse.w)
     { /*If different, then export may be needed*/
       main_window *destwin;
       if (cnp_drag_window_to_mainwindow(mouse.w, &destwin))

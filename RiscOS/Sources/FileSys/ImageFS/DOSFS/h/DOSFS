@@ -70,7 +70,7 @@ extern FILEhand *FILE_list ;
 /* DOS disc type descriptions */
 
 typedef struct DOSdiscinfo {
-/* format identifier      */ char *idtext;
+/* format identifier      */ const char *idtext;
 /* format table entry     */ byte findex;
 /* show in format menu?   */ byte in_menu;
 /* The following used for constructing boot block: */

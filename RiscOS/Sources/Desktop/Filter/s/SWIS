@@ -25,7 +25,7 @@ Filter_SWIdecode
         ADDCC   PC,PC,R14,ASL #2                ; go!
 swijporg
         Push    "R4"
-        ADR     R0,ErrorBlock_BadSWI
+        ADR     R0,ErrorBlock_NoSuchSWI
         ADRL    R4,Title
         BL      MsgTrans_ErrorLookup
         Pull    "R4,PC"
@@ -46,10 +46,7 @@ swijptable
 endswijptable
 maxnewswi   *   (endswijptable-swijptable)/4
 
-ErrorBlock_BadSWI
-        DCD     0
-        DCB     "BadSWI", 0
-        ALIGN
+        MakeInternatErrorBlock NoSuchSWI,,BadSWI
 
 Filter_SWInames
         DCB     "Filter",0                ; prefix
@@ -504,10 +501,7 @@ SWIFilter_RegisterRectFilter
         Pull    "r0-r3,LR"
         RETURNVS
 
-ErrorBlock_UnknownFilter
-        DCD    0
-        DCB    "UnkF",0
-        ALIGN
+        MakeInternatErrorBlock UnknownFilter,,UnkF
 
 ;;--------------------------------------------------------------------------
 ;; Filter_RegisterCopyFilter

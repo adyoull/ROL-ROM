@@ -28,8 +28,6 @@ origin
         GET     hdr:ListOpts
         GET     hdr:Macros
         GET     hdr:System
-        GET     hdr:Machine.<Machine>
-        GET     hdr:CPU.Arch
         GET     hdr:CMOS
         GET     hdr:ModHand
         GET     hdr:Proc
@@ -52,9 +50,10 @@ origin
         GET     hdr:FileTypes
         GET     hdr:Territory
         GET     hdr:Internatio
-        GET     hdr:NDRDebug
+        GET     hdr:NdrDebug
         GET     hdr:PublicWS
-        GET     hdr:hostfs
+        GET     hdr:HostFS
+        GET     hdr:ResourceFS
 
         GET     VersionASM
 

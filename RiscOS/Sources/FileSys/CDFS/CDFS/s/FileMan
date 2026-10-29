@@ -222,7 +222,7 @@ OpenFile ROUT      ;  see page 973
 
         LDR     R1, verytemporary       ; file handle
 
-        MOV     R2, #FSBUFFERSIZE       ; size of buffer that FileSwitch should use
+        LDR     R2, fsbuffersize        ; size of buffer that FileSwitch should use
 
         LDR     R3, temp1               ; file extent
 

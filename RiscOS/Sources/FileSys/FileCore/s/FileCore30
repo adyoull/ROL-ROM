@@ -793,7 +793,7 @@ ReadTimeDate
         LDRVCB  R7,[R1,#4]
         MOVVS   R8,#-1
         MOVVS   R7,#&FF
-        LDR     LR,=Data_LoadAddr
+        LDR     LR,=&FFF00000 :OR: (FileType_Data :SHL: 8)
         ORR     R7,R7,LR
         ADDS    SP,SP,#8        ; clear V
  [ Debug9

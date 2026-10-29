@@ -25,4 +25,6 @@ extern _kernel_oserror *xosheap_free(void *heap, void *p);
 extern _kernel_oserror *xosheap_realloc(void *heap, void *p, int by, void **newp);
 extern _kernel_oserror *xosheap_resize(void *heap, int by);
 extern _kernel_oserror *xosheap_read_size(void *heap, void *p, size_t *size);
+extern _kernel_oserror *xosmodule_alloc(int size, void **newp);
 extern _kernel_oserror *xosmodule_realloc(void *p, int by, void **newp);
+extern _kernel_oserror *xosmodule_free(void *p);

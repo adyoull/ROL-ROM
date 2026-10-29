@@ -58,14 +58,18 @@ typedef enum {                     /* window flag set */
   wimp_REAL_COLOURS = 0x000000400, /* use real window colours. */
   wimp_BACK_WINDOW = 0x000000800,  /* this window is a background window. */
   wimp_HOT_KEYS = 0x000001000,     /* generate events for 'hot keys' */
-
+  wimp_WON_SCREEN = 0x2000,        /* window forced to stay on screen (3.10+) */
+  wimp_WIGNORE_H_SIZE = 0x4000,    /* ignore right extent when resizing (3.10+) */
+  wimp_WIGNORE_V_SIZE = 0x8000,    /* ignore bottom extent when resizing (3.10+) */
   wimp_WOPEN  = 0x00010000,        /* window is open */
   wimp_WTOP   = 0x00020000,        /* window is on top (not covered) */
   wimp_WFULL  = 0x00040000,        /* window is full size */
   wimp_WCLICK_TOGGLE = 0x00080000, /* open_window_request was due to click
                                     * on toggle-size button */
   wimp_WFOCUS = 0x00100000,        /* window has input focus */
-
+  wimp_WAPPEAR_ONCE = 0x200000,    /* show window on next Wimp_OpenWindow (3.10+) */
+  wimp_WMETHOD_TOGGLE = 0x400000,  /* part of flags conveying toggle size method (3.17+) */
+  wimp_WCHILD_BORDER = 0x800000,   /* child window can overlap parent's border (3.98+) */
   wimp_WBACK  = 0x01000000,        /* window has back button */
   wimp_WQUIT  = 0x02000000,        /* has a quit button */
   wimp_WTITLE = 0x04000000,        /* has a title bar */
@@ -247,6 +251,7 @@ typedef enum {               /* event types */
   wimp_ESCROLL,
   wimp_ELOSECARET,
   wimp_EGAINCARET,
+  wimp_EPOLLWORD,
   wimp_ESEND = 17,        /* send message, don't worry if it doesn't arrive */
   wimp_ESENDWANTACK = 18, /* send message, return ack if not acknowledged */
   wimp_EACK = 19          /* acknowledge receipt of message. */
@@ -266,10 +271,17 @@ typedef enum {               /* event type masks */
   wimp_EMSCROLL   = 1 << wimp_ESCROLL,
   wimp_EMLOSECARET= 1 << wimp_ELOSECARET,
   wimp_EMGAINCARET= 1 << wimp_EGAINCARET,
+  wimp_EMPOLLWORD = 1 << wimp_EPOLLWORD,
   wimp_EMSEND     = 1 << wimp_ESEND,
   wimp_EMSENDWANTACK
                   = 1 << wimp_ESENDWANTACK,
-  wimp_EMACK      = 1 << wimp_EACK
+  wimp_EMACK      = 1 << wimp_EACK,
+  /* The following aren't poll masks but are passed as such */
+  wimp_EMPOLLWORDGIVEN
+                  = 1 << 22, /* pollword in R3 */
+  wimp_EMPOLLWORDPRIORITY
+                  = 1 << 23, /* scan pollword at high priority */
+  wimp_EMSAVEFP   = 1 << 24  /* save FPA register set */
 } wimp_emask;
 
 typedef struct {
@@ -815,6 +827,11 @@ os_error *wimp_readpalette(wimp_palettestr*);
 os_error *wimp_setpalette(wimp_palettestr*);
 /* The bytes.gcol values of each field of the palettestr are ignored,
 only the absolute colours are taken into account. */
+
+#define wimp_SETCOLOUR_colour_shift 0
+#define wimp_SETCOLOUR_action_shift 4
+#define wimp_SETCOLOUR_foreground   (0<<7)
+#define wimp_SETCOLOUR_background   (1<<7)
 
 os_error *wimp_setcolour(int colour);
 /* bits 0..3 = wimp colour (translate for current mode)

@@ -83,6 +83,8 @@ fsnumber_SDFS       # 1 ; 192 SDFS:     ROOL / Ben Avison
                     ^   194
 fsnumber_SATAFS     # 1 ; 194 SATAFS:   John Ballance
 fsnumber_Source     # 1 ; 195 Source:   Rob Sprowson
+                    ^   200
+fsnumber_NVMeFS     # 1 ; 200 NVMe:     Thomas Milius
 
 ; +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 

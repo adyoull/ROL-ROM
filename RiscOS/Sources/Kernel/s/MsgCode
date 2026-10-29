@@ -43,6 +43,7 @@ TranslateError_VClear  ROUT
         CLRV
         Pull    "r4,PC"
 
+        EXPORT  TranslateError
 TranslateError  ROUT
         Push    "r4,LR"
         MOV     r4,#0
@@ -51,7 +52,7 @@ TranslateError  ROUT
 
 TranslateError_UseR4
         Push    "R8,R9,LR"
-        pvMRS   R8,CPSR
+        MRS     R8,CPSR
         ORR     R8,R8,#V_bit                    ; V set ready :)
 
         LDR     LR, =ZeroPage
@@ -61,7 +62,7 @@ TranslateError_UseR4
 
         BIC     R9, R8, #&0F
         ORR     R9, R9, #SVC_mode               ; SVC mode, preserve IRQ state
-        pvMSR   CPSR_c, R9
+        MSR     CPSR_c, R9
 
         Push    "R0-R7"
 
@@ -86,7 +87,7 @@ TranslateError_UseR4
   ]
 
         LDR     R1,=ZeroPage+KernelMessagesBlock+4
-        KSWI    XMessageTrans_ErrorLookup
+        SWI     XMessageTrans_ErrorLookup
         LDR     R14,[R0]
         LDR     R1,[SP]
         LDR     R1,[R1]
@@ -108,7 +109,7 @@ TranslateError_UseR4
 
         Pull    "R0-R7"
 90
-        pvMSR   CPSR_cf, R8                     ; Back to original mode, V set
+        MSR     CPSR_cf, R8                     ; Back to original mode, V set
         Pull    "R8,R9,PC"
 
   [ CacheCommonErrors
@@ -381,7 +382,7 @@ Int_WriteS_Translated_UseR4
         MOV     r5,#0
         MOV     r6,#0
         MOV     r7,#0                           ; No arguments.
-        KSWI    XMessageTrans_Lookup
+        SWI     XMessageTrans_Lookup
         BVC     %FT01
 
         MOV     R2,R1                           ; MessageTrans not present or token not found.
@@ -400,15 +401,15 @@ Int_WriteS_Translated_UseR4
         CMP     r0,#" "
         BLT     %FT02
         CMP     r0,#"%"
-        KSWINE  XOS_WriteC
+        SWINE   XOS_WriteC
         BNE     %BT01
 
         LDRB    r0,[r2],#1                      ; Found a %
         CMP     r0,#" "
         BLT     %FT02                           ; Trailing % sign!
         CMP     r0,#"0"
-        KSWINE  XOS_WriteI+"%"
-        KSWINE  XOS_WriteC
+        SWINE   XOS_WriteI+"%"
+        SWINE   XOS_WriteC
         BNE     %BT01                           ; Just in case it isn't %0
 
         CMP     r4,#0                           ; r4 = original parameter
@@ -417,7 +418,7 @@ Int_WriteS_Translated_UseR4
 11
         LDRB    R0,[R4],#1
         CMP     R0,#" "
-        KSWIGE  XOS_WriteC
+        SWIGE   XOS_WriteC
         BGE     %BT11
         B       %BT01
                                                 ; Now skip to end of token.
@@ -429,7 +430,7 @@ Int_WriteS_Translated_UseR4
         BGE     %BT03                           ; Skip to control character.
 04
         CMP     r0,#0                           ; Print all control characters to terminating 0.
-        KSWINE  XOS_WriteC
+        SWINE   XOS_WriteC
         LDRNEB  r0,[r1],#1
         BNE     %BT04
 
@@ -477,7 +478,7 @@ Int_GSWriteS_Translated_UseR4
         MOV     r5,#0
         MOV     r6,#0
         MOV     r7,#0                           ; No arguments.
-        KSWI    XMessageTrans_GSLookup
+        SWI     XMessageTrans_GSLookup
         BVC     %FT01
 
         MOV     R2,R1                           ; MessageTrans not present or token not found.
@@ -494,7 +495,7 @@ Int_GSWriteS_Translated_UseR4
 01
         LDR     r0, =GeneralMOSBuffer
         MOV     r1, #0
-        KSWI    XOS_PrettyPrint
+        SWI     XOS_PrettyPrint
                                                 ; Now skip to end of token.
 02
         LDR     r1,[sp,#9*4]                    ; Get original token pointer
@@ -541,7 +542,7 @@ FindToken      ROUT
         MOV     r5,#0
         MOV     r6,#0
         MOV     r7,#0                           ; No arguments.
-        KSWI    XMessageTrans_Lookup
+        SWI     XMessageTrans_Lookup
         BVC     %FT01
 
         MOV     R2,R1                           ; MessageTrans not present or token not found.
@@ -573,7 +574,7 @@ Write0_Translated ROUT
 01
         LDRB    R0,[R1],#1
         CMP     R0,#31
-        KSWIGT  XOS_WriteC
+        SWIGT   XOS_WriteC
         STRVS   r0,[SP]
         EXIT    VS
         BGT     %BT01

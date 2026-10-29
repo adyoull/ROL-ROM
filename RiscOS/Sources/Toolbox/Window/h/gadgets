@@ -32,9 +32,9 @@
 #ifndef  __gadgets_h
 #define __gadgets_h
 
-#include "objects.toolbox.h"   /* For ToolboxEvent */
-#include "objects.window.h"    /* For Gadget */
-#include "twimp.h"
+#include "tboxlibint/objects/toolbox.h"   /* For ToolboxEvent */
+#include "tboxlibint/objects/window.h"    /* For Gadget */
+#include "tboxlibint/twimp.h"
 #include "utils.h"
 
 #ifndef __object_h

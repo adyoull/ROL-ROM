@@ -21,7 +21,7 @@
         GBLL    Debug
 Debug   SETL    {TRUE}
 
-        GET     hdr.debug
+        GET     debug.hdr
 
 ;       IMPORT  |x$stack_overflow|
         EXPORT  compress_store_ass

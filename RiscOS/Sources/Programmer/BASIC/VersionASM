@@ -9,12 +9,12 @@
                         GBLS    Module_ApplicationDate
                         GBLS    Module_HelpVersion
                         GBLS    Module_ComponentName
-Module_MajorVersion     SETS    "1.85"
-Module_Version          SETA    185
+Module_MajorVersion     SETS    "1.87"
+Module_Version          SETA    187
 Module_MinorVersion     SETS    ""
-Module_Date             SETS    "03 Oct 2022"
-Module_ApplicationDate  SETS    "03-Oct-22"
+Module_Date             SETS    "13 Aug 2025"
+Module_ApplicationDate  SETS    "13-Aug-25"
 Module_ComponentName    SETS    "BASIC"
-Module_FullVersion      SETS    "1.85"
-Module_HelpVersion      SETS    "1.85 (03 Oct 2022)"
+Module_FullVersion      SETS    "1.87"
+Module_HelpVersion      SETS    "1.87 (13 Aug 2025)"
                         END

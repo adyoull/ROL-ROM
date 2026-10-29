@@ -17,7 +17,10 @@
 ;
 ; Copyright (C) Acorn Computers Ltd., 2002.
 ;
-; Add new entries ONLY AT THE END of the list
+; DO NOT ADD ENTRIES TO EXISTING CHUNKS WHICH HAVE BEEN RELEASED TO USERS!
+; Old versions of CLib will plant a ticking time bomb in apps by filling the
+; entries with garbage.
+;
 
         Entry   __rt_allocauto, , , unveneered
         Entry   __rt_freeauto, , , unveneered

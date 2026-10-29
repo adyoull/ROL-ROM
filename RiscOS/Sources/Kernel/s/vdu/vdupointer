@@ -302,9 +302,9 @@ DoMouseBoxRegs
 
 ; everything seems OK, so disable IRQs while we update vars
 
-        pvMRS   R14, CPSR
+        MRS     R14, CPSR
         ORR     R0, R14, #I32_bit
-        pvMSR   CPSR_c, R0
+        MSR     CPSR_c, R0
 
         Push    R11
         LDR     R11, =ZeroPage+KeyWorkSpace
@@ -328,7 +328,7 @@ DoMouseBoxRegs
 
         Pull    R11
 
-        pvMSR   CPSR_c, R14             ; restore old IRQ state
+        MSR     CPSR_c, R14             ; restore old IRQ state
 10
         Pull    "R1-R6, PC"
 
@@ -404,8 +404,8 @@ UpdatePointer ROUT
         Pull    "pc", NE
 
         ; Software pointer code can run with IRQs enabled; drop into SVC mode
-        pvMRS   R6, CPSR                     ; Currently we should always be in IRQ mode here, but read current mode just in case
-        pvMSR   CPSR_c, #SVC32_mode + I32_bit
+        MRS     R6, CPSR                     ; Currently we should always be in IRQ mode here, but read current mode just in case
+        MSR     CPSR_c, #SVC32_mode
         MOV     R5, R14
 
         ; If the call wasn't claimed, pass on to software pointer code
@@ -415,7 +415,7 @@ UpdatePointer ROUT
         BL      UpdateSoftwarePointer
 
         MOV     R14, R5
-        pvMSR   CPSR_c, R6
+        MSR     CPSR_c, R6
         Pull    "pc"
 
         LTORG
@@ -601,7 +601,7 @@ FlushMouse ROUT
         Push    "R0-R2, R14"
         MOV     R0, #21
         MOV     R1, #Buff_Mouse
-        KSWI    XOS_Byte
+        SWI     XOS_Byte
         Pull    "R0-R2, PC"
 
         LTORG
@@ -1074,17 +1074,17 @@ RemoveSoftwarePointerAltEntry
 RegisterSoftwarePointerCallback
         Entry   "r0-r2"
         ; We may be in IRQ mode, so switch to SVC before calling SWI
-        pvMRS   r2, CPSR
+        MRS     r2, CPSR
         ORR     r1, r2, #SVC32_mode
-        pvMSR   CPSR_c, r1
+        MSR     CPSR_c, r1
         Push    "lr"
         ADR     r0, SoftwarePointerCallback
         MOV     r1, WsPtr
-        KSWI    XOS_AddCallBack
+        SWI     XOS_AddCallBack
         MOVVC   r0, #1
         STRVCB  r0, [WsPtr, #SWP_Callback]
         Pull    "lr"
-        pvMSR   CPSR_c, r2
+        MSR     CPSR_c, r2
         EXIT
 
 ; *****************************************************************************
@@ -1108,15 +1108,15 @@ SoftwarePointerCallback
         LDR     r2, [WsPtr, #FirPalAddr]
         LDR     r1, [WsPtr, #DisplayModeNo]
         LDR     r0, [r2, #257*4]
-        KSWI    XColourTrans_ReturnColourNumberForMode
+        SWI     XColourTrans_ReturnColourNumberForMode
         MOV     r0, r0, LSL r3
         STR     r0, [WsPtr, #SWP_Palette]
         LDR     r0, [r2, #258*4]
-        KSWI    XColourTrans_ReturnColourNumberForMode
+        SWI     XColourTrans_ReturnColourNumberForMode
         MOV     r0, r0, LSL r3
         STR     r0, [WsPtr, #SWP_Palette+4]
         LDR     r0, [r2, #259*4]
-        KSWI    XColourTrans_ReturnColourNumberForMode
+        SWI     XColourTrans_ReturnColourNumberForMode
         MOV     r0, r0, LSL r3
         STR     r0, [WsPtr, #SWP_Palette+8]
         STRB    r1, [WsPtr, #SWP_Dirty]

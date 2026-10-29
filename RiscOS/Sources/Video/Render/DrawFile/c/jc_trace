@@ -26,6 +26,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include "swis.h"
 
 /*From OSLib*/
 #include "econet.h"
@@ -63,6 +64,11 @@ static os_error *Send (char *s, int n)
 
 finish:
    return error;
+}
+/*------------------------------------------------------------------------*/
+os_error *xhostfs_writec (char c)
+
+{  return (os_error *) _swix (HostFS_WriteC, _IN(0), c);
 }
 /*------------------------------------------------------------------------*/
 os_error *trace_initialise (char *var)

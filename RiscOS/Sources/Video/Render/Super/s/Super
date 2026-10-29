@@ -65,7 +65,7 @@ Module_BaseAddr
         GET     Hdr:ModHand
         GET     Hdr:FSNumbers
         GET     Hdr:NewErrors
-        GET     Hdr:NDRDebug
+        GET     Hdr:NdrDebug
         GET     Hdr:MsgTrans
 
 	GET	VersionASM

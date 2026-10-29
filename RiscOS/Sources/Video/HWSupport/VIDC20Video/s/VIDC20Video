@@ -21,6 +21,7 @@
         GET     Hdr:NewErrors
         GET     Hdr:GraphicsV
         GET     Hdr:HALEntries
+        GET     Hdr:VideoDevice
         GET     Hdr:HALDevice
         GET     Hdr:Proc
         GET     Hdr:MsgTrans
@@ -33,18 +34,17 @@
 
                 ; Switches
                 GBLL debug
+                GBLL debugid            ; Monitor type identification
                 GBLL debugvd            ; Video start
                 GBLL debugvm            ; Vet mode
                 GBLL debugrg            ; Register set
                 GBLL debugsy            ; Sync
 debug           SETL {FALSE}
+debugid         SETL debug :LAND: {TRUE}
 debugvd         SETL debug :LAND: {FALSE}
 debugvm         SETL debug :LAND: {TRUE}
 debugrg         SETL debug :LAND: {TRUE}
 debugsy         SETL debug :LAND: {FALSE}
-
-                GBLL DontUseVCO
-DontUseVCO      SETL {FALSE}
 
                 GBLL VCOStartFix
 VCOStartFix     SETL {TRUE}
@@ -282,7 +282,7 @@ VIDC20_Init ROUT
 85
         ; Free device
         LDR     r0, [r4, #HALDevice_Device]
-        ADR     r1, VSyncHandler
+        ADRL    r1, VSyncHandler
         SWI     XOS_ReleaseDeviceVector
 87
         ; Free GraphicsV driver number

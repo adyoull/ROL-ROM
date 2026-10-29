@@ -15,12 +15,12 @@
 # Makefile for remotedb
 #
 
-COMPONENT = remotedb
+COMPONENT = RemoteDebug
+override TARGET = remotedb
 OBJS      = remote
 HDRS      = remote
-CFLAGS    = -Wp
-CDEFINES  = -DCOMPAT_INET4
-CINCLUDES = -ITCPIPLibs:,C:
+CFLAGS    = ${C_NOWARN_NON_ANSI_INCLUDES}
+CINCLUDES = ${TCPIPINC}
 
 include CLibrary
 

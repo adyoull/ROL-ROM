@@ -4,159 +4,160 @@
 COMPONENT   = OSLib
 
 HDRS_COMPUTER = \
-        adfs        \
-        cd          \
-        cdfs        \
-        devicefs    \
-        dosfs       \
-        econet      \
-        filecore    \
-        filer       \
-        fileraction \
-        fileswitch  \
-        free        \
-        freeway     \
-        fslock      \
-        joystick    \
-        netfiler    \
-        netfs       \
-        netprint    \
-        nfs         \
-        osargs      \
-        osfile      \
-        osfind      \
-        osfscontrol \
-        osgbpb      \
-        osserialop  \
-        parallel    \
-        pipefs      \
-        ramfs       \
-        resourcefs  \
-        scsi        \
-        scsifs      \
-        sharefs     \
-        socket      \
+        ADFS        \
+        CD          \
+        CDFS        \
+        DeviceFS    \
+        DOSFS       \
+        Econet      \
+        FileCore    \
+        Filer       \
+        FilerAction \
+        FileSwitch  \
+        Free        \
+        Freeway     \
+        FSLock      \
+        Joystick    \
+        NetFiler    \
+        NetFS       \
+        NetPrint    \
+        NFS         \
+        OSArgs      \
+        OSFile      \
+        OSFind      \
+        OSFSControl \
+        OSGBPB      \
+        OSSerialOp  \
+        Parallel    \
+        PipeFS      \
+        RamFS       \
+        ResourceFS  \
+        SCSI        \
+        SCSIFS      \
+        ShareFS     \
+        Socket      \
 
 HDRS_CORE = \
-        buffer               \
-        cache                \
-        colourtrans          \
-        debugger             \
-        dma                  \
-        fpemulator           \
-        iic                  \
-        macros               \
-        messagetrans         \
-        os                   \
-        osbyte               \
-        osheap               \
-        osmodule             \
-        osreadsysinfo        \
-        osspriteop           \
-        osword               \
-        podule               \
-        portable             \
-        screenblanker        \
-        screenmodes          \
-        serviceinternational \
-        sharedclibrary       \
-        shell                \
-        sound                \
-        squash               \
-        territory            \
+        Buffer               \
+        Cache                \
+        ColourTrans          \
+        Debugger             \
+        DMA                  \
+        FPEmulator           \
+        IIC                  \
+        Macros               \
+        MessageTrans         \
+        OS                   \
+        OSByte               \
+        OSHeap               \
+        OSModule             \
+        OSReadSysInfo        \
+        OSSpriteOp           \
+        OSWord               \
+        Podule               \
+        Portable             \
+        ScreenBlanker        \
+        ScreenModes          \
+        ServiceInternational \
+        SharedCLibrary       \
+        Shell                \
+        Sound                \
+        Squash               \
+        Territory            \
 
 HDRS_TOOLBOX = \
-        actionbutton          \
-        adjuster              \
-        button                \
-        colourdbox            \
-        colourmenu            \
-        dcs                   \
-        ddeutils              \
-        displayfield          \
-        draganobject          \
-        draggable             \
-        filedbox              \
-        fileinfo              \
-        fontdbox              \
-        fontmenu              \
-        frontend              \
-        gadget                \
-        iconbar               \
-        keyboardshortcut      \
-        label                 \
-        labelledbox           \
-        menu                  \
-        numberrange           \
-        optionbutton          \
-        popup                 \
-        printdbox             \
-        proginfo              \
-        quit                  \
-        radiobutton           \
-        resed                 \
-        saveas                \
-        scale                 \
-        scrollbar             \
-        scrolllist            \
-        slider                \
-        stringset             \
-        textarea              \
-        textgadgets           \
-        toolaction            \
-        toolbox               \
-        window                \
-        windowsupportexternal \
-        writablefield         \
+        ActionButton          \
+        Adjuster              \
+        Button                \
+        ColourDbox            \
+        ColourMenu            \
+        DCS                   \
+        DDEUtils              \
+        DisplayField          \
+        DragAnObject          \
+        Draggable             \
+        FileDbox              \
+        FileInfo              \
+        FontDbox              \
+        FontMenu              \
+        FrontEnd              \
+        Gadget                \
+        Iconbar               \
+        KeyboardShortcut      \
+        Label                 \
+        LabelledBox           \
+        Menu                  \
+        NumberRange           \
+        OptionButton          \
+        PopUp                 \
+        PrintDbox             \
+        ProgInfo              \
+        Quit                  \
+        RadioButton           \
+        ResEd                 \
+        SaveAs                \
+        Scale                 \
+        Scrollbar             \
+        ScrollList            \
+        Slider                \
+        StringSet             \
+        TextArea              \
+        TextGadgets           \
+        ToolAction            \
+        Toolbox               \
+        Window                \
+        WindowSupportExternal \
+        WritableField         \
 
 HDRS_TYPES = \
-        types                \
-        coltrans32           \
-        devicefs32           \
-        dosfs32              \
-        filecore32           \
-        fileswch32           \
-        osargs32             \
-        oscore32             \
-        osf32                \
-        osfind32             \
-        osfsctrl32           \
-        osgbpb32             \
-        pdriver32            \
-        wimp32               \
+        Types                \
+        ColTrans32           \
+        DeviceFS32           \
+        DOSFS32              \
+        FileCore32           \
+        FileSwch32           \
+        OSArgs32             \
+        OSCore32             \
+        OSF32                \
+        OSFind32             \
+        OSFSCtrl32           \
+        OSGBPB32             \
+        PDriver32            \
+        Wimp32               \
 
 HDRS_USER = \
-        alarm                \
-        arcweb               \
-        basictrans           \
-        colourpicker         \
-        compressjpeg         \
-        dragasprite          \
-        draw                 \
-        drawfile             \
-        filter               \
-        font                 \
-        help                 \
-        hourglass            \
-        inetsuite            \
-        jpeg                 \
-        makepsfont           \
-        mimemap              \
-        ole                  \
-        pdriver              \
-        pdumper              \
-        plugin               \
-        remoteprintersupport \
-        stronghelp           \
-        super                \
-        taskmanager          \
-        taskwindow           \
-        uri                  \
-        url                  \
-        wimp                 \
-        wimpextend           \
-        wimpreadsysinfo      \
-        wimpspriteop         \
+        Alarm                \
+        Arcweb               \
+        BASICTrans           \
+        ColourPicker         \
+        CompressJPEG         \
+        DragASprite          \
+        Draw                 \
+        DrawFile             \
+        Filter               \
+        Font                 \
+        Help                 \
+        Hourglass            \
+        InetSuite            \
+        JPEG                 \
+        MakePSFont           \
+        MimeMap              \
+        OLE                  \
+        PDriver              \
+        PDumper              \
+        PlugIn               \
+        RemotePrinterSupport \
+        Report               \
+        StrongHelp           \
+        Super                \
+        TaskManager          \
+        TaskWindow           \
+        URI                  \
+        URL                  \
+        Wimp                 \
+        WimpExtend           \
+        WimpReadSysInfo      \
+        WimpSpriteOp         \
 
 OBJ_SUBDIRS = \
         ADFS                  \
@@ -287,16 +288,31 @@ OBJ_SUBDIRS = \
         ZLib                  \
         ColourTrans           \
 
-EXPORTING_HDRS_COMPUTER    = $(addsuffix .exphdrcom,${HDRS_COMPUTER})
-EXPORTING_HDRS_CORE        = $(addsuffix .exphdrcor,${HDRS_CORE})
-EXPORTING_HDRS_TOOLBOX     = $(addsuffix .exphdrtbx,${HDRS_TOOLBOX})
-EXPORTING_HDRS_TYPES       = $(addsuffix .exphdrtyp,${HDRS_TYPES})
-EXPORTING_HDRS_USER        = $(addsuffix .exphdrusr,${HDRS_USER})
-EXPORTING_HDRS             = ${EXPORTING_HDRS_COMPUTER} \
-                             ${EXPORTING_HDRS_CORE} \
-                             ${EXPORTING_HDRS_TOOLBOX} \
-                             ${EXPORTING_HDRS_TYPES} \
+# OSLib uses camelcase for assembler headers, so the above lists are declared in that form
+#            lowercase for C headers, which can be derived by lowercasing the assembler filename
+# Brute force lowercase A-Z to a-z of a string (credit:Eric Melski for this tip)
+lower = $(subst A,a,$(subst B,b,$(subst C,c,$(subst D,d,$(subst E,e,$(subst F,f,$(subst G,g,$(subst H,h,$(subst I,i,$(subst J,j,$(subst K,k,$(subst L,l,$(subst M,m,$(subst N,n,$(subst O,o,$(subst P,p,$(subst Q,q,$(subst R,r,$(subst S,s,$(subst T,t,$(subst U,u,$(subst V,v,$(subst W,w,$(subst X,x,$(subst Y,y,$(subst Z,z,$1))))))))))))))))))))))))))
+
+EXPORTING_HDRS_COMPUTER    = $(addsuffix .exphdrcom,$(call lower,${HDRS_COMPUTER}))
+EXPORTING_ASMHDRS_COMPUTER = $(addsuffix .expasmcom,${HDRS_COMPUTER})
+EXPORTING_HDRS_CORE        = $(addsuffix .exphdrcor,$(call lower,${HDRS_CORE}))
+EXPORTING_ASMHDRS_CORE     = $(addsuffix .expasmcor,${HDRS_CORE})
+EXPORTING_HDRS_TOOLBOX     = $(addsuffix .exphdrtbx,$(call lower,${HDRS_TOOLBOX}))
+EXPORTING_ASMHDRS_TOOLBOX  = $(addsuffix .expasmtbx,${HDRS_TOOLBOX})
+EXPORTING_HDRS_TYPES       = $(addsuffix .exphdrtyp,$(call lower,${HDRS_TYPES}))
+EXPORTING_ASMHDRS_TYPES    = $(addsuffix .expasmtyp,${HDRS_TYPES})
+EXPORTING_HDRS_USER        = $(addsuffix .exphdrusr,$(call lower,${HDRS_USER}))
+EXPORTING_ASMHDRS_USER     = $(addsuffix .expasmusr,${HDRS_USER})
+EXPORTING_HDRS             = ${EXPORTING_ASMHDRS_USER} \
                              ${EXPORTING_HDRS_USER} \
+                             ${EXPORTING_ASMHDRS_TYPES} \
+                             ${EXPORTING_HDRS_TYPES} \
+                             ${EXPORTING_ASMHDRS_TOOLBOX} \
+                             ${EXPORTING_HDRS_TOOLBOX} \
+                             ${EXPORTING_ASMHDRS_CORE} \
+                             ${EXPORTING_HDRS_CORE} \
+                             ${EXPORTING_ASMHDRS_COMPUTER} \
+                             ${EXPORTING_HDRS_COMPUTER} \
 
 ifeq (${APCS},APCS-R)
 BLOB = ../Dist/OSLib/o/${TARGET}${SUFFIX_DATA}
@@ -309,7 +325,8 @@ LIBRARY      ?= ${TARGET}
 LIBEXT       ?= a
 EXPDIR       ?= ${LIBDIR}/${TARGET}
 
-SOURCES_TO_SYMLINK += $(wildcard Dist/OSLib/*/oslib/h/*)
+SOURCES_TO_SYMLINK = $(wildcard Dist/OSLib/*/oslib/h/*)
+ASMHDRS_TO_SYMLINK = $(wildcard Dist/OSLib/*/oslib/Hdr/*)
 
 include StdTools
 
@@ -332,6 +349,11 @@ all_libs export export_hdrs export_libs links: create_links_dir
 	$(foreach linksource,${SOURCES_TO_SYMLINK}, \
 		$(shell \
 			[ -L objs/$$(basename ${linksource}).h ] || ln -s ../${linksource} objs/$$(basename ${linksource}).h \
+		) \
+	)
+	$(foreach linksource,${ASMHDRS_TO_SYMLINK}, \
+		$(shell \
+			[ -L objs/$$(basename ${linksource}).Hdr ] || ln -s ../${linksource} objs/$$(basename ${linksource}).Hdr \
 		) \
 	)
 ifneq (links,${MAKECMDGOALS})
@@ -359,15 +381,22 @@ create_exp_hdr_dirs:
 	${MKDIR} ${EXPDIR}/Toolbox/oslib
 	${MKDIR} ${EXPDIR}/User/oslib
 
-.SUFFIXES:  .exphdrcom .exphdrcor .exphdrtbx .exphdrtyp .exphdrusr .h
+.SUFFIXES:  .exphdrcom .expasmcom .exphdrcor .expasmcor .exphdrtbx .expasmtbx .exphdrtyp .expasmtyp .exphdrusr .expasmusr .h .Hdr
 .h.exphdrcom:;   ${CP} $< ${EXPDIR}/Computer/oslib
+.Hdr.expasmcom:; ${CP} $< ${EXPDIR}/Computer/oslib
 .h.exphdrcor:;   ${CP} $< ${EXPDIR}/Core/oslib
+.Hdr.expasmcor:; ${CP} $< ${EXPDIR}/Core/oslib
 .h.exphdrtbx:;   ${CP} $< ${EXPDIR}/Toolbox/oslib
+.Hdr.expasmtbx:; ${CP} $< ${EXPDIR}/Toolbox/oslib
 .h.exphdrtyp:;   ${CP} $< ${EXPDIR}/Core/oslib
+.Hdr.expasmtyp:; ${CP} $< ${EXPDIR}/Core/oslib
 .h.exphdrusr:;   ${CP} $< ${EXPDIR}/User/oslib
+.Hdr.expasmusr:; ${CP} $< ${EXPDIR}/User/oslib
 
 # These headers have moved directory
 macros.exphdrcor: macros.h
+	${CP} $< ${EXPDIR}/Core/oslib
+Macros.expasmcor: Macros.Hdr
 	${CP} $< ${EXPDIR}/Core/oslib
 
 export_hdrs: create_exp_hdr_dirs ${EXPORTING_HDRS}

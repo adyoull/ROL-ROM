@@ -31,14 +31,14 @@
 #include "Global/Services.h"
 #include "AsmUtils/rminfo.h"
 
-#include "const.h"
-#include "macros.h"
-#include "debug.h"
-#include "mem.h"
-#include "messages.h"
-#include "rmensure.h"
-#include "objects.toolbox.h"
-#include "objmodule.h"
+#include "tboxlibint/const.h"
+#include "tboxlibint/macros.h"
+#include "tboxlibint/debug.h"
+#include "tboxlibint/mem.h"
+#include "tboxlibint/messages.h"
+#include "tboxlibint/rmensure.h"
+#include "tboxlibint/objects/toolbox.h"
+#include "tboxlibint/objmodule.h"
 
 #include "globals.h"
 
@@ -249,7 +249,7 @@ extern void Toolbox_services(int service_number, _kernel_swi_regs *r, void *pw)
 
     /* look at mode change, and maybe reload sprites for that mode */
 
-    if (service_number == Service_Memory && r->r[2] == (int)Image_RO_Base)
+    if (service_number == Service_Memory && (unsigned long)r->r[2] == Image_RO_Base)
     {
        /* wimp is trying to map out app space - don't let it !*/
        /* r2 holds CAO pointer */

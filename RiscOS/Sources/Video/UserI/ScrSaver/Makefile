@@ -17,23 +17,11 @@
 
 COMPONENT   = ScrSaver
 OBJS        = module
-CINCLUDES   = -IC:
 CMHGFILE    = header
 CMHGDEPENDS = module
 HDRS        =
 CUSTOMRES   = no
 
 include CModule
-
-clean::
-	${XWIPE} !SaverAni ${WFLAGS}
-
-app:
-	${MKDIR} o
-	${MKDIR} !SaverAni
-	${CC} -c -IRISC_OSLib: app.c
-	${LD} -o !SaverAni.!RunImage -aif app.o ${RLIB} ${CLIB}
-	${CP} LocalRes:!Run !SaverAni.!Run ${CPFLAGS}
-	${CP} LocalRes:Templates !SaverAni.Templates ${CPFLAGS}
 
 # Dynamic dependencies:

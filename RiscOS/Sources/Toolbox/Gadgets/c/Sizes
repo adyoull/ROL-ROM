@@ -27,7 +27,7 @@
 #include "swis.h"
 #include "kernel.h"
 
-#include "twimp.h"
+#include "tboxlibint/twimp.h"
 #include "Sizes.h"
 
 /* Mode variables, as used by OS_ReadModeVariable */

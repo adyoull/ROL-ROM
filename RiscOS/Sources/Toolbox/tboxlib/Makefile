@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
+<<<<<<< port
 # Makefile for tboxlib and debuglib
 #
 # ***********************************
@@ -74,68 +75,89 @@ DEBUGLIB  = debuglib
 DEBUGLIBZM = debuglibm
 
 EXPORTS     = ${LIBDIR}.tboxlibint
-
-OBJ      = o.mem o.messages o.string32 o.rmensure o.objmodule o.objsupport o.slist o.toolboxmem
-OBJZM    = z.mem z.messages z.string32 z.rmensure z.objmodule z.objsupport z.slist z.toolboxmem
-
-DBG_OBJ   = o.debug
-DBG_OBJZM = z.debug
-
-#
-# Rule patterns
-#
-.SUFFIXES: .z .o .c .s
-.c.o:;      ${CC} ${CFLAGS} -o $@ $<
-.c.z:;      ${CCZM} -c -o $@ $<
-.s.o:;      ${AS} ${ASFLAGS} -o $@ $<
-.s.z:;      ${AS} ${ASFLAGS} -o $@ $<
-
-#
-# Build
+=======
+# Makefile for internal tboxlib
 #
 
-${TBOXLIB}: ${OBJ}
-	${LIBFILE} ${LIBFILEFLAGS} ${OBJ}
+COMPONENT ?= tboxlib
+TARGET     = tboxlibint
+LIBRARY    = tboxlib
+LIBRARYZM  = ${LIBRARY}m
+LIBRARYDZM = ${LIBRARY}dm
+LIBRARIES  = ${LIBRARY} ${LIBRARYZM} ${LIBRARYD} ${LIBRARYDZM}
+VPATH      = objects
+EXPORTDIR ?= <export$dir>
+OBJHDRS    = \
+  colourdbox \
+  colourmenu \
+  DCS        \
+  fileinfo   \
+  fontdbox   \
+  fontmenu   \
+  gadgets    \
+  generic    \
+  iconbar    \
+  menu       \
+  printdbox  \
+  proginfo   \
+  Quit       \
+  saveas     \
+  scale      \
+  toolbox    \
+  window
+HDRS       = \
+  ${OBJHDRS} \
+  colpicker  \
+  const      \
+  debug      \
+  macros     \
+  mem        \
+  messages   \
+  objmodule  \
+  objsupport \
+  os         \
+  rmensure   \
+  slist      \
+  string32   \
+  style      \
+  toolboxmem \
+  twimp
+ASMHDRS    = \
+  Toolbox    \
+  Window
+CFLAGS    += ${C_NOWARN_ASSIGNMENT_AS_CONDITION} ${C_NOWARN_NON_ANSI_INCLUDES}
+CAPPFLAGS  = ${C_STKCHK}
+CMODFLAGS  = ${C_NO_STKCHK}
+OBJS       = mem messages string32 rmensure objmodule \
+             objsupport slist toolboxmem
+DBG_OBJS   = ${OBJS} debug
+SOURCES_TO_SYMLINK = $(wildcard hdr/*) $(wildcard objects/h/*)
 
-${TBOXLIBZM}: ${OBJZM}
-	${LIBFILE} ${LIBFILEFLAGS} ${OBJZM}
+# Static rule to place ASMHDRS into Hdr/Interface rather than Lib/tboxlibint
+.SUFFIXES: .expinterface .hdr
+.hdr.expinterface:; ${CP} $< ${EXPORTDIR}${SEP}$* ${CPFLAGS}
 
-${DEBUGLIB}: ${OBJ} ${DBG_OBJ}
-	${LIBFILE} ${LIBFILEFLAGS} ${OBJ} ${DBG_OBJ}
+ifeq (,${MAKE_VERSION})
 
-${DEBUGLIBZM}: ${OBJZM} ${DBG_OBJZM}
-	${LIBFILE} ${LIBFILEFLAGS} ${OBJZM} ${DBG_OBJZM}
+# RISC OS / amu case
 
-clean: dirs
-	${XWIPE} o.* ${WFLAGS}
-	${XWIPE} z.* ${WFLAGS}
-	${XWIPE} ${DEBUGLIB} ${WFLAGS}
-	${XWIPE} ${DEBUGLIBZM} ${WFLAGS}
-	${XWIPE} ${TBOXLIB} ${WFLAGS}
-	${XWIPE} ${TBOXLIBZM} ${WFLAGS}
-	@echo ${DEBUGLIB} and ${TBOXLIB}: cleaned
+create_expobj_dir:
+	${MKDIR} ${EXPDIR}.objects.h
 
-export: export_${PHASE}
+EXPORTS    = ${EXPORTING_HDRS} create_expobj_dir $(addprefix expinterface.,${ASMHDRS})
 
-export_hdrs: dirs
-	${CP} objects   ${EXPORTS}.objects   ${CPFLAGS}
-	${CP} h.*       ${EXPORTS}.h.*   ${CPFLAGS}
-	${CP} hdr.*     ${EXP_HDR}.*    ${CPFLAGS}
-	${CP} VersionNum ${EXPORTS}.LibVersion ${CPFLAGS}
-	@echo ${DEBUGLIB} and ${TBOXLIB}: export complete (hdrs)
+else
 
-export_libs: ${TBOXLIB} ${TBOXLIBZM} ${DEBUGLIB} ${DEBUGLIBZM} dirs
-	${CP} ${TBOXLIB}    ${EXPORTS}.o.${TBOXLIB}    ${CPFLAGS}
-	${CP} ${TBOXLIBZM}  ${EXPORTS}.o.${TBOXLIBZM}  ${CPFLAGS}
-	${CP} ${DEBUGLIB} ${EXPORTS}.o.${DEBUGLIB} ${CPFLAGS}
-	${CP} ${DEBUGLIBZM} ${EXPORTS}.o.${DEBUGLIBZM} ${CPFLAGS}
-	@echo ${DEBUGLIB} and ${TBOXLIB}: export complete (libs)
+# Posix / gmake case
 
+create_expobj_dir:
+	${MKDIR} ${EXPDIR}/objects
 
-dirs:
-	${MKDIR} ${LIBDIR}
-	${MKDIR} ${EXPORTS}
-	${MKDIR} ${EXPORTS}.h
-	${MKDIR} ${EXPORTS}.o
-#
+EXPORTS    = $(addsuffix .expinterface,${ASMHDRS}) create_expobj_dir ${EXPORTING_HDRS}
+
+endif
+
+include CLibrary
+>>>>>>> rool
+
 # Dynamic dependencies:

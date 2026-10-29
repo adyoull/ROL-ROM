@@ -1,83 +1,81 @@
-# Copyright 1997 Acorn Computers Ltd
 #
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-#
-#
-# @(#)Makefile	1.6 87/11/30 3.9 RPCSRC
+# @(#)Makefile	2.3 88/08/11 4.0 RPCSRC
 #
 #
 RPCCOM = rpcgen
 LIB = -lrpclib
 
 DESTDIR=
+CFLAGS= -O
+LDFLAGS=
 
 HDRS= klm_prot.h mount.h nfs_prot.h nlm_prot.h rex.h rquota.h rnusers.h\
       rquota.h rstat.h sm_inter.h spray.h yppasswd.h yp.h
 XFILES= bootparam_prot.x klm_prot.x mount.x nfs_prot.x nlm_prot.x \
       rex.x rnusers.x rquota.x rstat.x sm_inter.x spray.x yppasswd.x yp.x
-BIN= rstat_svc
-GEN= rstat_svc.c rstat_xdr.c
+BIN= rstat
+SVCBIN= rstat_svc
+GEN= rstat_clnt.c rstat_svc.c rstat_xdr.c
 
-all:	$(HDRS) $(BIN)
+all:	$(HDRS) #$(BIN) $(SVCBIN)
 
 install: $(HDRS) $(XFILES)
 	@echo "Creating RPC service headers directory"
-	-mkdir ${DESTDIR}/usr/include/rpcsvc && \
-		chown bin ${DESTDIR}/usr/include/rpcsvc && \
-		chmod 755 ${DESTDIR}/usr/include/rpcsvc
+	-mkdir ${DESTDIR}/usr/local/include/rpcsvc && \
+		chown bin ${DESTDIR}/usr/local/include/rpcsvc && \
+		chmod 755 ${DESTDIR}/usr/local/include/rpcsvc
 	@echo "Installing RPC service header and definition files"
 	for i in $(HDRS) $(XFILES); do \
-		(install -c -m 644 $$i ${DESTDIR}/usr/include/rpcsvc) done
-	-mkdir ${DESTDIR}/etc && chown bin ${DESTDIR}/etc && \
-		chmod 755 ${DESTDIR}/etc
-	@echo "Installing RPC services in ${DESTDIR}/etc"
-	@set -x;for i in ${BIN}; do \
-		(install -c -s $$i ${DESTDIR}/etc/$$i); done
+		(install -c -m 644 $$i ${DESTDIR}/usr/local/include/rpcsvc) done
+
+#	-mkdir ${DESTDIR}/usr/local/sbin && chown bin ${DESTDIR}/usr/local/sbin && \
+#		chmod 755 ${DESTDIR}/usr/local/sbin
+#	@echo "Installing ${SVCBIN} in ${DESTDIR}/usr/local/sbin"
+#	@set -x;for i in ${SVCBIN}; do \
+#		(install -c -s $$i ${DESTDIR}/usr/local/sbin/$$i); done
+#	@echo "Installing ${BIN} in ${DESTDIR}/usr/local/bin"
+#	@set -x;for i in ${BIN}; do \
+#		(install -c -s $$i ${DESTDIR}/usr/local/bin/$$i); done
 
 rstat_svc: rstat_proc.o rstat_svc.o rstat_xdr.o
 	$(CC) $(LDFLAGS) -o $@ rstat_proc.o rstat_svc.o rstat_xdr.o $(LIB)
 
-rstat_proc.c:	rstat.h
+rstat: rstat.o rstat_clnt.o rstat_xdr.o
+	$(CC) $(LDFLAGS) -o $@ rstat.o rstat_clnt.o rstat_xdr.o $(LIB)
 
-klm_prot.h:
+rstat.c rstat_proc.c:	rstat.h
+
+klm_prot.h:	klm_prot.x
 	$(RPCCOM) -h klm_prot.x -o $@
-mount.h:
+mount.h:	mount.x
 	$(RPCCOM) -h mount.x -o $@
-nfs_prot.h:
+nfs_prot.h:	nfs_prot.x
 	$(RPCCOM) -h nfs_prot.x -o $@
-nlm_prot.h:
+nlm_prot.h:	nlm_prot.x
 	$(RPCCOM) -h nlm_prot.x -o $@
-rex.h:
+rex.h:	rex.x
 	$(RPCCOM) -h rex.x -o $@
-rnusers.h:
+rnusers.h:	rnusers.x
 	$(RPCCOM) -h rnusers.x -o $@
-rquota.h:
+rquota.h:	rquota.x
 	$(RPCCOM) -h rquota.x -o $@
-rstat.h:
+rstat.h:	rstat.x
 	$(RPCCOM) -h rstat.x -o $@
-sm_inter.h:
+sm_inter.h:	sm_inter.x
 	$(RPCCOM) -h sm_inter.x -o $@
-spray.h:
+spray.h:	spray.x
 	$(RPCCOM) -h spray.x -o $@
-yp.h:
+yp.h:	yp.x
 	$(RPCCOM) -h yp.x -o $@
-yppasswd.h:
+yppasswd.h:	yppasswd.x
 	$(RPCCOM) -h yppasswd.x -o $@
 
+rstat_clnt.c:	rstat.x
+	$(RPCCOM) -l rstat.x -o $@
 rstat_svc.c:	rstat.x
 	$(RPCCOM) -s udp rstat.x -o $@
 rstat_xdr.c:	rstat.x
 	$(RPCCOM) -c rstat.x -o $@
 
 clean cleanup:
-	rm -f *.o $(GEN) $(BIN)
+	rm -f *.o $(GEN) $(BIN) $(SVCBIN)

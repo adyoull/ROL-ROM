@@ -46,7 +46,7 @@ include StdTools
 include ModuleLibs
 
 SQZFLAGS  = -f
-CINCLUDES = -IC:
+CINCLUDES = -IRISCOSLIB:
 ASFLAGS   = ${STDTOOLOPTIONS} -nocache -stamp -quit
 CFLAGS    = ${STDTOOLOPTIONS} ${C_WARNINGS} ${CINCLUDES} -wp
 WRAPPER   = RISC_OSLib:s.ModuleWrap
@@ -107,15 +107,8 @@ OBJSD =\
  od.DrawEdit od.DrawEnter od.DrawFileIO od.DrawGrid\
  od.DrawHelp od.DrawMenu od.DrawObject od.DrawPrint od.DrawScan\
  od.DrawSelect od.DrawTextC od.DrawTrans od.DrawUndo\
- od.bezierarc od.ftrace od.guard od.flex od.DrawClipb\
+ od.bezierarc od.ftrace od.guard od.DrawClipb\
  od.DrawDrag od.DrawChoice
-
-ASMS =\
- s.Draw s.DrawAction s.DrawCheck s.DrawDispl\
- s.DrawEdit s.DrawEnter s.DrawFileIO s.DrawGrid s.DrawHelp\
- s.DrawMenu s.DrawObject s.DrawPrint s.DrawScan s.DrawSelect\
- s.DrawTextC s.DrawTrans s.DrawUndo s.bezierarc s.DrawClipb\
- s.DrawDrag s.DrawChoice
 
 #
 # Rule patterns
@@ -208,8 +201,6 @@ appd: ${DFILES}
 mod: ${MODULE}
 	@${ECHO} ${COMPONENT}: Module built (RAM)
 
-asms: ${ASMS}
-
 linkmap: ${OBJS} ${LIBSD}
 	${LD} -map -o null:x ${OBJS} ${LIBSD} > map.linked
 
@@ -217,7 +208,7 @@ map:
 	${LD} -map -rmf -base 0 -o null: ${OBJS} ${LIBSD} > map.base0
 
 clean_all:
-	Destroy ${OBJS} ${OBJSD} ${ASMS} ${ROM_MODULE} ${MODULE} abs.!RunImage \
+	Destroy ${OBJS} ${OBJSD} ${ROM_MODULE} ${MODULE} abs.!RunImage \
 	s.AppName s.ModuleWrap s.ResFiles Debug.RM.!Draw
 
 #
@@ -237,7 +228,7 @@ ${ROM_MODULE}: oz.ModuleWrap ${OBJSZ} ${ROMSTUBS}
 	${LD} -o $@ -aof oz.ModuleWrap ${OBJSZ} ${ROMSTUBS}
 
 # final link for ROM Image (using given base address)
-rom_link: ${ROM_MODULE}
+rom_link:
 	${LD} -o linked.${COMPONENT} -rmf -base ${ADDRESS} ${ROM_MODULE} ${ABSSYM}
 	${CP} linked.${COMPONENT} ${LINKDIR}.${COMPONENT} ${CPFLAGS}
 	@${ECHO} ${COMPONENT}: rom_link complete

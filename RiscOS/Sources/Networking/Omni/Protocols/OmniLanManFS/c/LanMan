@@ -12,16 +12,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-/*
-*
-*  LanMan.C -- Lan Manager network client main module
-*
-*  Versions
-*
-*  28-02-94 INH Derived from FSinC (added c.Statics)
-*
-*
-*/
+/* Module entry point for LanManFS: initialisation, finalisation, service-call
+ * dispatch, SWI dispatch and the star-command handlers (*LMConnect,
+ * *LMLogon, *LMInfo, *Free, ...).
+ */
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -31,6 +25,7 @@
 
 #include "kernel.h"
 #include "swis.h"
+#include "AsmUtils/rminfo.h"
 #include "Global/Services.h"
 #include "Global/FileTypes.h"
 #include "Global/NewErrors.h"
@@ -43,12 +38,17 @@
 
 #include "stdtypes.h"
 #include "LanMan.h"
+#include "Tick.h"
 #include "LMVars.h"
 #include "Params.h"
 #include "CoreFn.h"
+#include "Workspace.h"
 #include "BufLib.h"
 #include "NetBIOS.h"
+#include "NBIP.h"
 #include "SMB.h"
+#include "SMB2.h"
+#include "Cache.h"
 #include "Xlate.h"
 #include "VersionNum"
 #include "Omni.h"
@@ -58,223 +58,223 @@
 #include "Logon.h"
 #include "LanMan_MH.h"
 
-/* ---------------------------------- */
-
 extern void *Resources(void);
 
-#define DEFAULT_ETHER_TYPE 	"_default_"
+#define DEFAULT_ETHER_TYPE "_default_"
+
+/* Oldest OS the module runs on: OS_Byte 129 with R1 = 0, R2 = 255 returns 0xA5 on RISC OS 3.50. */
+#define OS_IDENTIFIER_MINIMUM 0xA5u
 
 typedef void (*pfnShutdown)(void);
 typedef void (*pfnTransportInit)(void);
 
-enum {
-        LMInitState_Uninitialised,
-        LMInitState_PreInit,
-        LMInitState_FullyInited,
-        LMInitState_Boot
-};
-
-static void startcallbacks(void);
-static void stopcallbacks(void);
-
-static _kernel_oserror *LM_init_phase_2(void);
-
-/* ---------------------------------- */
+enum { LMInitState_Uninitialised, LMInitState_PreInit, LMInitState_FullyInited, LMInitState_Boot };
 
 struct LMvars LM_Vars;
 static volatile int callbackflag = 0;
-static int msg_struct[4]; /* MessageTrans block */
+static int msg_struct[4];        /* MessageTrans block */
 static _kernel_oserror msg_buff; /* MessageTrans buffer */
 static _kernel_oserror *msg_oserr;
-int    LM_pw;          /* Our module's private word */
+int LM_pw;                                    // Module workspace pointer (R12-style), supplied by RISC OS at init
 struct NETBIOS_TRANSPORT *NB_ActiveTransport; /* Selected net transport */
-static pfnTransportInit NB_InitedTransport; /* Identify active transport */
-static bool LM_Declared;  /* True if we're registered as a filing system */
+static pfnTransportInit NB_InitedTransport;   /* Identify active transport */
+static bool LM_Declared;                      /* True if we're registered as a filing system */
+bool lanmanfs_in_use = false;                 // Module-wide re-entrancy interlock; see FSEnter/FSExit in h.LanMan
+const char *lanmanfs_owner = NULL;            // Current FSEnter holder's function name; NULL when idle
 
-/* ---------------------------------- */
-
-#define CMOS_FSNUMBER   5
-/* Contains number of FS to be booted */
-#define CMOS_FSFLAGS    16
-/* Contains flags, bit 4 is set if booting is enabled */
-#define FSF_BOOT        0x10
-
-#define CMOS_FSSTAT     1 /* NAS 11/Feb/97 */
-#define CMOS_FSERVER1   2 /* NAS 11/Feb/97 */
-#define CMOS_FSERVER    158 /* NAS 11/Feb/97 */
-#define FSERVER_LEN     (172-159+1)
 /* Locations in CMOS containing file server name.
-   It's assumed this is less than NAME_LIMIT. If it's not, put FSERVER_LEN
-   at NAME_LIMIT-1, and it'll have to be truncated. */
+ *
+ * FSERVER_LEN is assumed to be less than NAME_LIMIT.  If it is not, set FSERVER_LEN to NAME_LIMIT-1, and the name will be
+ * truncated.
+ */
+#define CMOS_FSSTAT   1
+#define CMOS_FSERVER1 2
+#define CMOS_FSERVER  158
+#define FSERVER_LEN   (172 - 159 + 1)
 
-#define CMOS_NB_TYPE    0x6F
-#define	NBTYPE_IP_BIT	(1<<0)
+/* Argument-parsing buffer for the *command handlers.  GetArgs tokenises the command tail into up
+ * to MAX_ARGS pointers (*LMServer and *LMPrinters take a list of names and use that many at most,
+ * ignoring the rest) and copies the tokens into Cmdbuf, which is sized to hold any plausible command line.
+ */
+#define MAX_ARGS   20
+#define MAX_CMDLEN 256
 
-/* ------------------ */
+static char Cmdbuf[MAX_CMDLEN];
 
-const char *MsgLookup(const char *token)
-{
-  if (_swix(MessageTrans_Lookup, _INR(0,7),
-            msg_struct, token, &msg_buff, sizeof(msg_buff), 0, 0, 0, 0) != NULL)
-  {
+/* Forward declarations */
+
+static void startcallbacks(void);
+static void stopcallbacks(void);
+static _kernel_oserror *LM_init_phase_2(void);
+static void LM_check_driver_status(_kernel_swi_regs *r);
+static void LM_check_internet_status(_kernel_swi_regs *r);
+static void LM_check_protocol_status(_kernel_swi_regs *r);
+
+const char *MsgLookup(const char *token) {
+  if (_swix(MessageTrans_Lookup, _INR(0, 7), msg_struct, token, &msg_buff, sizeof(msg_buff), 0, 0, 0, 0) != NULL) {
     return "";
   }
   return (const char *)&msg_buff;
 }
 
-/* ------------------ */
-
-err_t MsgSetOSError (_kernel_oserror *err)
-{
-  /* Record the last OS error, and translate that into a LanMan
-   * error number so we can retrieve the actual error later in MsgError().
-   */
+err_t MsgSetOSError(_kernel_oserror *err) {
   msg_oserr = err;
-  if (err == NULL)
+  if (err == NULL) {
     return OK;
+  }
 
-  return EUSELASTSETOSERR; /* Hint hint */
+  return EUSELASTSETOSERR;
 }
 
-/* ------------------ */
-
-_kernel_oserror *MsgError(int which)
-{
+_kernel_oserror *MsgError(int which) {
   struct {
     int errnum;
     char errmess[8];
   } token;
 
-  if (which == OK) return NULL; /* No error */
+  if (which == OK) {
+    return NULL;
+  }
 
-  if (which == EUSELASTSETOSERR)
-  {
-    /* An OS error outside this module */
-    if (msg_oserr != NULL) return msg_oserr;
+  if (which == EUSELASTSETOSERR) {
+    /* Surface the most recent OS error captured by MsgSetOSError. */
+    if (msg_oserr != NULL) {
+      return msg_oserr;
+    }
     which = EHOWDTHATHAPPEN;
   }
 
-  sprintf(token.errmess, "E%02u", which);
-  if ((which == EDIRNOTEMPTY) || (which == ENOACCESS))
-  {
-      /* Fudge for Filer_Action which expects a FileCore
-       * style specific error return code
-       */
-      which = ErrorNumber_DirNotEmpty;
+  sprintf(token.errmess, "E%02d", which);
+  if ((which == EDIRNOTEMPTY) || (which == ENOACCESS)) {
+    /* Filer_Action insists on the FileCore-style specific error number for "directory not empty". */
+    which = ErrorNumber_DirNotEmpty;
   }
   token.errnum = Our_Error_Base + which;
-  return _swix(MessageTrans_ErrorLookup, _INR(0,3),
-            &token, msg_struct, &msg_buff, sizeof(msg_buff));
+  return _swix(MessageTrans_ErrorLookup, _INR(0, 3), &token, msg_struct, &msg_buff, sizeof(msg_buff));
 }
 
-/* ------------------ */
-
-int RdCMOS ( int addr )
-{
-  return (_kernel_osbyte ( 161, addr, 0 ) & 0xFF00 ) >> 8;
+int RdCMOS(int addr) {
+  return (_kernel_osbyte(161, addr, 0) & 0xFF00) >> 8;
 }
 
-/* ------------------ */
-
-static void WrCMOS ( int addr, unsigned int data )
-{
-  _kernel_osbyte ( 162, addr, data );
+/* Write a single byte to non-volatile CMOS storage. */
+static void WrCMOS(int addr, unsigned int data) {
+  _kernel_osbyte(162, addr, data);
 }
 
-/* --------------------- */
-
-static void SetFSName(char *buf_in)
-{
+/* Save the file-server name to CMOS so it survives a reboot.
+ *
+ * The first byte is stored as given.  Each later byte that is not printable (<= 0x20 or > 0x7F) is
+ * stored as NUL, which also ends the stored name early.  An empty name clears the entry.
+ *
+ * Parameters:
+ *   buf_in  NUL-terminated server name to store
+ */
+static void SetFSName(const char *buf_in) {
   int i, t;
 
   WrCMOS(CMOS_FSSTAT, 0);
   WrCMOS(CMOS_FSERVER1, buf_in[0]);
-  if (buf_in[0] == 0) return;
+  if (buf_in[0] == 0) {
+    return;
+  }
 
-  for (i=1; i < FSERVER_LEN; i++)
-  {
-    /* NAS 11/Feb/97 */
+  for (i = 1; i < FSERVER_LEN; i++) {
     t = buf_in[i];
-    if (t <= 0x20 || t > 0x7F) t = 0;
-    WrCMOS ( CMOS_FSERVER+i-1, t);
-    if (t == 0) break;
+    if (t <= 0x20 || t > 0x7F) {
+      t = 0;
+    }
+    WrCMOS(CMOS_FSERVER + i - 1, t);
+    if (t == 0) {
+      break;
+    }
   }
 }
 
-/* --------------------- */
-
-static void GetFSName ( char *buf_out )
-{
+/* Read the configured file-server / workgroup name into `buf_out`.
+ *
+ * `buf_out` MUST be at least FSERVER_LEN + 1 bytes long; the size argument to
+ * _kernel_getenv must match, otherwise an oversized Inet$ServerName would
+ * overrun the caller's stack and the later strcpy into LM_Vars.workgroup
+ * would overrun too.
+ *
+ * Parameters:
+ *   buf_out  buffer of at least FSERVER_LEN + 1 bytes
+ */
+static void GetFSName(char *buf_out) {
   int i;
 
-  if (!_kernel_getenv("Inet$ServerName", buf_out, CMOS_FSERVER)) {
-          return;
+  /* Prefer the live env var; _kernel_getenv returns 0 on success and leaves buf_out populated. */
+  if (!_kernel_getenv("Inet$ServerName", buf_out, FSERVER_LEN + 1)) {
+    return;
   }
 
-  if ( RdCMOS ( CMOS_FSSTAT ) == 0 )
-  {
-    /* NAS 11/Feb/97 */
-    *buf_out++ = RdCMOS ( CMOS_FSERVER1 );
-    for ( i=1; i < FSERVER_LEN; i++ )
-      *buf_out++ = RdCMOS ( CMOS_FSERVER+i-1 );
+  /* No env var: fall back to the CMOS-resident name (split across CMOS_FSERVER1 and CMOS_FSERVER+). */
+  if (RdCMOS(CMOS_FSSTAT) == 0) {
+    *buf_out++ = RdCMOS(CMOS_FSERVER1);
+    for (i = 1; i < FSERVER_LEN; i++) {
+      *buf_out++ = RdCMOS(CMOS_FSERVER + i - 1);
+    }
   }
 
   *buf_out = 0;
 }
 
-/* --------------------- */
-
-static void lanman_announce_lanmanfs(int r2, void *pw)
-{
-#ifndef NO_NETBEUI
-  /* Send the service call announcing the presence/absence of a protocol module */
-  if (NB_InitedTransport == NB_NetBEUI_Setup)
-    (void) _swix(OS_ServiceCall, _INR(0,4), pw,
-      Service_DCIProtocolStatus, r2, DCIVERSION, Module_Title);
-#endif
-}
-
 /* Finalisation code ------------------------------------ */
 
-static void LM_Undeclare ( void )
-{
-  _kernel_swi_regs r;
-
-  if ( LM_Declared )
-  {
-    r.r[0] = FSControl_RemoveFS;
-    r.r[1] = (int)FilingSystemName;
-
-    _kernel_swi( XOS_Bit | OS_FSControl, &r, &r );
+/* Remove ourselves from FileSwitch's filing-system table. */
+static void LM_Undeclare(void) {
+  if (LM_Declared) {
+    (void)_swix(OS_FSControl, _INR(0, 1), FSControl_RemoveFS, FilingSystemName);
     LM_Declared = false;
   }
 }
 
-/* ------------------ */
+/* Tear down all active state in dependency order.
+ *
+ * NBIP_ReleaseEventHandler must run before any socket close: socketclose
+ * triggers Internet events that fire into our EventFn while it is still
+ * claimed, queueing OS_AddCallBack entries that then dispatch to a freed
+ * veneer.  NB_Shutdown releases the EventV handler itself but runs late,
+ * after SMB_Shutdown has already closed the SMB2 sockets: so the release
+ * is needed up front too.  NBIP_ReleaseEventHandler is idempotent via the
+ * EventsClaimed flag, so the repeat call from NB_Shutdown is a safe no-op.
+ */
+static void LM_GracefulClosedown(void) {
+  NBIP_ReleaseEventHandler();
 
-static void LM_GracefulClosedown(void)
-{
   stopcallbacks();
-  SMB_Shutdown();            /* Dismounts all SMB mounts first as */
-  Omni_Shutdown();           /* Omni_Shutdown zeros the Mounts lists */
-  Prn_Shutdown();            /* Free print jobs */
-  NB_Shutdown();             /* Also calls LLC_Shutdown */
-  Buf_Shutdown();            /* Tell MBufManager we're done */
+  SMB_Shutdown();  // Dismounts all SMB mounts
+  Omni_Shutdown(); // Zeros the Mounts lists
+  Prn_Shutdown();  // Free print jobs
+  NB_Shutdown();   // Closes the transport's sockets
+  Buf_Shutdown();  // Tell MBufManager we're done
   LM_Vars.initialised = LMInitState_PreInit;
 }
 
-_kernel_oserror * LM_Finalise (int fatal, int podule, void *pw)
-{
-  debug0("Finalise\n");
-  (void) fatal;
-  (void) podule;
+/* Finalise the module: tear everything down, undeclare the filing system, release the workspace and close the message and
+ * resource files.
+ */
+_kernel_oserror *LM_Finalise(int fatal, int podule, void *pw) {
+  debug("Finalise\n");
+  UNUSED(fatal);
+  UNUSED(podule);
+  UNUSED(pw);
 
-  /* Dismount all (NB.Before announcing we're done with the protocol) */
   LM_GracefulClosedown();
-  /* Tell the DCI driver the NetBEUI protocol is gone */
-  lanman_announce_lanmanfs(DCIPROTOCOL_DYING, pw);
   /* Now mark this filing system as gone */
   LM_Undeclare();
+
+  /* No FSEntry call can reach the directory snapshots now, so their memory can go. */
+  CoreFn_ForgetSnapshots();
+
+  /* No more FSEntry dispatch can reach us after LM_Undeclare returns; safe to release the workspace DA. */
+  Workspace_Shutdown();
+
+  /* Per-mount cache substrates were freed by Cache_MountDestroy via the SMB_DeleteShare cascade in the
+   * closedown above.  Cache_Shutdown clears the global handle table and the module-static state.
+   */
+  Cache_Shutdown();
 
   _swix(MessageTrans_CloseFile, _IN(0), msg_struct);
   _swix(ResourceFS_DeregisterFiles, _IN(0), Resources());
@@ -282,369 +282,427 @@ _kernel_oserror * LM_Finalise (int fatal, int podule, void *pw)
   return NULL;
 }
 
-
 /* LM_declare ------------------------------------------ */
 
-static _kernel_oserror *LM_Declare ( void )
-{
+/* Register the filing system with FileSwitch.
+ *
+ * Builds the FSControl_AddFS information block referencing our FSEntry
+ * veneers and the Information / Information2 capability words, and
+ * latches LM_Declared so LM_Undeclare removes the filing system at finalise.
+ *
+ * Returns: NULL on success, or the OS error from FSControl_AddFS.
+ */
+static _kernel_oserror *LM_Declare(void) {
   _kernel_oserror *err;
-  int InfoBlk[12];
+  unsigned int InfoBlk[12];
 
   LM_Declared = false;
 
-  InfoBlk[0] = (int)FilingSystemName             - (int)Image_RO_Base;
-  InfoBlk[1] = -1; /* Self-ident - request call FSFunc_PrintStartupBanner */
-  InfoBlk[2] = (int) veneer_fsentry_open         - (int)Image_RO_Base;
-  InfoBlk[3] = (int) veneer_fsentry_getbytes     - (int)Image_RO_Base;
-  InfoBlk[4] = (int) veneer_fsentry_putbytes     - (int)Image_RO_Base;
-  InfoBlk[5] = (int) veneer_fsentry_args         - (int)Image_RO_Base;
-  InfoBlk[6] = (int) veneer_fsentry_close        - (int)Image_RO_Base;
-  InfoBlk[7] = (int) veneer_fsentry_file         - (int)Image_RO_Base;
+  /* Build the FSControl_AddFS info block.  Slots are PRM-defined: name, fsentry veneers, capability words.
+   * Addresses are stored as image-relative offsets so FileSwitch can relocate them on RMA load.
+   */
+  InfoBlk[0] = (unsigned int)((unsigned long)FilingSystemName - Image_RO_Base);
+  InfoBlk[1] = -1; // Self-ident - request call FSFunc_PrintStartupBanner
+  InfoBlk[2] = (unsigned int)((unsigned long)fsentry_open - Image_RO_Base);
+  InfoBlk[3] = (unsigned int)((unsigned long)fsentry_getbytes - Image_RO_Base);
+  InfoBlk[4] = (unsigned int)((unsigned long)fsentry_putbytes - Image_RO_Base);
+  InfoBlk[5] = (unsigned int)((unsigned long)fsentry_args - Image_RO_Base);
+  InfoBlk[6] = (unsigned int)((unsigned long)fsentry_close - Image_RO_Base);
+  InfoBlk[7] = (unsigned int)((unsigned long)fsentry_file - Image_RO_Base);
   InfoBlk[8] = Information_Word;
-  InfoBlk[9] = (int) veneer_fsentry_func         - (int)Image_RO_Base;
-  InfoBlk[10] = (int)veneer_fsentry_gbpb         - (int)Image_RO_Base;
+  InfoBlk[9] = (unsigned int)((unsigned long)fsentry_func - Image_RO_Base);
+  InfoBlk[10] = (unsigned int)((unsigned long)fsentry_gbpb - Image_RO_Base);
   InfoBlk[11] = Information2_Word;
 
-  err = _swix(OS_FSControl, _INR(0,3), FSControl_AddFS, Image_RO_Base,
-    (int)InfoBlk - (int)Image_RO_Base, LM_pw);
-  if ( err == NULL )
+  /* Hand off to FileSwitch; latch LM_Declared so the finalise path calls RemoveFS. */
+  err = _swix(OS_FSControl, _INR(0, 3), FSControl_AddFS, Image_RO_Base, (unsigned long)InfoBlk - Image_RO_Base, LM_pw);
+  if (err == NULL) {
     LM_Declared = true;
+  }
 
   return err;
 }
 
-
 /* *Command processor ------------------------------------ */
 
-#define MAX_ARGS    20
-#define MAX_CMDLEN  256
-
-static char Cmdbuf[ MAX_CMDLEN ];
-
-/* --------------------- */
-
-static int GetArgs ( const char *args, char *argv_out[], int maxargs )
-{
-  /* Splits "args" into a number of separate arguments. Each one is
-     copied into Cmdbuf so it is held statically. Pointers to the
-     start of each one are put in argv_out. Any unused spaces in
-     argv_out are set to NULL for convenience. Returns the number
-     of arguments actually found.  */
-
+/* Split a space-separated argument string into tokens.
+ *
+ * Each token is copied into the module-static Cmdbuf so the pointers
+ * returned in `argv_out` remain valid until the next GetArgs call.  Unused
+ * `argv_out` slots are set to NULL.  Stops on any control character (RISC
+ * OS terminator) or when `maxargs` tokens have been produced.
+ *
+ * Parameters:
+ *   args      input string, terminated by a control character
+ *   argv_out  array of `maxargs` pointers receiving the token starts
+ *   maxargs   maximum number of tokens to extract
+ *
+ * Returns: the number of tokens actually extracted.
+ */
+static int GetArgs(const char *args, char *argv_out[], int maxargs) {
   int i, argc;
 
-  for (i=0; i < maxargs; i++ ) argv_out[i] = NULL;
-
-  i=0; /* In this loop, i counts characters in Cmdbuf */
-  argc=0;
-
-  do
-  {
-    while ( *args == ' ' ) /* Skip spaces */
-      args++;
-
-    if ( *args < ' ' )  /* The end */
-      break;
-
-    /* Got one */
-
-    if ( argc >= maxargs )  /* Too many! */
-      break;
-
-    argv_out[argc++] = Cmdbuf+i;
-
-    while ( i < MAX_CMDLEN-1 && *args > ' ' ) /* Copy it */
-      Cmdbuf[i++] = *args++;
-
-    Cmdbuf[i++] = 0;     /* Terminate it */
+  /* NULL-fill the output slots so callers can test argv[N] for "not supplied". */
+  for (i = 0; i < maxargs; i++) {
+    argv_out[i] = NULL;
   }
-    while ( i < MAX_CMDLEN-1 );
+
+  i = 0; // Index into Cmdbuf
+  argc = 0;
+
+  /* Each iteration extracts one token: skip leading spaces, capture the slot, copy until the next space or terminator. */
+  do {
+    while (*args == ' ') {
+      args++;
+    }
+
+    if (*args < ' ') {
+      break;
+    }
+
+    if (argc >= maxargs) {
+      break;
+    }
+
+    argv_out[argc++] = Cmdbuf + i;
+
+    while (i < MAX_CMDLEN - 1 && *args > ' ') {
+      Cmdbuf[i++] = *args++;
+    }
+
+    Cmdbuf[i++] = 0;
+  } while (i < MAX_CMDLEN - 1);
 
   return argc;
 }
 
-/* --------------------- */
+/* *LanMan - select LanManFS as the current filing system. */
+static _kernel_oserror *Cmd_LanMan(const char *args) {
+  _kernel_oserror *ret;
 
-static _kernel_oserror *Cmd_LanMan ( const char *args )
-{
-  /* No args! */
-  _kernel_swi_regs r;
-  (void) args;
+  FSEnter();
+  UNUSED(args);
 
-  r.r[0] = FSControl_SelectFS;
-  r.r[1] = (int)FilingSystemName;
-
-  return _kernel_swi( XOS_Bit | OS_FSControl, &r, &r );
+  ret = _swix(OS_FSControl, _INR(0, 1), FSControl_SelectFS, FilingSystemName);
+  FSExit();
+  return ret;
 }
 
-/* --------------------- */
-
-static _kernel_oserror *Cmd_Free ( const char *args )
-{
+/* *Free [mount] - print the free-space report for a mount, by default the current directory's or else the only one. */
+static _kernel_oserror *Cmd_Free(const char *args) {
   _kernel_swi_regs r;
-  _kernel_oserror *e;
+  _kernel_oserror *e = NULL;
   int values[6];
   char *argv[1];
 
-  if (GetArgs(args, argv, sizeof(argv)/sizeof(*argv)) == 0)
+  FSEnter();
+
+  /* No mount given: fall back to the current directory's mount, or to the sole mount if there is exactly one. */
+  if (GetArgs(args, argv, sizeof(argv) / sizeof(*argv)) == 0) {
     argv[0] = getenv("FileSwitch$" FilingSystemName "$CSD");
 
-  if (argv[0] == NULL)
-    return MsgError( EBADDRV );
+    if (argv[0] == NULL) {
+      argv[0] = (char *)Omni_GetSoleMountName();
+    }
+  }
 
-  r.r[0] = 4; /* 64-bit free space - will not fail! */
+  if (argv[0] == NULL) {
+    e = MsgError(EBADDRV);
+    goto exit;
+  }
+
+  r.r[0] = 4; // 64-bit free space
   r.r[1] = Our_FS_Number;
-  r.r[2] = (int) values;
-  r.r[3] = (int) argv[0];
+  r.r[2] = (int)values;
+  r.r[3] = (int)argv[0];
   e = Omni_FreeOp_SWI(&r);
 
+  /* Format the result: single-precision when both high halves are zero, double-precision otherwise.
+   * values[4] == -1 means the server didn't report a "used" figure, so substitute the unknown-amount message.
+   */
   if (e == NULL) {
     if (values[3] == 0 && values[5] == 0) {
-      printf("%s &%08X\n", MsgLookup("Free"), values[2] );
+      printf("%s &%08X\n", MsgLookup("Free"), values[2]);
       if (values[4] != -1) {
-        printf("%s &%08X\n", MsgLookup("Used"), values[4] );
+        printf("%s &%08X\n", MsgLookup("Used"), values[4]);
+      } else {
+        printf("%s\n", MsgLookup("UsedUK"));
       }
-      else {
-        printf("%s\n", MsgLookup("UsedUK")); /* Unknown */
-      }
-    }
-    else {
-      printf("%s &%08X%08X\n", MsgLookup("Free"), values[3], values[2] );
+    } else {
+      printf("%s &%08X%08X\n", MsgLookup("Free"), values[3], values[2]);
       if (values[4] != -1) {
-        printf("%s &%08X%08X\n", MsgLookup("Used"), values[5], values[4] );
-      }
-      else {
-        printf("%s\n", MsgLookup("UsedUK")); /* Unknown */
+        printf("%s &%08X%08X\n", MsgLookup("Used"), values[5], values[4]);
+      } else {
+        printf("%s\n", MsgLookup("UsedUK"));
       }
     }
   }
 
+exit:
+  FSExit();
   return e;
 }
 
-/* --------------------- */
-static _kernel_oserror *Cmd_ListFS ( const char *args )
-{
+/* *ListFS [server] - dump the known servers, or the shares on one server. */
+static _kernel_oserror *Cmd_ListFS(const char *args) {
+  _kernel_oserror *ret;
   char *argv[1];
 
-  if (GetArgs(args, argv, sizeof(argv)/sizeof(*argv)) == 0) {
-    return Omni_DumpServers();
+  FSEnter();
+
+  if (GetArgs(args, argv, sizeof(argv) / sizeof(*argv)) == 0) {
+    ret = Omni_DumpServers();
+  } else {
+    ret = Omni_DumpShares(argv[0]);
   }
-  else {
-    return Omni_DumpShares(argv[0]);
-  }
+  FSExit();
+  return ret;
 }
 
-/* --------------------- */
-
-static _kernel_oserror *Cmd_LMConnect ( const char *args )
-{
+/* *LMConnect <mount> <server> <share> [<user>|- [<password>]] - mount a share.
+ *
+ * A literal "-" as the user name maps to NULL so the default credential
+ * is used.  Refreshes Omni's mounts list once the mount has been attempted.
+ */
+static _kernel_oserror *Cmd_LMConnect(const char *args) {
+  _kernel_oserror *ret;
   char *argv[5];
   err_t res;
-  int   tmp;
+  int tmp;
 
-  if ( GetArgs ( args, argv, 5 ) < 3 )
-    return MsgError(EBADPARAM);
+  FSEnter();
 
-  /* Convert '-' user name to NULL */
+  if (GetArgs(args, argv, 5) < 3) {
+    ret = MsgError(EBADPARAM);
+    goto exit;
+  }
 
-  if ( argv[3] != NULL    &&
-       argv[3][0] == '-'  &&
-       argv[3][1] == 0 )
+  if (argv[3] != NULL && argv[3][0] == '-' && argv[3][1] == 0) {
     argv[3] = NULL;
+  }
 
-  res =  Omni_MountServer ( argv[1],  /* Server */
-          argv[3], /* User name or NULL */
-          argv[4], /* password or NULL */
-          argv[0], /* Mountname */
-          argv[2], /* Drive name */
-          &tmp ); /* MountID_out */
+  res = Omni_MountServer(argv[1], // Server
+                         argv[3], // User name or NULL
+                         argv[4], // Password or NULL
+                         argv[0], // Mountname
+                         argv[2], // Drive name
+                         &tmp);   // MountID_out
 
-  Omni_RecheckInfo ( RI_MOUNTS );
-  return MsgError(res);
+  Omni_RecheckInfo(RI_MOUNTS);
+  ret = MsgError(res);
+
+exit:
+  FSExit();
+  if (ret == NULL) {
+    ret = MsgError(Omni_RunDeferredBoots()); // The new mount's boot file
+  }
+  return ret;
 }
 
-/* --------------------- */
-
-static _kernel_oserror *Cmd_LMDisconnect ( const char *args )
-{
+/* *LMDisconnect <mount> - dismount a share by mount name. */
+static _kernel_oserror *Cmd_LMDisconnect(const char *args) {
+  _kernel_oserror *ret;
   char *argv[1];
   int mountID;
   err_t res;
 
-  if ( GetArgs( args, argv, 1 ) < 1 )
-    return MsgError(EBADPARAM);
+  FSEnter();
+
+  if (GetArgs(args, argv, 1) < 1) {
+    ret = MsgError(EBADPARAM);
+    goto exit;
+  }
 
   mountID = Omni_GetMountID(argv[0]);
-  if ( mountID == 0 ) return MsgError ( EBADDRV );
+  if (mountID == 0) {
+    ret = MsgError(EBADDRV);
+    goto exit;
+  }
 
   res = Omni_DismountServer(mountID);
-  Omni_RecheckInfo ( RI_MOUNTS );
-  return MsgError (res);
+  Omni_RecheckInfo(RI_MOUNTS);
+  ret = MsgError(res);
+
+exit:
+  FSExit();
+  return ret;
 }
 
-
-/* --------------------- */
-
-static void LanMan_InitTransport(pfnTransportInit i)
-{
-        NB_InitedTransport = i;
-        (*i)();
+/* Record and immediately invoke the chosen transport initialiser. */
+static void LanMan_InitTransport(pfnTransportInit i) {
+  NB_InitedTransport = i;
+  (*i)();
 }
 
-static void SetDefaultVars ( void )
-{
+/* Populate LM_Vars from environment variables and CMOS defaults.
+ *
+ * Selects the IP transport unconditionally.  Truncates Inet$HostName at
+ * the first dot to recover a NetBIOS-style machine name from a fully-
+ * qualified domain name.  The "ARM_NoName" sentinel (set by the STB OS)
+ * is treated as an unset host name.
+ */
+static void SetDefaultVars(void) {
   char *name;
-  char fs_name [ FSERVER_LEN+1 ];
+  char fs_name[FSERVER_LEN + 1];
 
   LM_Vars.initialised = LMInitState_Uninitialised;
   LM_Vars.namemode = NM_FIRSTCAPS;
+  LM_Vars.cache_off = false;
 
-  /* See where IP packets are going to be sent */
   name = getenv("Inet$EtherType");
-  strcpyn ( LM_Vars.drivername,
-                (name==NULL) ? DEFAULT_ETHER_TYPE : name, NAME_LIMIT );
+  strcpyn(LM_Vars.drivername, (name == NULL) ? DEFAULT_ETHER_TYPE : name, NAME_LIMIT);
 
+  /* Derive a NetBIOS-style machine name: uppercase, then chop at the first dot so an FQDN works too. */
   name = getenv("Inet$HostName");
-  /* Trap added to catch 'ARM_NoName', as set by STB OS */
-  if ((name == NULL) || (stricmp(name,"ARM_NoName")==0))
-    strcpy ( LM_Vars.machinename,   "" );
-  else
-  {
-    strcpyn_upper ( LM_Vars.machinename, name, NAME_LIMIT );
-    /* Truncate at first dot - it might be a full domain name */
-    name = strchr ( LM_Vars.machinename, '.' );
-    if ( name != NULL ) *name = 0;
+  if ((name == NULL) || (stricmp(name, "ARM_NoName") == 0)) {
+    strcpy(LM_Vars.machinename, "");
+  } else {
+    strcpyn_upper(LM_Vars.machinename, name, NAME_LIMIT);
+    name = strchr(LM_Vars.machinename, '.');
+    if (name != NULL) {
+      *name = 0;
+    }
   }
 
-  /* See if the user has overridden the default filetype */
+  /* Optional override: LanMan$DefaultType lets the user pick the filetype assigned to wire entries
+   * we can't otherwise classify.  FSControl 31 turns a name like "Text" into the numeric type ID.
+   */
   name = getenv("LanMan$DefaultType");
-  if (name != NULL)
-  {
-    _swix(OS_FSControl, _INR(0,1)|_OUT(2), 31, name, &LM_Vars.default_type);
-  }
-  else
-  {
+  if (name != NULL) {
+    _swix(OS_FSControl, _INR(0, 1) | _OUT(2), 31, name, &LM_Vars.default_type);
+  } else {
     LM_Vars.default_type = CNV_DEFAULT_TYPE;
   }
 
-  /* Read the base of the OS ROM so there's an address to use for
-   * untyped load/exec address, ensuring they would abort if used
-   */
-  _swix(OS_Module, _INR(0,2)|_OUT(3), 12, 0, 0, &LM_Vars.untyped_address);
-  LM_Vars.untyped_address = LM_Vars.untyped_address & ~((1<<20) - 1);
+  /* Base of the OS ROM, used as load/exec for untyped files so accidental execution traps. */
+  _swix(OS_Module, _INR(0, 2) | _OUT(3), 12, 0, 0, &LM_Vars.untyped_address);
+  LM_Vars.untyped_address = LM_Vars.untyped_address & ~((1 << 20) - 1);
 
-  /* Following 'get from CMOS' bits added 980127:RCE
-   * to address user complaints that it has to be typed in every time
-   */
   Lgn_Init();
   GetFSName(fs_name);
-  if (fs_name[0] != '\0')
-  {
-    strcpy(LM_Vars.workgroup,fs_name);
+  if (fs_name[0] != '\0') {
+    strcpy(LM_Vars.workgroup, fs_name);
   }
 
-  /* Set transport type from CMOS, unless overridden on command line */
-#ifdef NO_NETBEUI
   LanMan_InitTransport(NB_NBIP_Setup);
-#else
-  LanMan_InitTransport(RdCMOS ( CMOS_NB_TYPE ) & NBTYPE_IP_BIT  ?
-    NB_NBIP_Setup : NB_NetBEUI_Setup);
-#endif
 }
 
-/* --------------------- */
-
-static _kernel_oserror *Cmd_LMLogoff( const char *args )
-{
-  (void) args;
+/* *LMLogoff - drop the default credential. */
+static _kernel_oserror *Cmd_LMLogoff(const char *args) {
+  FSEnter();
+  UNUSED(args);
   Lgn_Logoff();
+  FSExit();
   return NULL;
 }
 
-/* --------------------- */
-
-static _kernel_oserror *Cmd_LMLogon( const char *args )
-{
+/* *LMLogon <workgroup> <user> [<password>] - set the default credential.
+ *
+ * The password is optional; passing NULL through to Lgn_Logon selects a
+ * blank password.
+ */
+static _kernel_oserror *Cmd_LMLogon(const char *args) {
+  _kernel_oserror *ret;
   char *argv[3];
-  if ( GetArgs(args, argv, 3) < 2 )
-    return MsgError(EBADPARAM);
 
-  /* argv[2] may be NULL for blank password */
+  FSEnter();
+  if (GetArgs(args, argv, 3) < 2) {
+    ret = MsgError(EBADPARAM);
+    goto exit;
+  }
 
-  return MsgError (Lgn_Logon ( argv[0], argv[1], argv[2] ) );
+  ret = MsgError(Lgn_Logon(argv[0], argv[1], argv[2]));
+
+exit:
+  FSExit();
+  if (ret == NULL) {
+    ret = MsgError(Omni_RunDeferredBoots()); // The home directory's boot file
+  }
+  return ret;
 }
 
-/* --------------------- */
-
 #ifdef DEBUG
-static char *LM_Status(void)
-{
-        switch (LM_Vars.initialised) {
-        case LMInitState_Uninitialised: return "Dormant";
-        case LMInitState_PreInit: return "Waiting for driver";
-        case LMInitState_FullyInited: return "Active";
-        case LMInitState_Boot: return "Waiting to boot";
-        default: return "Dead";
-        }
+/* Human-readable name for the current LM_Vars.initialised value.
+ *
+ * Returns: static string ("Dormant" / "Waiting for driver" / "Active" / "Waiting to boot" / "Dead").
+ */
+static char *LM_Status(void) {
+  switch (LM_Vars.initialised) {
+  case LMInitState_Uninitialised:
+    return "Dormant";
+  case LMInitState_PreInit:
+    return "Waiting for driver";
+  case LMInitState_FullyInited:
+    return "Active";
+  case LMInitState_Boot:
+    return "Waiting to boot";
+  default:
+    return "Dead";
+  }
 }
 #endif
 
-/* --------------------- */
-
-static _kernel_oserror *Cmd_LMInfo ( const char *args )
-{
-  (void) args;
+/* *LMInfo - print the module state, servers and mounts, plus the status and transport statistics in a debug build. */
+static _kernel_oserror *Cmd_LMInfo(const char *args) {
+  (void)args;
   Omni_Debug();
 #ifdef DEBUG
-  debug1("Status: %s\n", LM_Status());
+  debug("Status: %s\n", LM_Status());
   Stat_Show();
 #endif
   return NULL;
 }
 
-/* --------------------- */
-
-static _kernel_oserror *Cmd_LMNameMode ( const char *args )
-{
-  int i, mode, hidden, flags = 0;
-  __packed struct
-  {
-    int   flags[6];
-    char  type;
-    int   mode;
-    char  spare[3]; /* required for sizeof(a) to work with readargs */
+/* *LMNameMode - inspect or set the case of short names, whether hidden files are listed, and how SMB2 names show $ & @ ^. */
+static _kernel_oserror *Cmd_LMNameMode(const char *args) {
+  int i, mode, hidden, chars, listed, flags = 0;
+  /* OS_ReadArgs output block: a word per switch, then the type byte and value of the evaluated mode number.
+   * `spare` pads the packed block to a whole number of words.  cppcheck flags them individually as unused.
+   */
+  __packed struct {
+    /* cppcheck-suppress unusedStructMember */
+    int flags[8];
+    /* cppcheck-suppress unusedStructMember */
+    char type;
+    /* cppcheck-suppress unusedStructMember */
+    int mode;
+    /* cppcheck-suppress unusedStructMember */
+    char spare[3];
   } parsed;
-  _kernel_oserror *e;
- 
-  e = _swix(OS_ReadArgs, _INR(0,3),
-                         "/e,preservecase/s,lowercase/s,firstcaps/s,includehidden/s,excludehidden/s",
-                         args, &parsed, sizeof(parsed));
-  if (e != NULL)
-  {
+  _kernel_oserror *e = NULL;
+
+  FSEnter();
+
+  e = _swix(OS_ReadArgs, _INR(0, 3),
+            "/e,preservecase/s,lowercase/s,firstcaps/s,includehidden/s,excludehidden/s,"
+            "smb2legacychars/s,smb2escapedchars/s",
+            args, &parsed, sizeof(parsed));
+  if (e != NULL) {
     /* Convert buffer overflow to bad parameters */
-    return e->errnum == ErrorNumber_BuffOverflow ? MsgError(EBADPARAM) : e;
+    e = e->errnum == ErrorNumber_BuffOverflow ? MsgError(EBADPARAM) : e;
+    goto exit;
   }
 
-  for (i = 0; i < (sizeof(parsed.flags) / sizeof(parsed.flags[0])); i++)
-  {
-    if (parsed.flags[i]) flags |= (1 << i);
+  for (i = 0; i < (sizeof(parsed.flags) / sizeof(parsed.flags[0])); i++) {
+    if (parsed.flags[i]) {
+      flags |= (1 << i);
+    }
   }
 
-  if (flags == 0)
-  {
+  if (flags == 0) {
     const char *token;
 
     /* No arguments given, show the current state */
-    switch (LM_Vars.namemode & NM_MODE)
-    {
-      default:           /* Preserve case */
-                         token = "NMMode0"; 
-                         break;
-      case NM_LOWERCASE: token = "NMMode1";
-                         break;
-      case NM_FIRSTCAPS: token = "NMMode2";
-                         break;
+    switch (LM_Vars.namemode & NM_MODE) {
+    default: // Preserve case
+      token = "NMMode0";
+      break;
+    case NM_LOWERCASE:
+      token = "NMMode1";
+      break;
+    case NM_FIRSTCAPS:
+      token = "NMMode2";
+      break;
     }
     printf("%s: ", MsgLookup("NMMode"));
     printf("%s\n", MsgLookup(token));
@@ -652,190 +710,236 @@ static _kernel_oserror *Cmd_LMNameMode ( const char *args )
     printf("%s: ", MsgLookup("NMHid"));
     printf("%s\n", MsgLookup((LM_Vars.namemode & NM_HIDDEN) ? "Inc" : "Exc"));
 
-    return NULL;
+    printf("%s: ", MsgLookup("NMChr"));
+    printf("%s\n", MsgLookup((LM_Vars.namemode & NM_LEGACYCHARS) ? "NMChr1" : "NMChr0"));
+
+    goto exit;
   }
 
-  mode = hidden = -1;
-  switch (flags & 0xf)
-  {
-    case 1: /* Numeric mode */
-            if (parsed.type != 0 /* Integer */ || parsed.mode > 2 || parsed.mode < 0)
-            {
-              return MsgError(EBADPARAM);
-            }
-            mode = parsed.mode;
-            break;
-    case 2: /* PreserveCase */
-    case 4: /* Lowercase */
-    case 8: /* FirstCaps */
-            mode = (flags >> 2) & NM_MODE;
-            break;
-  }
-  
-  switch (flags & 0x30)
-  {
-    case 0x10: /* IncludeHidden */
-               hidden = NM_HIDDEN;
-               break;
-    case 0x20: /* ExcludeHidden */
-               hidden = 0;
-               break;
-    case 0x30: return MsgError(EBADPARAM);
+  mode = hidden = chars = -1;
+  switch (flags & 0xf) {
+  case 1: // Numeric mode
+    if (parsed.type != 0 /* Integer */ || parsed.mode > 2 || parsed.mode < 0) {
+      e = MsgError(EBADPARAM);
+      goto exit;
+    }
+    mode = parsed.mode;
+    break;
+  case 2: // PreserveCase
+  case 4: // Lowercase
+  case 8: // FirstCaps
+    mode = (flags >> 2) & NM_MODE;
+    break;
   }
 
-  if (mode == -1 && hidden == -1)
-    return MsgError(EBADPARAM);
-  
-  if (mode != -1)
-  {
+  switch (flags & 0x30) {
+  case 0x10: // IncludeHidden
+    hidden = NM_HIDDEN;
+    break;
+  case 0x20: // ExcludeHidden
+    hidden = 0;
+    break;
+  case 0x30:
+    e = MsgError(EBADPARAM);
+    goto exit;
+  }
+
+  switch (flags & 0xc0) {
+  case 0x40: // SMB2LegacyChars
+    chars = NM_LEGACYCHARS;
+    break;
+  case 0x80: // SMB2EscapedChars
+    chars = 0;
+    break;
+  case 0xc0:
+    e = MsgError(EBADPARAM);
+    goto exit;
+  }
+
+  if (mode == -1 && hidden == -1 && chars == -1) {
+    e = MsgError(EBADPARAM);
+    goto exit;
+  }
+
+  if (mode != -1) {
     LM_Vars.namemode &= ~NM_MODE;
     LM_Vars.namemode |= mode;
   }
-  
-  if (hidden != -1)
-  {
-    LM_Vars.namemode &= ~NM_HIDDEN;
-    LM_Vars.namemode |= hidden;
+
+  listed = LM_Vars.namemode;
+
+  if (hidden != -1) {
+    listed = (listed & ~NM_HIDDEN) | hidden;
   }
 
-  return NULL;
+  if (chars != -1) {
+    listed = (listed & ~NM_LEGACYCHARS) | chars;
+  }
+
+  /* Cached details, a remembered path and directory snapshots hold names as a listing gave them, so they must go when what it gives
+   * changes.
+   */
+  if (listed != LM_Vars.namemode) {
+    char drv;
+
+    LM_Vars.namemode = listed;
+
+    for (drv = 'A'; drv <= 'Z'; drv++) {
+      Cache_Flush(SMB_GetCacheFromDrv(drv));
+    }
+
+    Xlt_ForgetTranslation();
+    CoreFn_ForgetSnapshots();
+  }
+
+exit:
+  FSExit();
+  return e;
 }
 
-/* --------------------- */
+/* *LMCache [On | Off] - show, or set for mounts made from now on, whether a mount keeps a cache.
+ *
+ * A mount already made keeps what it has: its open files and any captured content are bound to its cache, so taking the cache away
+ * would need the same care as a dismount.
+ */
+static _kernel_oserror *Cmd_LMCache(const char *args) {
+  char *argv[MAX_ARGS];
+  _kernel_oserror *e = NULL;
 
-static _kernel_oserror *Cmd_LMServer ( const char *args )
-{
+  FSEnter();
+
+  if (GetArgs(args, argv, MAX_ARGS) < 1) {
+    /* MsgLookup returns its text in one buffer, so each lookup is printed before the next. */
+    printf("%s: ", MsgLookup("CchMode"));
+#ifdef LM_CACHE
+    printf("%s\n", MsgLookup(LM_Vars.cache_off ? "CchOff" : "CchOn"));
+#else
+    printf("%s\n", MsgLookup("CchNone"));
+#endif
+  } else if (stricmp(argv[0], "On") == 0) {
+    LM_Vars.cache_off = false;
+  } else if (stricmp(argv[0], "Off") == 0) {
+    LM_Vars.cache_off = true;
+  } else {
+    e = MsgError(EBADPARAM);
+  }
+
+  FSExit();
+  return e;
+}
+
+/* *LMServer <server> [<share> ...] - announce a known server (with optional shares). */
+static _kernel_oserror *Cmd_LMServer(const char *args) {
+  _kernel_oserror *ret = NULL;
   char *argv[MAX_ARGS];
   int i;
 
-  if ( GetArgs( args, argv, MAX_ARGS ) < 1 )
-    return MsgError ( EBADPARAM );
+  FSEnter();
 
-  if ( argv[1] == NULL ) /* Just name of server */
-  {
-    Omni_AddInfo ( OAI_SERVER, argv[0], NULL, NULL );
-  }
-  else
-  {
-    for ( i=1; i < MAX_ARGS && argv[i] != NULL; i++ )
-      Omni_AddInfo ( OAI_DISK, argv[0], argv[i], NULL );
+  if (GetArgs(args, argv, MAX_ARGS) < 1) {
+    ret = MsgError(EBADPARAM);
+    goto exit;
   }
 
-  Omni_RecheckInfo (RI_SERVERS);
-  return NULL;
+  if (argv[1] == NULL) {
+    Omni_AddInfo(OAI_SERVER, argv[0], NULL, NULL);
+  } else {
+    for (i = 1; i < MAX_ARGS && argv[i] != NULL; i++) {
+      Omni_AddInfo(OAI_DISK, argv[0], argv[i], NULL);
+    }
+  }
+
+  Omni_RecheckInfo(RI_SERVERS);
+
+exit:
+  FSExit();
+  return ret;
 }
 
-/* --------------------- */
-
-static _kernel_oserror *Cmd_LMPrinters ( const char *args )
-{
+/* *LMPrinters <server> [<printer> ...] - announce a known print server. */
+static _kernel_oserror *Cmd_LMPrinters(const char *args) {
+  _kernel_oserror *ret = NULL;
   char *argv[MAX_ARGS];
   int i;
 
-  if ( GetArgs( args, argv, MAX_ARGS ) < 1 )
-    return MsgError ( EBADPARAM );
+  FSEnter();
 
-  if ( argv[1] == NULL ) /* Just name of server */
-  {
-    Omni_AddInfo ( OAI_SERVER, argv[0], NULL, NULL );
-  }
-  else
-  {
-    for ( i=1; i < MAX_ARGS && argv[i] != NULL; i++ )
-      Omni_AddInfo ( OAI_PRINTER, argv[0], argv[i], NULL );
+  if (GetArgs(args, argv, MAX_ARGS) < 1) {
+    ret = MsgError(EBADPARAM);
+    goto exit;
   }
 
-  Omni_RecheckInfo (RI_SERVERS);
-  Omni_RecheckInfo (RI_PRINTERS);
-  return NULL;
+  if (argv[1] == NULL) {
+    Omni_AddInfo(OAI_SERVER, argv[0], NULL, NULL);
+  } else {
+    for (i = 1; i < MAX_ARGS && argv[i] != NULL; i++) {
+      Omni_AddInfo(OAI_PRINTER, argv[0], argv[i], NULL);
+    }
+  }
+
+  Omni_RecheckInfo(RI_SERVERS);
+  Omni_RecheckInfo(RI_PRINTERS);
+
+exit:
+  FSExit();
+  return ret;
 }
 
-/* --------------------- */
-
-static _kernel_oserror *Cmd_FS ( const char *args )
-{
-  /* This is a *Configure/Status command handler - it's therefore unusual */
+/* *Configure FS: get / set the boot file-server name in CMOS.
+ *
+ * RISC OS passes args = 0 to request the "Configure" syntax line and
+ * args = 1 to request the "Status" line; anything else is treated as a
+ * user-supplied command tail.
+ */
+static _kernel_oserror *Cmd_FS(const char *args) {
+  _kernel_oserror *ret = NULL;
   char *argv[1];
 
-  if ( (int) args == 0 ) /* Show 'Configure' options */
-  {                      /* Syntax corrected 980127 RCE */
+  FSEnter();
+
+  if ((int)args == 0) {
     printf("FS           %s\n", MsgLookup("ConfFS"));
-    return NULL;
-  }
-  else if ( (int) args == 1 ) /* Show FS status */
-  {
+    goto exit;
+  } else if ((int)args == 1) {
     char buf[NAME_LIMIT];
     GetFSName(buf);
     printf("FS           %s\n", buf[0] ? buf : MsgLookup("NoHome"));
-    return NULL;
+    goto exit;
   }
 
-  if ( GetArgs( args, argv, 1 ) < 1 )
-    return MsgError ( EBADPARAM );
+  if (GetArgs(args, argv, 1) < 1) {
+    ret = MsgError(EBADPARAM);
+    goto exit;
+  }
 
   SetFSName(argv[0]);
-  return NULL;
+
+exit:
+  FSExit();
+  return ret;
 }
 
-/* --------------------- */
-
-static _kernel_oserror *Cmd_LMTransport ( const char *args )
-{
-  /* This is a *Configure/Status command handler */
-  char *argv[1];
-  static const char *tp1 = "IP";
-
-#ifdef NO_NETBEUI
-  if (args == arg_CONFIGURE_SYNTAX || args == arg_STATUS)
-  {
-    printf("LMTransport  IP\n");
-    return NULL;
-  }
-#else
-  static const char *tp0 = "NetBEUI";
-  if ( args == arg_CONFIGURE_SYNTAX ) /* Show 'Configure' options */
-  {
-    printf("LMTransport  <%s | %s>\n", tp0, tp1);
-    return NULL;
-  }
-  else if ( args == arg_STATUS ) /* Show FS status */
-  {
-    printf("LMTransport  %s\n",
-      (RdCMOS(CMOS_NB_TYPE) & NBTYPE_IP_BIT) ? tp1:tp0);
-    return NULL;
-  }
-#endif
-  if ( GetArgs( args, argv, 1 ) < 1 )
-    return MsgError ( EBADPARAM );
-
-#ifndef NO_NETBEUI
-  if ( stricmp ( argv[0], tp0 ) == 0 )
-    WrCMOS(CMOS_NB_TYPE, RdCMOS(CMOS_NB_TYPE) & ~NBTYPE_IP_BIT );
-  else
-#endif
-  if ( stricmp ( argv[0], tp1 ) == 0 )
-    WrCMOS(CMOS_NB_TYPE, RdCMOS(CMOS_NB_TYPE) | NBTYPE_IP_BIT );
-  else
-    return configure_BAD_OPTION;
-
-  return NULL;
-}
-
-/* --------------------- */
-static _kernel_oserror *Cmd_LMNameServer( const char *args )
-{
-  /* This is a *Configure/Status command handler - it's therefore unusual */
+/* *Configure LMNameServer xx.xx.xx.xx: get / set the NetBIOS name-server address.
+ *
+ * Rejects loopback (127.x.x.x), multicast / reserved (>223.x.x.x), and
+ * broadcast (x.x.x.255) addresses both when reading the stored value back
+ * and when accepting a new value.
+ */
+static _kernel_oserror *Cmd_LMNameServer(const char *args) {
+  _kernel_oserror *ret = MsgError(EBADPARAM);
   char *argv[1];
   struct in_addr address;
   int result;
 
-  if ( args == arg_CONFIGURE_SYNTAX ) /* Show 'Configure' options */
-  {
+  FSEnter();
+
+  /* *Configure with no args: echo the syntax line and finish. */
+  if (args == arg_CONFIGURE_SYNTAX) {
     printf("LMNameServer xx.xx.xx.xx\n");
-    return NULL;
-  }
-  else if ( args == arg_STATUS ) /* Show FS status */
-  {
+    ret = NULL;
+    goto exit;
+  } else if (args == arg_STATUS) {
+    /* Status query: read the stored quad from CMOS, validate it, and print either the address or NoHome. */
     int b0, b1, b2, b3;
 
     b0 = RdCMOS(NBNSIPCMOS0);
@@ -843,152 +947,171 @@ static _kernel_oserror *Cmd_LMNameServer( const char *args )
     b2 = RdCMOS(NBNSIPCMOS2);
     b3 = RdCMOS(NBNSIPCMOS3);
 
-    if ( ((b0 != 0) && (b0 != 127) && (b0 <= 223))  &&  ((b3 != 0) && (b3 != 255)) )
-    {
-      printf("LMNameServer %d.%d.%d.%d\n", b0,b1,b2,b3);
-    }
-    else
-    {
+    if (((b0 != 0) && (b0 != 127) && (b0 <= 223)) && ((b3 != 0) && (b3 != 255))) {
+      printf("LMNameServer %d.%d.%d.%d\n", b0, b1, b2, b3);
+    } else {
       printf("LMNameServer %s\n", MsgLookup("NoHome"));
     }
-    return NULL;
-  }
-  else if (GetArgs(args,argv,1) == 1)
-  {
-    result = inet_aton(argv[0],&address);
-    if (result)
-    {
+    ret = NULL;
+    goto exit;
+  } else if (GetArgs(args, argv, 1) == 1) {
+    /* Set request: parse the dotted quad and validate before committing to CMOS. */
+    result = inet_aton(argv[0], &address);
+    if (result) {
       unsigned char b0, b1, b2, b3;
 
+      /* network-byte-order address picked apart for the per-byte CMOS slots. */
       b0 = (unsigned char)(address.s_addr >> 0);
       b1 = (unsigned char)(address.s_addr >> 8);
       b2 = (unsigned char)(address.s_addr >> 16);
       b3 = (unsigned char)(address.s_addr >> 24);
 
-      if ( ((b0 != 127) && (b0 <= 223))  &&  ((b3 != 255)) )
-      {
-        WrCMOS(NBNSIPCMOS0,(int) b0);
-        WrCMOS(NBNSIPCMOS1,(int) b1);
-        WrCMOS(NBNSIPCMOS2,(int) b2);
-        WrCMOS(NBNSIPCMOS3,(int) b3);
-        return NULL;
+      /* Reject loopback (127.x), multicast / reserved (>223.x), and broadcast (x.x.x.255). */
+      if (((b0 != 127) && (b0 <= 223)) && ((b3 != 255))) {
+        WrCMOS(NBNSIPCMOS0, (int)b0);
+        WrCMOS(NBNSIPCMOS1, (int)b1);
+        WrCMOS(NBNSIPCMOS2, (int)b2);
+        WrCMOS(NBNSIPCMOS3, (int)b3);
+        ret = NULL;
+        goto exit;
       }
     }
   }
-  return MsgError(EBADPARAM);
+
+exit:
+  FSExit();
+  return ret;
 }
 
-/* --------------------- */
-
-typedef _kernel_oserror * (*CommandFnPtr) ( const char *args );
+typedef _kernel_oserror *(*CommandFnPtr)(const char *args);
 
 #define CmdEntry(X) [CMD_##X] = Cmd_##X
-static CommandFnPtr Cmd_Dispatch[] =
-{
-  CmdEntry(LanMan),
-  CmdEntry(LMConnect),
-  CmdEntry(LMDisconnect),
-  CmdEntry(LMLogon),
-  CmdEntry(LMInfo),
-  CmdEntry(LMNameMode),
-  CmdEntry(LMLogoff),
-  CmdEntry(LMServer),
-  CmdEntry(LMPrinters),
-  CmdEntry(FS),
-  CmdEntry(LMTransport),
-  CmdEntry(LMNameServer),
-  CmdEntry(Free),
-  CmdEntry(ListFS)
-};
+static CommandFnPtr Cmd_Dispatch[] = {CmdEntry(LanMan),     CmdEntry(LMConnect),  CmdEntry(LMDisconnect), CmdEntry(LMLogon),
+                                      CmdEntry(LMInfo),     CmdEntry(LMNameMode), CmdEntry(LMLogoff),     CmdEntry(LMServer),
+                                      CmdEntry(LMPrinters), CmdEntry(FS),         CmdEntry(LMNameServer), CmdEntry(Free),
+                                      CmdEntry(ListFS),     CmdEntry(LMCache)};
 
 #define MAX_CMDS (sizeof Cmd_Dispatch / sizeof Cmd_Dispatch[0])
 
-/* --------------------- */
+/* Star-command dispatch entry, called from the cmhg veneer.
+ *
+ * Parameters:
+ *   args    command tail
+ *   argc    argument count (unused; we tokenise ourselves)
+ *   cmd_no  command index into Cmd_Dispatch
+ *   pw      private word (unused)
+ *
+ * Returns: NULL on success, an error block for parameter / dispatch failures.
+ */
+_kernel_oserror *LM_Command(const char *args, int argc, int cmd_no, void *pw) {
+  UNUSED(pw);
+  UNUSED(argc);
 
-_kernel_oserror *LM_Command ( const char *args, int argc, int cmd_no, void *pw )
-{
-  (void) pw;
-  (void) argc;
-
-  if ( cmd_no < 0 || cmd_no >= MAX_CMDS )
+  if (cmd_no < 0 || cmd_no >= MAX_CMDS) {
     return MsgError(ENOTPRESENT);
+  }
 
   return Cmd_Dispatch[cmd_no](args);
 }
 
 /* Service call handler --------------------------------- */
-static void LM_check_driver_status(_kernel_swi_regs *r);
-static void LM_check_internet_status(_kernel_swi_regs *r);
-static void LM_check_protocol_status(_kernel_swi_regs *r);
 
-void LM_Service ( int service_number, _kernel_swi_regs *r, void *pw )
-{
-  (void) pw;
-  /* Any changes to list of service calls?  Must mirror in cmhg inputfile too! */
+typedef void (*resfs_reregister_fn)(void *, void *, void *, void *);
 
-  switch(service_number)
-  {
-    case Service_FSRedeclare:
-      LM_Declare();
-      break;
+/* Module service-call entry, called from the cmhg veneer.
+ *
+ * The list of services handled here must match the cmhg input file.
+ *
+ * Parameters:
+ *   service_number  Service_* code from h.Services
+ *   r               register block (per-service argument layout)
+ *   pw              private word
+ */
+void LM_Service(int service_number, _kernel_swi_regs *r, void *pw) {
+  UNUSED(pw);
 
-    case Service_OmniAction:
-      Omni_ServiceCall (r);
-      break;
+  switch (service_number) {
+  case Service_FSRedeclare:
+    LM_Declare();
+    break;
 
-    case Service_ResourceFSStarting:
-      /* Reregister with ResourceFS */
-      (*(void (*)(void *, void *, void *, void *))r->r[2])(Resources(), 0, 0, (void *)r->r[3]);
-      break;
+  case Service_OmniAction:
+    Omni_ServiceCall(r, pw);
+    break;
 
-    case Service_DCIDriverStatus:
-      LM_check_driver_status(r);
-      break;
+  case Service_ResourceFSStarting:
+    /* Reregister with ResourceFS */
+    (*(void (*)(void *, void *, void *, void *))r->r[2])(Resources(), 0, 0, (void *)r->r[3]);
+    break;
 
-    case Service_DCIProtocolStatus:
-      LM_check_protocol_status(r);
-      break;
+  case Service_DCIDriverStatus:
+    LM_check_driver_status(r);
+    break;
 
-    case Service_InternetStatus:
-      if (NB_InitedTransport == NB_NBIP_Setup) {
-          LM_check_internet_status(r);
-      }
-      break;
+  case Service_DCIProtocolStatus:
+    LM_check_protocol_status(r);
+    break;
 
-    default:
-      break;
+  case Service_InternetStatus:
+    if (NB_InitedTransport == NB_NBIP_Setup) {
+      LM_check_internet_status(r);
+    }
+    break;
+
+  case Service_ModulePostInit: {
+    /* A module just finished initialising.  R2 -> module title.  If it's the Free module or OmniClient, retry
+     * Omni_StartUp - our LM_Initialise may have run before either of them was around, in which case the
+     * registration failed silently then.  Idempotent (Omni_StartUp skips a registration already made), so the cost when the loaded
+     * module isn't relevant to us is one strcmp per pair.
+     */
+    const char *title = (const char *)r->r[2];
+    if (title != NULL && (strcmp(title, "Free") == 0 || strcmp(title, "OmniClient") == 0)) {
+      Omni_StartUp();
+    }
+    break;
+  }
+
+  default:
+    break;
   }
 }
 
 /* SWI handler ------------------------------------------ */
 
-_kernel_oserror *LM_Swi( int swi_ofs, _kernel_swi_regs *r, void *pw )
-{
-  (void) pw;  /* Not used */
-  switch ( swi_ofs )
-  {
-    case LanMan_OmniOp - LanMan_00:
-      return OmniOp_SWI(r);
+/* SWI dispatch entry called from the cmhg veneer.
+ *
+ * Parameters:
+ *   swi_ofs  SWI number minus LanMan_00
+ *   r        register block
+ *   pw       private word (unused)
+ *
+ * Returns: NULL on success or an error block on failure.
+ */
+_kernel_oserror *LM_Swi(int swi_ofs, _kernel_swi_regs *r, void *pw) {
+  UNUSED(pw);
+  switch (swi_ofs) {
+  case LanMan_OmniOp - LanMan_00:
+    return OmniOp_SWI(r);
 
-    case LanMan_LogonOp - LanMan_00:
-      return Lgn_LogonOp_SWI(r);
+  case LanMan_LogonOp - LanMan_00:
+    return Lgn_LogonOp_SWI(r);
 
-    case LanMan_FreeOp - LanMan_00:
-      return Omni_FreeOp_SWI(r);
+  case LanMan_FreeOp - LanMan_00:
+    return Omni_FreeOp_SWI(r);
 
-    case LanMan_NameOp - LanMan_00:
-      return MsgError(RPC_NameOp(r->r[0], /* reason code */
-                                  (char *)(r->r[1]), /* name in */
-                                  (char *)(r->r[2])  /* buffer out */
-                                   ));
-    case LanMan_Transact - LanMan_00:
-      return MsgError(RPC_Transact((char *)(r->r[0]), /* server */
-                                    (char *)(r->r[1]), /* share name */
-                                    (void *)(r->r[2]) /* params */
-                                     ));
+  case LanMan_NameOp - LanMan_00:
+    return MsgError(RPC_NameOp(r->r[0],           // reason code
+                               (char *)(r->r[1]), // name in
+                               (char *)(r->r[2])  // buffer out
+                               ));
+  case LanMan_Transact - LanMan_00:
+    return MsgError(RPC_Transact((char *)(r->r[0]), // server
+                                 (char *)(r->r[1]), // share name
+                                 (void *)(r->r[2])  // params
+                                 ));
 
-    default:
-      return MsgError(ENOTPRESENT);
+  default:
+    return MsgError(ENOTPRESENT);
   }
 
   return NULL;
@@ -996,12 +1119,23 @@ _kernel_oserror *LM_Swi( int swi_ofs, _kernel_swi_regs *r, void *pw )
 
 /* Initialisation code ---------------------------------- */
 
-static char *copy_space ( char *dst, char *src, int maxlen )
-{
-  while ( *src > ' ' )
-  {
-    if ( --maxlen > 0 )
+/* Copy a space-delimited token from `src` into `dst`, NUL-terminating.
+ *
+ * Stops at any character <= ' ' in `src`; at most `maxlen - 1` bytes are written to `dst`, but
+ * `src` always advances all the way to the delimiter so the caller can keep parsing.
+ *
+ * Parameters:
+ *   dst     destination buffer
+ *   src     source string
+ *   maxlen  size of dst including NUL
+ *
+ * Returns: the updated `src` pointer (positioned at the delimiter).
+ */
+static char *copy_space(char *dst, char *src, int maxlen) {
+  while (*src > ' ') {
+    if (--maxlen > 0) {
       *dst++ = *src;
+    }
     src++;
   }
 
@@ -1011,191 +1145,217 @@ static char *copy_space ( char *dst, char *src, int maxlen )
 
 /* ------------------------------- */
 
-static err_t ProcessCmdLine ( const char *_line )
-{
+/* Parse the module's command-tail options (-d, -n, -m, -i).
+ *
+ * The RISC OS module command tail is terminated by a control character rather than NUL, so we
+ * copy into a local buffer and terminate before scanning.  Repeating a flag is harmless.
+ *
+ * Parameters:
+ *   _line  command tail from LM_Initialise (control-terminated, not NUL-terminated)
+ *
+ * Returns: OK on success, or ECMDLINE on an unrecognised switch.
+ */
+static err_t ProcessCmdLine(const char *_line) {
   char cli[256];
   char *end;
   char *line;
 
-  /* This code relies on NB_xxx_Setup() only setting variables, not
-     allocating anything. Multiple NB_xxx_Setup()'s may be called if
-     the user is being perverse */
-
-  /* NAS 20/3/97 - RO doesn't pass a 0-terminated string, but a ctrl-terminated one */
+  /* Take a local copy and NUL-terminate at the first control character (the RISC OS command-tail terminator).
+   * strncpy does not terminate when the tail is 255+ bytes, so plant a NUL at the end first to bound the scan.
+   */
   strncpy(cli, _line, 255);
+  cli[255] = '\0';
   line = end = cli;
-  while (*end >= ' ') end++;
+  while (*end >= ' ') {
+    end++;
+  }
   *end = '\0';
 
-  while ((line = strchr(line, '-')) != NULL)
-  {
+  /* Walk option flags introduced by '-'; each handler advances `line` past its own argument. */
+  while ((line = strchr(line, '-')) != NULL) {
     line++;
-    switch ( toupper(*line) )
-    {
-      case 'D': /* -d<driver_name> specify driver name */
-         line = copy_space ( LM_Vars.drivername, line+1, NAME_LIMIT );
-         break;
+    switch (toupper(*line)) {
+    case 'D': // -d<driver_name>: specify the driver name
+      line = copy_space(LM_Vars.drivername, line + 1, NAME_LIMIT);
+      break;
 
-      case 'N': /* -n disable network browsing */
-         Lgn_Logoff();
-         break;
+    case 'N': // -n: disable network browsing
+      Lgn_Logoff();
+      break;
 
-      case 'M': /* -m<name> use name as the advertised NETBIOS name */
-         line = copy_space( LM_Vars.machinename, line+1, NAME_LIMIT );
-         strcpyn_upper( LM_Vars.machinename,LM_Vars.machinename,NAME_LIMIT );
-         break;
+    case 'M': // -m<name>: advertised NetBIOS name
+      line = copy_space(LM_Vars.machinename, line + 1, NAME_LIMIT);
+      strcpyn_upper(LM_Vars.machinename, LM_Vars.machinename, NAME_LIMIT);
+      break;
 
-      case 'I': /* -i use NBIP */
-         LanMan_InitTransport(NB_NBIP_Setup);
-         break;
+    case 'I': // -i: use NetBIOS-over-IP
+      LanMan_InitTransport(NB_NBIP_Setup);
+      break;
 
-#ifndef NO_NETBEUI
-      case 'T': /* -t use NetBEUI */
-         LanMan_InitTransport(NB_NetBEUI_Setup);
-         break;
-#endif
-
-      default:
-         return ECMDLINE;
+    default:
+      return ECMDLINE;
     }
   }
 
   return OK;
 }
 
-
 /* ------------------------------- */
 
-void LM_Boot(void)
-{
-  int tries=1;
+void LM_Boot(void) {
+  int tries = 1;
   int tmp;
   err_t res;
   char *serv_name;
-  char fs_name [ FSERVER_LEN+1 ];
+  char fs_name[FSERVER_LEN + 1];
 
+  /* Network not up yet: park the intent on LM_Vars so the deferred init path picks it up later. */
   if (LM_Vars.initialised < LMInitState_FullyInited) {
-    debug1("LM_Boot called, but cannot comply: %s\n", LM_Status());
+    debug("LM_Boot called, but cannot comply: %s\n", LM_Status());
     LM_Vars.initialised = LMInitState_Boot;
     return;
   }
 
   GetFSName(fs_name);
 
-  if ( strlen(fs_name) == 0 )
-  {
-    debug0("Auto-boot: server name has not been set...\n");
+  if (strlen(fs_name) == 0) {
+    debug("Auto-boot: server name has not been set...\n");
     return;
   }
 
-  /* Ready to go... */
-
+  /* Walk the configured server list (Inet$ServerName, then Inet$ServerName2, 3 ...) trying each until one mounts. */
   for (;;) {
+    /* Prefer the domain controller for `fs_name` if RPC can find one; fall back to the configured name. */
     serv_name = RPC_GetDomainController(fs_name);
-    if ( serv_name == NULL )
+    if (serv_name == NULL) {
       serv_name = fs_name;
+    }
 
-    debug1( "Server name '%s'\n", serv_name );
+    debug("Server name \"%s\"\n", serv_name);
 
-    /* Wash'n'go... */
+    res = Omni_MountServer(serv_name,     // Server
+                           "ARMBOOT", "", // User name & password
+                           "BOOT",        // Mountname
+                           "ARMBOOT",     // Drive name
+                           &tmp);         // MountID_out
 
-    res =  Omni_MountServer ( serv_name,  /* Server */
-            "ARMBOOT", "", /* User name & password */
-            "BOOT",        /* Mountname */
-            "ARMBOOT",     /* Drive name */
-            &tmp );          /* MountID_out */
-
-    if ( res != OK )
-    {
+    if (res != OK) {
       printf("%s '%s' - ", MsgLookup("BootBad"), serv_name);
       printf("%s", MsgError(res)->errmess);
-      /* tmp will be zero unless the share was successfully created */
-      if (tmp == 0)
-      {
+      /* tmp is non-zero once the share was successfully created; if we got that far we don't bother trying
+       * additional servers, the failure is post-mount.
+       */
+      if (tmp == 0) {
         char var_name[sizeof("Inet$ServerName12")];
         sprintf(var_name, "Inet$ServerName%d", ++tries);
-        if (!_kernel_getenv(var_name, fs_name, FSERVER_LEN))
-          continue; /* Try next server */
+        if (!_kernel_getenv(var_name, fs_name, FSERVER_LEN)) {
+          continue;
+        }
       }
     }
     break;
   }
 }
 
-
 /* ------------------------------- */
 
-
-/* SNB 980224.
- *
- *
- *  This function has been split into two as it is inappropriate for some
- *  parts of this code to be executed during a service call.  The initialised
- *  member of LM_Vars has been promoted to 'int' type so that it can hold any
- *  of the values in the anonymous enum at the top of this file.  This is used
- *  to control the execution of the LM_init_phase_2 function.
- *
- *
- */
-
-_kernel_oserror *LM_Initialise(const char *cmd_tail, int pod_base, void *pw)
-{
+/* Initialise the module from the cmhg veneer, then run LM_init_phase_2 to bring up the network side if it can. */
+_kernel_oserror *LM_Initialise(const char *cmd_tail, int pod_base, void *pw) {
   _kernel_oserror *err;
-  _kernel_swi_regs R;
+  uint32_t os_version = 0;
 
+  /* DebugLib first so every subsequent failure path has tracing available; timestamp prefix helps interleave with kernel logs. */
   debug_initialise("LanManFS", "", "");
   debug_atexit();
-  debug_set_options(0,0,0);
-  debug_output_device(DEBUGIT_OUTPUT);
+  debug_set_options(0, 0, 0);
+  debug_set_stamp_debug(true); // Prepend " HH:MM:SS" to every debug line via DebugLib's built-in timestamper.
+#ifdef SMB2_DEBUG
+  debug_set_device(REPORTER_OUTPUT);
+#else
+  debug_set_device(DEBUGIT_OUTPUT);
+#endif
   LM_Vars.initialised = LMInitState_Uninitialised;
 
-  (void)pod_base;
-  if (pw != NULL)
-  {
+  debug("LanManFS: LM_Initialise starting\n");
+
+  UNUSED(pod_base);
+  if (pw != NULL) {
     LM_pw = (int)pw;
   }
 
+  /* Resource and message-file registration before any user-visible output. */
   err = _swix(ResourceFS_RegisterFiles, _IN(0), Resources());
-  if (err != NULL) return err;
-  err = _swix(MessageTrans_OpenFile, _INR(0,2),
-              msg_struct, "Resources:$.ThirdParty.OmniClient.LanManFS.Messages", 0);
-  if (err != NULL) goto initdereg;
+  if (err != NULL) {
+    return err;
+  }
+  err = _swix(MessageTrans_OpenFile, _INR(0, 2), msg_struct, "Resources:$.ThirdParty.OmniClient.LanManFS.Messages", 0);
+  if (err != NULL) {
+    goto initdereg;
+  }
 
+  debug("LanManFS: resources opened, calling SetDefaultVars\n");
   SetDefaultVars();
 
-  R.r[0] = 129;
-  R.r[1] = 0;
-  R.r[2] = 255;
-  _kernel_swi(OS_Byte, &R, &R);
-  if (R.r[1] < 0xA2)
-  {
+  /* Refuse anything older than RISC OS 3.50; OS identifiers rise with each release. */
+  (void)_swix(OS_Byte, _INR(0, 2) | _OUT(1), 129, 0, 255, &os_version);
+  if (os_version < OS_IDENTIFIER_MINIMUM) {
     err = MsgError(ERISCOSVER);
     goto initclose;
   }
 
-  if (cmd_tail != NULL)
-  {
+  /* Optional command-tail processing: parses *RMLoad-style options that override CMOS defaults. */
+  if (cmd_tail != NULL) {
     err = MsgError(ProcessCmdLine(cmd_tail));
-    if (err != NULL) goto initclose;
+    if (err != NULL) {
+      goto initclose;
+    }
   }
 
+  /* Reserve the module's Dynamic Area before the FS is declared.  Once LM_Declare runs, FSEntry handlers can be
+   * dispatched into the module at any point, and they assume the workspace pointers (DOSnamebuf, smb2_files, etc.)
+   * are already valid.
+   */
+  debug("LanManFS: claiming module workspace\n");
+  err = Workspace_Init();
+  if (err != NULL) {
+    debug("LanManFS: Workspace_Init failed: %s\n", err->errmess);
+    goto initclose;
+  }
+
+  /* Bring up module-global cache state before the FS goes live.  Per-mount substrates are claimed lazily by
+   * SMB_CreateShare / Cache_MountCreate; only the clock function and the global handle table are initialised here.
+   */
+  Cache_Init(LM_Tick);
+  Cache_SetLeafFold(Xlt_LeafFold);
+
+  /* Declare the filing system.  After this point any FSEntry dispatch may land. */
+  debug("LanManFS: calling LM_Declare\n");
   err = LM_Declare();
-  if (err != NULL) goto initclose;
+  if (err != NULL) {
+    debug("LanManFS: LM_Declare failed: %s\n", err->errmess);
+    goto initws;
+  }
+
+  /* SMB2 string conversion tables: prepared once at init so the wire path never builds them lazily. */
+  smb2_unicode_init();
 
   LM_Vars.initialised = LMInitState_PreInit;
 
-  (void) LM_init_phase_2();
+  debug("LanManFS: calling LM_init_phase_2\n");
+  (void)LM_init_phase_2();
 
-#ifndef NO_NETBEUI
-  /* Cheap way to set a callback ;-) Send service call announcing ourselves */
-  if (NB_InitedTransport == NB_NetBEUI_Setup) {
-    callevery_handler(&R, pw);
-    callbackflag = 2;
-  }
-#endif
+  /* Try to register with OmniClient and the Free module regardless of init_phase_2's outcome.  Neither registration
+   * needs the network up; doing this here means the Free module gets us as a service handler even when the network
+   * is unavailable at boot (init_phase_2 takes the abort path in that case, but Free / OmniClient are happy to
+   * register without it).  Idempotent: safe to be re-fired by the Service_ModulePostInit handler above if Free or
+   * OmniClient are themselves loaded later.
+   */
+  Omni_StartUp();
 
   return NULL;
 
+initws:
+  Workspace_Shutdown();
 initclose:
   _swix(MessageTrans_CloseFile, _IN(0), msg_struct);
 initdereg:
@@ -1203,10 +1363,8 @@ initdereg:
   return err;
 }
 
-static _kernel_oserror *LM_init_phase_2(void)
-{
-  /* Initialise various modules */
-
+/* Bring up the sub-modules and the network transport, or leave the module waiting for a service call if there is no network. */
+static _kernel_oserror *LM_init_phase_2(void) {
   enum { MAXEXITS = 4 };
   pfnShutdown shutdowns[MAXEXITS];
   int ctr = 0;
@@ -1216,334 +1374,266 @@ static _kernel_oserror *LM_init_phase_2(void)
 
   want_boot = (LM_Vars.initialised == LMInitState_Boot);
 
-  debug0("Initialising...\n");
+  debug("LanManFS: init_phase_2 starting\n");
+  debug("Initialising...\n");
 
-  if (!FS_Init() || !SMB_Init()) goto initfailed;
-  shutdowns[ctr++] = (pfnShutdown) SMB_Shutdown;
-  if (!RPC_Init() || !Prn_Init()) goto initfailed;
-  shutdowns[ctr++] = (pfnShutdown) Prn_Shutdown;
-  if (!Stat_Init()) goto initfailed;
+  /* Bring up subsystems in dependency order, pushing each shutdown hook onto the unwind stack as we go. */
+  if (!FS_Init() || !SMB_Init()) {
+    debug("LanManFS: FS_Init or SMB_Init failed\n");
+    goto initfailed;
+  }
+  shutdowns[ctr++] = (pfnShutdown)SMB_Shutdown;
+  if (!RPC_Init() || !Prn_Init()) {
+    debug("LanManFS: RPC_Init or Prn_Init failed\n");
+    goto initfailed;
+  }
+  shutdowns[ctr++] = (pfnShutdown)Prn_Shutdown;
+  if (!Stat_Init()) {
+    debug("LanManFS: Stat_Init failed\n");
+    goto initfailed;
+  }
 
   err = MsgError(Buf_Init());
-  if (err != NULL) goto abort;
-
-  shutdowns[ctr++] = (pfnShutdown) Buf_Shutdown;
-
-  /* Try to start various modules */
-
-  debug0("Starting network transport...\n");
-
-  err = MsgError( NB_Startup() );
-  if (err != NULL)
-  {
-    debug2(    "Error - NB_Startup() returned %d (%s)\n",err->errnum,err->errmess);
+  if (err != NULL) {
+    debug("LanManFS: Buf_Init failed: %s\n", err->errmess);
     goto abort;
   }
 
-#if 0
-  debug0("Starting filing system...\n");
+  shutdowns[ctr++] = (pfnShutdown)Buf_Shutdown;
 
-  err = LM_Declare();
+  debug("LanManFS: starting network transport (NB_Startup)\n");
+  debug("Starting network transport...\n");
+
+  /* NB_Startup is the most likely failure point: no network -> abort (not fail), waiting for InternetStatus to wake us. */
+  err = MsgError(NB_Startup());
   if (err != NULL) {
-          debug1("LanManFS: %s\n", err->errmess);
-          NB_Shutdown();
-          goto abort;
+    debug("LanManFS: NB_Startup failed: %d (%s)\n", err->errnum, err->errmess);
+    debug("Error - NB_Startup() returned %d (%s)\n", err->errnum, err->errmess);
+    goto abort;
   }
-#endif
+  debug("LanManFS: NB_Startup OK\n");
 
   startcallbacks();
 
-  /* We have now managed to fully initialise everything that we need - whee! */
+  /* Everything we need is up: mark FullyInited so LM_Boot can proceed. */
   LM_Vars.initialised = LMInitState_FullyInited;
-  ctr=0; /* Forget destructors */
 
   _kernel_oscli("IconSprites Resources:$.ThirdParty.OmniClient.LanManFS.Sprites");
 
-  Omni_StartUp();  /* Try to contact OmniFiler */
+  Omni_StartUp();
 
-  /*LM_StartupBoot();*/
+  /* Replay any boot deferred from an earlier LM_Boot call that found us not yet ready. */
   if (want_boot) {
-          debug0("Booting...\n");
-          LM_Boot();
+    debug("Booting...\n");
+    LM_Boot();
   }
 
-  debug0("All done...\n");
+  debug("All done...\n");
 
   return NULL;
 
 initfailed:
+  /* Hard failure during sub-module init: report EINITFAILED to the caller and unwind. */
   err = MsgError(EINITFAILED);
-  debug2("LanManFS: %s (%s)\n", err->errmess, LM_Status());
-  while (--ctr >= 0) (shutdowns[ctr])();
+  debug("LanManFS: %s (%s)\n", err->errmess, LM_Status());
+  while (--ctr >= 0) {
+    (shutdowns[ctr])();
+  }
   return err;
 
 abort:
+  /* Soft abort (typically no network): restore the prior state so a service-call retry can pick up from here. */
   LM_Vars.initialised = oldstate;
-  while (--ctr >= 0) (shutdowns[ctr])();
-  debug1("LanManFS: %s\n", LM_Status());
+  while (--ctr >= 0) {
+    (shutdowns[ctr])();
+  }
+  debug("LanManFS: %s\n", LM_Status());
   return NULL;
-
-/* abort used to use this, but that assumes deterministic module startup,   *
- * which can't be assumed under DCI4, so now it just sits around waiting    *
- * for an appropriate set of service calls to wake it up.  RCE 980212       *
-
-abort:
-  LM_Finalise();
-  return err;
- */
 }
 
-/* SNB 980224 added this function to verify the actual contents of the
- * Service_DCIDriverStatus service call
+/* Inspect a Service_DCIDriverStatus call: capture the first non-loopback driver to start as our default.
+ *
+ * Parameters:
+ *   r  register block of the service call (R0 = Dib*, R2 = DCIDRIVER_* status)
  */
-static void LM_check_driver_status(_kernel_swi_regs *r)
-{
-        char if_name[16];
-        Dib *dib = (Dib *) (r->r[0]);
+static void LM_check_driver_status(_kernel_swi_regs *r) {
+  char if_name[16];
+  Dib *dib = (Dib *)(r->r[0]);
 
-        sprintf(if_name, "%-.8s%d", dib->dib_name, dib->dib_unit);
+  sprintf(if_name, "%-.8s%u", dib->dib_name, dib->dib_unit);
 
-#ifdef TRACE
-        printf ("Service_DCIDriverStatus called (interface %s%d is %sing)\n"
-        	"  Driver supports DCI version %d.%02d\n",
-        	dib->dib_name, dib->dib_unit, r->r[2] ? "dy" : "start",
-		r->r[3] / 100, r->r[3] % 100
-                );
-
-        printf ("We are looking for driver `%s' - got `%s'\n", LM_Vars.drivername,
-        	if_name);
-
-#endif
-        if ((strcmp(LM_Vars.drivername, DEFAULT_ETHER_TYPE) == 0) &&
-            (r->r[2] == DCIDRIVER_STARTING) &&
-            (if_name[0] != 'l')) {
-                /* Capture the first interface to start which isn't loopback */
-                (void) strncpy(LM_Vars.drivername, if_name, NAME_LIMIT);
-        }
-
-#ifndef NO_NETBEUI
-        if (NB_InitedTransport != NB_NetBEUI_Setup) {
-                return;
-        }
-
-        if (stricmp(LM_Vars.drivername, if_name) == 0) {
-                debug0("Ding!  This was our interface\n");
-		if (r->r[2] == DCIDRIVER_STARTING) {
-		        /*if (LM_Vars.initialised ==  LMInitState_FullyInited)*/ {
-                        	LM_GracefulClosedown();
-		        }
-	                LM_init_phase_2();
-		}
-		else if (r->r[2] == DCIDRIVER_DYING) {
-		        LM_GracefulClosedown();
-		}
-        }
-#endif
+  if ((strcmp(LM_Vars.drivername, DEFAULT_ETHER_TYPE) == 0) && (r->r[2] == DCIDRIVER_STARTING) && (if_name[0] != 'l')) {
+    /* Capture the first interface to start which isn't loopback */
+    (void)strncpy(LM_Vars.drivername, if_name, NAME_LIMIT);
+  }
 }
 
-static void LM_check_protocol_status(_kernel_swi_regs *r)
-{
-  /* A protocol module came or went (could be us in NetBEUI mode!)
-   * Inform our transport layer if we find it was Internet leaving.
-   */
-  const char *proto = (char *) r->r[4];
+/* Inspect a Service_DCIProtocolStatus call.
+ *
+ * If the Internet protocol comes or goes, inform our transport layer so it can drop or re-open its
+ * sockets.  Other protocol modules are ignored.
+ *
+ * Parameters:
+ *   r  register block (R2 = DCIPROTOCOL_* status, R4 = protocol name)
+ */
+static void LM_check_protocol_status(_kernel_swi_regs *r) {
+  const char *proto = (char *)r->r[4];
 
   if (r->r[2] == DCIPROTOCOL_DYING && strcmp(proto, "Internet") == 0) {
     NB_InternetGone();
-  }
-  else if (r->r[2] == DCIPROTOCOL_STARTING && strcmp(proto, "Internet") == 0) {
+  } else if (r->r[2] == DCIPROTOCOL_STARTING && strcmp(proto, "Internet") == 0) {
     NB_InternetInit();
   }
 }
 
-
-#ifdef TRACE
-
-static void DumpBuffer(void *ptr, int len)
-{
-        static char db[512];
-        char *p = db;
-
-        const char *membuf = ptr;
-        int i,j;
-	db[0] = '\0';
-        for (i=0; i<((len+31)&~31); ++i) {
-                if (!(i & 31)) {
-                        p += sprintf (p, "  ");
-                        if (i) for (j = i - 32; j != i; ++j) {
-                                p+=sprintf(p, "%c", (membuf[j]>=32 && membuf[j] != 0x7f) ?
-                                membuf[j] : '.');
-                        }
-                        printf("$%s\n", db);
-                        p=db+sprintf(db,"%04x: ", i);
-                }
-                if (i>=len) {
-                        p+=sprintf (p,"  ");
-                        if (3==(i & 3)) p+=sprintf (p," ");
-                }
-                else {
-                        p+=sprintf (p,"%02x", membuf[i]);
-                        if (3==(i & 3)) p+=sprintf (p," ");
-                }
-        }
-        if (i) for ( p+=sprintf (p,"  "), j = i - 32; j != i; ++j) p+=sprintf (p,"%c",
-            j>=len ? ' ' : (membuf[j]>=32 && membuf[j] != 0x7f) ?
-            membuf[j] : '.');
-        printf("$%s\n", db);
-}
-#endif
-
-/* SNB 981029 added this function to verify the contents of the Service_InternetStatus
- * service call to determine whether we were waiting for the interface to go up so
- * that we could boot
+/* Inspect a Service_InternetStatus call.
+ *
+ * Two paths complete a deferred boot: a fresh interface address (AddressChanged) when we know
+ * which interface we want, or InterfaceUpDown reporting the named interface coming up.  In both
+ * cases we only act when we are still in PreInit / Boot: once fully initialised this handler
+ * does nothing.
+ *
+ * Parameters:
+ *   r  register block (R0 = InternetStatus_* code, R2 = up/down flag, R3 = interface name)
  */
-static void LM_check_internet_status(_kernel_swi_regs *r)
-{
-        char *cp = (char *) r->r[3];
+static void LM_check_internet_status(_kernel_swi_regs *r) {
+  char *cp = (char *)r->r[3];
 
-	if (r->r[0] == InternetStatus_AddressChanged) {
-	  if (LM_Vars.initialised != LMInitState_PreInit &&
-	      LM_Vars.initialised != LMInitState_Boot) {
-            return;
-	  }
-	  /* An interface address was set - almost certainly ours! */
-	}
-#ifdef TRACE
-	else if (r->r[0] == InternetStatus_DynamicBootReply) {
-	  DumpBuffer((void *)r->r[4], r->r[5]);
-	}
-	else if (r->r[0] == InternetStatus_DynamicBootStart) {
-	  DumpBuffer((void *)r->r[4], r->r[5]);
-	}
-#endif
-        else {
-          /* Were we actually waiting for the driver to appear */
-    	  if (LM_Vars.initialised != LMInitState_PreInit &&
-              LM_Vars.initialised != LMInitState_Boot) return;
-     	  /* Was it the right reason code? */
-	  if (r->r[0] != InternetStatus_InterfaceUpDown) return;
-	  /* Was it the right interface? */
-	  if (stricmp(LM_Vars.drivername, cp) != 0) return;
-	  /* was the interface coming up? */
-	  if (r->r[2] != 1) return;
-        }
+  /* AddressChanged path: any new address is interesting; only check we're still in a state that wants the wakeup. */
+  if (r->r[0] == InternetStatus_AddressChanged) {
+    if (LM_Vars.initialised != LMInitState_PreInit && LM_Vars.initialised != LMInitState_Boot) {
+      return;
+    }
+  } else {
+    /* Other status codes: only InterfaceUpDown for our chosen interface coming up counts. */
+    if (LM_Vars.initialised != LMInitState_PreInit && LM_Vars.initialised != LMInitState_Boot) {
+      return;
+    }
+    if (r->r[0] != InternetStatus_InterfaceUpDown) {
+      return;
+    }
+    if (stricmp(LM_Vars.drivername, cp) != 0) {
+      return;
+    }
+    if (r->r[2] != 1) {
+      return;
+    }
+  }
 
-	/*if (LM_Vars.initialised == LMInitState_FullyInited)*/ {
-	        /* Should never happen nowadays ?? */
-	        LM_GracefulClosedown();
-	}
-	LM_init_phase_2();
+  /* Defensive teardown: under normal sequencing init_phase_2 cannot reach this point with everything still up,
+   * but re-entrancy through service calls is hard to reason about, so tear down anyway.
+   */
+  {
+    /* Preserve a parked boot intent across the teardown: LM_GracefulClosedown resets the state to PreInit,
+     * erasing the LMInitState_Boot marker that LM_init_phase_2 samples to replay a boot that was deferred
+     * because the network was not yet up.
+     */
+    int boot_pending = (LM_Vars.initialised == LMInitState_Boot);
+
+    LM_GracefulClosedown();
+
+    if (boot_pending) {
+      LM_Vars.initialised = LMInitState_Boot;
+    }
+  }
+
+  LM_init_phase_2();
 }
 
-#ifdef TRACE
-/* Debugging routine.  If str is NULL, then the log is printed to 'f' (or stderr
- * if f was NULL).  If f is NULL, the message is added to the log but not displayed
- * on the screen.  If neither f nor str was NULL, the screen characteristcs are set
- * to useful things (text window is reset, default colours restored and text origin
- * restored to 0,0, and the message is printed to the screen and copied to tne log.
- * A monotonic coumnter is incremented for each debug message logged.  Timestamps
- * are stored in the log buffer too.
- */
-#include <stdarg.h>
-int module_printf(const char *str, ...)
-{
-	static int callcount = 0;
-	static char pbuffer[65536];
-	static int pbufferptr = 0;
-	va_list ap;
-	int inblock[2];
-	FILE *f;
-
-	f=stderr;
-
-	if (f != NULL || str == NULL)  {
-		inblock[1] = -1;
-		inblock[0] = 132;
-		_swix(OS_ReadVduVariables, _INR(0,1), inblock, inblock);
-		_swix(OS_WriteC, _IN(0), 6);
-		if (inblock[0] > 20) {
-			int i;
-			for (i=0; i<0; ++i) (void) _kernel_osbyte(19,0,0);
-			_swix(OS_WriteN, _INR(0,1), "\x1a\x0c", 2);
-		}
-		_swix(OS_WriteC, _IN(0), 20);
-	}
-
-	if (!str) {
-		if (pbufferptr > 0) fprintf(f?f:stderr, "%s\n", pbuffer);
-		return 0;
-	}
-
-	++callcount;
-	if (*str != '$' && f != NULL) {
-		va_start(ap, str);
-		vfprintf(f, str, ap);
-		va_end(ap);
-	}
-	va_start(ap, str);
-	_swix(OS_ReadMonotonicTime, _OUT(0), inblock);
-	if (*str == '$') ++str; else
-	pbufferptr += sprintf(pbuffer + pbufferptr, "(%8d) (%4d) ", inblock[0], callcount);
-	pbufferptr += vsprintf(pbuffer + pbufferptr, str, ap);
-	if (pbufferptr > 60000) pbufferptr = 0;
-	return 0;
-}
-#endif
-
-
-/* ========== Callback code ========== */
-
-/* Callback management.  Some servers tend to idle-out connections.  This code stops
- * that happening.
+/* ========== Callback code ==========
+ *
+ * Periodic background work: keep idle connections alive, drain async
+ * server-initiated traffic, and recover from dead servers.  The callevery
+ * fires on the ticker and queues a transient callback, which then runs in
+ * the safer "between SWIs" context.
  */
 
-_kernel_oserror *callback_handler(_kernel_swi_regs *r, void *pw)
-{
-	(void) r;
-	switch (callbackflag) {
-	  case 2:
-                /* Re-entrancy on this code is OK - announce we are starting */
-                callbackflag = 0;
-                lanman_announce_lanmanfs(DCIPROTOCOL_STARTING, pw);
-                break;
-	  case 1:
-	        debug0("Anti IdleOut Callback entered\n");
-	        SMB_AntiIdle();
-		callbackflag = 0;
-	}
-	return 0;
+/*
+ * Keep the cache clock, then collect change notifications, keep idle connections alive and probe dead servers.
+ *
+ * Runs as the transient callback callevery_handler queues.  The network work is skipped while a foreground call is using the connection,
+ * since the callback can fire inside one that is waiting, and it runs to the short background deadline because it holds up the whole
+ * desktop while it waits.
+ *
+ * Parameters:
+ *   r   register block (unused)
+ *   pw  private word (unused)
+ *
+ * Returns: NULL.
+ */
+_kernel_oserror *callback_handler(_kernel_swi_regs *r, void *pw) {
+  static unsigned ticks_since_types_forgotten;
+
+  UNUSED(r);
+  UNUSED(pw);
+  switch (callbackflag) {
+  case 1:
+    Cache_KeepTime();
+
+    /* Drop the file types remembered from MimeMap now and then, so an edit to the MimeMap file is seen.  Nothing waits on the network. */
+    if (++ticks_since_types_forgotten >= LM_MIME_CACHE_TTL) {
+      ticks_since_types_forgotten = 0u;
+      Xlt_ForgetTypes();
+    }
+
+    /* Leave the network alone while a foreground call is using it: the callback can fire inside one whenever it
+     * waits.  A filing-system call in progress also shows the connection is not idle.
+     */
+    if (SMB2_IsBusy()) {
+      callbackflag = 0;
+      break;
+    }
+
+    /* Everything below holds up the whole desktop while it waits on the network, so it runs to the short background deadline. */
+    SMB2_SetBackground(true);
+
+    /* Drain server-initiated async messages (CHANGE_NOTIFY responses) and the deferred-close queue.  The callevery cadence sets the upper
+     * bound on how quickly a server-side mutation reaches the cache and the Filer on an otherwise-idle mount.
+     */
+    SMB2_PollNotifications();
+
+    /* Dead-server recovery probe and live-server keep-alive. */
+    SMB_AntiIdle();
+    SMB2_SetBackground(false);
+    callbackflag = 0;
+  }
+  return 0;
 }
 
-static void clearcallback(void)
-{
-	if (callbackflag != 0) {
-		(void) _swix(OS_RemoveCallBack, _INR(0,1), callback_entry, LM_pw);
-		callbackflag = 0;
-	}
+/* Remove any pending transient callback. */
+static void clearcallback(void) {
+  if (callbackflag != 0) {
+    (void)_swix(OS_RemoveCallBack, _INR(0, 1), callback_entry, LM_pw);
+    callbackflag = 0;
+  }
 }
 
-_kernel_oserror *callevery_handler(_kernel_swi_regs *r, void *pw)
-{
-        (void) r;
-	if (callbackflag == 0) {
-		if (_swix(OS_AddCallBack, _INR(0,1), callback_entry, pw) == NULL) {
-			callbackflag = 1;
-			debug0(Module_Title ": (setcallback) just set a callback\n");
-		}
-	}
-	return 0;
+/* Ticker-event handler called from the cmhg veneer.
+ *
+ * Queues the transient callback if one is not already pending.  Kept minimal so the work runs in
+ * a safer re-entrancy context.
+ *
+ * Parameters:
+ *   r   register block (unused)
+ *   pw  private word forwarded to OS_AddCallBack
+ *
+ * Returns: NULL.
+ */
+_kernel_oserror *callevery_handler(_kernel_swi_regs *r, void *pw) {
+  UNUSED(r);
+  if (callbackflag == 0 && _swix(OS_AddCallBack, _INR(0, 1), callback_entry, pw) == NULL) {
+    callbackflag = 1;
+  }
+  return 0;
 }
 
-static void startcallbacks(void)
-{
-        /* Remember that as the SMB_AntiIdle routine rotates through all the shares,
-         * each share will only be every pinged MAX_SHARES * 100 * 45 seconds.
-         */
-        (void) _swix(OS_CallEvery, _INR(0,2), (100*45) - 1, callevery_entry, LM_pw);
+/* Start the periodic callevery timer.  See LM_CALLEVERY_TICKS in h/LanMan for the cadence rationale. */
+static void startcallbacks(void) {
+  (void)_swix(OS_CallEvery, _INR(0, 2), LM_CALLEVERY_TICKS, callevery_entry, LM_pw);
 }
 
-static void stopcallbacks(void)
-{
-        (void) _swix(OS_RemoveTickerEvent, _INR(0,1), callevery_entry, LM_pw);
-        clearcallback();
+/* Stop the periodic callevery timer and drop any pending transient callback. */
+static void stopcallbacks(void) {
+  (void)_swix(OS_RemoveTickerEvent, _INR(0, 1), callevery_entry, LM_pw);
+  clearcallback();
 }

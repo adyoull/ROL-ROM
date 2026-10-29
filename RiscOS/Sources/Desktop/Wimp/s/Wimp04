@@ -4297,17 +4297,7 @@ SWIWimp_SetColour
 
         MyEntry "SetColour"
 
-        Push    R0
         BL      int_setcolour
-        ADDVS   sp,sp,#4
-        BVS     ExitWimp
-        MOV     R1,R0
-        Pull    R0
-        ADRL    R4,last_fg_gcol
-        TST     R0,#128
-        STREQ   R14,[R4]                ; bg/fg flag affects last_??_gcol
-        STRNE   R14,[R4,#4]
-        MOV     R0,R1
         B       ExitWimp
 
 ; set colour using ColourTrans
@@ -4316,6 +4306,9 @@ SWIWimp_SetColour
 ;               bits 0-3 colour index
 ;               bits 4-6 gcol operation
 ;               bit 7 fg/bg
+; out   [last_??_gcol] updated
+;       R0  GCOL returned from ColourTrans
+;       R14 palette entry
 
 int_setcolour
         Push    "R1-R4,LR"

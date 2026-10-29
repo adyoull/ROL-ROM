@@ -7,6 +7,7 @@
 	Sources.optionbutt.o.getlabel
 	Sources.optionbutt.o.getstate
 	Sources.optionbutt.o.setevent
+	Sources.optionbutt.o.setfont
 	Sources.optionbutt.o.setlabel
 	Sources.optionbutt.o.setstate
 	Sources.popup.o.getmenu

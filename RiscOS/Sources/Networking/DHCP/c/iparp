@@ -152,7 +152,7 @@ int arp_for_ip(Dib *dib, u_long addr)
 	return res;
 }
 
-
+#if 0 /* Unused */
 int iparp_lookup_local_ip_address(struct in_addr ia, struct ether_addr *ea)
 {
         int res;
@@ -172,3 +172,4 @@ int iparp_lookup_local_ip_address(struct in_addr ia, struct ether_addr *ea)
 
 	return res;
 }
+#endif

@@ -16,6 +16,7 @@
 #
 
 COMPONENT = DebugLib
+LIBRARYZM = ${TARGET}ZM
 OBJS      = debug serial_lib buffering misc options debugit file \
             pdebug printf serial socket tml tracker parse dadebug \
             brainlink reporter syslog hal

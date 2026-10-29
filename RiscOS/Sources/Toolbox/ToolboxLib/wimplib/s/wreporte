@@ -29,7 +29,7 @@ XWimp_report_error        * &600df
 
         AREA    |C$$Code|, CODE, READONLY
 
-        GET     hdr.apcs
+        GET     apcs.hdr
 
 
 ; returns int
