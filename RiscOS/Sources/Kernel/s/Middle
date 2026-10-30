@@ -695,6 +695,19 @@ UNDEF1
         MOV     R10, #SeriousErrorV
         BL      CallVector
 
+ [ Linux
+        ; Linux port: pvMSR pushes onto the current stack, so resetting the
+        ; stacks here (TaskControl_ResetStacks) would write over the register
+        ; dump at the top of the abort stack. As the port did: flatten only
+        ; the SVC stack now, copy the dump from the abort stack, and reset the
+        ; other stacks once the dump and the error are safe (below).
+        pvMSR   CPSR_c, #I32_bit+F32_bit+SVC32_mode ; into SVC mode
+        LDR     sp, =SVCSTK             ; Flatten superstack
+        MOV     R3, R0                  ; the dump (R0-R7, R8-R15, PSR)
+        LDR     R10, =ZeroPage
+        MOV     R1, #0
+        STR     R1, [R10, #CDASemaphore]
+ |
         ; Unwind & flatten all the stacks.
         ; This does leave the register dump floating somewhere in the abort
         ; stack, but with all interrupts turned off it should be safe enough,
@@ -712,6 +725,7 @@ UNDEF1
         Push    "R0-R3, R5-R6, R8-R9"
 
         pvMSR   CPSR_c, #SVC32_mode+I32_bit ; Restore FIQs, we don't need them to be blocked now that the register dump is safe
+ ]
 
         ; Check that ExceptionDump is safe to use
         Push    "R7"                    ; Preserve error ptr
@@ -735,12 +749,21 @@ UNDEF1
 05
         Pull    "R14"                   ; Restore error ptr
 
+ [ Linux
+        ; Copy the dump from the abort stack to ExceptionDump
+        LDR     R0, [R5, #ExceptionDump]
+        LDMIA   R3!, {R1-R2,R5-R10}     ; R0-R7
+        STMIA   R0!, {R1-R2,R5-R10}
+        LDMIA   R3, {R1-R2,R5-R11}      ; R8-R15, PSR
+        STMIA   R0, {R1-R2,R5-R11}
+ |
         ; Now move the dump from the SVC stack to ExceptionDump
         LDR     R0, [R5, #ExceptionDump]
         Pull    "R1-R2,R5-R10"          ; R0-R7
         STMIA   R0!, {R1-R2,R5-R10}
         Pull    "R1-R2,R5-R11"          ; R8-R15, PSR
         STMIA   R0, {R1-R2,R5-R11}
+ ]
 
         SUB     R0, R0, #8*4
                                         ; try and put back user R10-R12
@@ -823,6 +846,31 @@ UNDEF1
       |
         LDR     R0, =GeneralMOSBuffer+128
       ]
+
+ [ Linux
+        ; Flatten UND and ABT stacks, jic (as the port did); also a
+        ; convenient way of getting rid of the temp exception dump
+        pvMRS   R2, CPSR
+        BIC     R2, R2, #F32_bit + &1F
+        ORR     R3, R2, #ABT32_mode
+        pvMSR   CPSR_c, R3                      ; FIQs back on
+        LDR     r13_abort, =ABTSTK
+        ORR     R3, R2, #UND32_mode
+        pvMSR   CPSR_c, R3
+        LDR     r13_undef, =UNDSTK
+        ORR     R3, R2, #IRQ32_mode
+        pvMSR   CPSR_c, R3
+        LDR     R1, =ZeroPage
+      [ ZeroPage = 0
+        STR     R1, [R1, #IRQsema]
+      |
+        MOV     R3, #0
+        STR     R3, [R1, #IRQsema]
+      ]
+        LDR     r13_irq, =IRQSTK
+        ORR     R3, R2, #SVC32_mode
+        pvMSR   CPSR_c, R3
+ ]
 
         ; Let everyone know that the stacks have been reset
         MOV     R2, #SeriousErrorV_Recover
