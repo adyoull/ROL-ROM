@@ -571,6 +571,15 @@ aof.CLib: ${CLIB_ROM_OBJS}
 #
 # Final link for the ROM Image {using given base address}
 #
+# (Linux port) relink whenever the module's ROM address changes
+include $(wildcard linked.${TARGET}_address)
+
+ifneq (${ADDRESS},${OLD_ADDRESS})
+FORCEROMLINK = FORCE
+endif
+
+FORCE: ; ${NOP}
+
 rom_link_Entries:
 	${XTENT} syms.C_Entries kernel.s.k_entries kernel.s.k_entries2 clib.s.cl_entries clib.s.cl_entry2 clib.s.cl_entry3 clib.s.cl_entry4 clib.s.cl_entry5
 	print rlib.swi { >> syms.C_Entries }
@@ -579,7 +588,7 @@ rom_link_Entries:
 	${RM} syms.A_Entries1
 	${TOUCH} rom_link_Entries
 
-rom_link_RISC_OSLib: ${ROM_OBJS} rom_link_Entries
+linked.RISC_OSLib: ${ROM_OBJS} rom_link_Entries rlib.s.rl_entries ${PVLIBS} ${FORCEROMLINK}
 	${XTENT} syms.Entries kernel.s.k_entries kernel.s.k_entries2 clib.s.cl_entries clib.s.cl_entry2 clib.s.cl_entry3 clib.s.cl_entry4 clib.s.cl_entry5 rlib.s.rl_entries
 	print rlib.swi { >> syms.Entries }
 	${LD} ${LDFLAGS} -o linked.RISC_OSLib ${ROM_OBJS} ${PVLIBS} \
@@ -591,7 +600,7 @@ rom_link_RISC_OSLib: ${ROM_OBJS} rom_link_Entries
               -map > map.${TARGET}
         Echo OLD_ADDRESS=${ADDRESS} { > linked.RISC_OSLib_address }
 
-rom_link_CLib: ${CLIB_ROM_OBJS} rom_link_Entries
+linked.CLib: ${CLIB_ROM_OBJS} rom_link_Entries ${PVLIBS} ${FORCEROMLINK}
 	${XTENT} syms.Entries kernel.s.k_entries kernel.s.k_entries2 clib.s.cl_entries clib.s.cl_entry2 clib.s.cl_entry3 clib.s.cl_entry4 clib.s.cl_entry5
 	print rlib.swi { >> syms.Entries }
 	${LD} ${LDFLAGS} -o linked.CLib ${CLIB_ROM_OBJS} ${PVLIBS} \
