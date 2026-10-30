@@ -112,6 +112,7 @@ ABORTTRAP_CACHE = $(subst $(subst x,,x x),_,$(strip ${ABORTTRAP_ACTIONS_ARM}))
 CFLAGS += $(addprefix -DABORTTRAP_,${ABORTTRAP_ACTIONS})
 
 ifeq (${Machine},Linux)
+CFLAGS += -DMACHINE_LINUX
 OBJS += LinuxC
 LIBS += ${PVLIBS}
 endif

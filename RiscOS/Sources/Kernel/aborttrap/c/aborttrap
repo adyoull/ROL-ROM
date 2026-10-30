@@ -87,6 +87,13 @@ static inline bool get_loadwritepc_interworking(void)
 
 void aborttrap_init(void)
 {
+#ifdef MACHINE_LINUX
+	/* Linux port: RISC OS runs in user mode, where reading CP15 raises
+	   SIGILL. Linux hosts are ARMv7 or later. */
+	dfsr_type = dfsr_v6;
+	loadwritepc_interworking = true;
+	return;
+#endif
 	dfsr_type = get_dfsr_type();
 #ifndef RISCOS_KERNEL
 	_swix(OS_PlatformFeatures,_IN(0)|_OUT(0),OSPlatformFeatures_ReadCodeFeatures,&g_ProcessorFlags);
