@@ -182,7 +182,9 @@ ${DIRS} ::
 rom: rom_${CUSTOMROM}
         @${NOP}
 
-rom_: ${ROM_MODULE}
+# (Linux port) only assemble here: modules that call the Linux HAL can only
+# be linked once their ROM address is known (rom_link, below)
+rom_: ${ROM_OBJECT} ${DIRS} ${ROM_DEPEND}
         @${ECHO} ${COMPONENT}: rom module built
 
 install_rom: install_rom_${CUSTOMROM}
@@ -196,7 +198,7 @@ install_rom_: ${ROM_MODULE}
 rom_link: rom_link_${CUSTOMROM}
         @${NOP}
 
-rom_link_: ${ROM_MODULE}
+rom_link_: ${ROM_OBJECT} ${ROM_LIBS} ${DIRS} ${ROM_DEPEND}
         ${LD} -rmf -o ${LINKDIR}.${TARGET} ${ROM_OBJECT} ${ROM_LIBS} -Symbols ${LINKDIR}.${TARGET}_sym -base ${ADDRESS}
         @${ECHO} ${COMPONENT}: rom_link complete
 
