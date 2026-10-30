@@ -862,6 +862,14 @@ DynArea_ErrorTranslateAndExit
   ]
 22
 
+ [ Linux
+; Linux port: aborts come from Linux signals through s.Linux's veneers,
+; which don't go through AbortTrap, so an abortable DA's handler would never
+; be called. Create it as an ordinary DA (as the port's 5.29 did, where bits
+; 16-19 were ignored): OS_Memory 24 then doesn't report it as abortable, and
+; programs such as ARMEABISupport handle its aborts themselves.
+        BIC     r4, r4, #DynAreaFlags_Abortable
+ ]
 ; Abortable DAs must have a handler
         TST     r4, #DynAreaFlags_Abortable
         BEQ     %FT23
