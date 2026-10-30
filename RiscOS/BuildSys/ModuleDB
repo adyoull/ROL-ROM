@@ -618,6 +618,7 @@ TaskModule                  C     closed.RiscOS.Sources.Desktop.TaskModule      
 TaskWindow                  ASM   Sources.Desktop.TaskWindow                                            Desktop         TaskWindow
 tboxlib                     C     Sources.Toolbox.tboxlib                                               Toolbox
 TerritoryManager            C     Sources.Internat.Territory.TerritoryManager                           Internat        TerrMgr
+TerritoryManagerAsm         ASM   Sources.Internat.Territory.TerritoryManagerAsm                        Internat        TerrMgr
 TFTP                        C     closed.RiscOS.Sources.Networking.TFTP                                 Networking      TFTP
 TFTPserver                  C     closed.RiscOS.Sources.Networking.TFTPserver                           Networking      TFTPserver
 TinyStubs                   C     Sources.Toolbox.TinyStubs                                             Toolbox         TinyStubs

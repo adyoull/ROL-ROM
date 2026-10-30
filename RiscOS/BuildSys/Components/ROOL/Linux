@@ -51,7 +51,9 @@ FileSwitch            -type C
 ResourceFS
 Messages
 MessageTrans
-TerritoryManager
+# The C TerritoryManager needs CMHG's flags-capable SWI handlers (DDE 32);
+# the assembler one from the port does the same job with DDE 31
+TerritoryManagerAsm
 # First 8 modules cannot be unplugged
 UK
 WindowManager         -type C -options OPTIONS=Ursula
