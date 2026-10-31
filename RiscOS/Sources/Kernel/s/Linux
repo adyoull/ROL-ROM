@@ -196,7 +196,7 @@ ARM_Analyse
         STR     a1, [a2, #Page_Size]
 
         ; SWI fast path (test build): tell the HAL where its stubs can go
-        ; (SWIStubs, below: in the ROM, so a branch reaches them from any
+        ; (SWIStubs, at the end of the kernel in s.GetAll: in the ROM, so a branch reaches them from any
         ; ROM code)
         LDR     a1, =SWIStubs
         LDR     a3, =__HAL_swistub_lo
@@ -348,14 +348,11 @@ pmp_heap_free
 
         LTORG
 
-; SWI fast path (test build): room for the HAL's SWI stubs (c.Main in the
-; HAL, swi_patch: five words each, written while RISC OS runs, so about
-; 6500 of them). The ROM is mapped copy-on-write, so this is only ever
-; written in memory.
-        ALIGN
-SWIStubs
-        %       128 * 1024
-SWIStubsEnd
+; SWI fast path (test build): the room for the HAL's SWI stubs (SWIStubs to
+; SWIStubsEnd) is at the very end of the kernel, in s.GetAll: 128KB here,
+; in the middle of the kernel, put s.PMF's ADRLs out of reach of the error
+; blocks in s.MsgCode ("Immediate value out of range" in the 5.31-5-swi
+; build).
 
 DynArea_AlterFile
         Push    "r2, r6-r8, lr"

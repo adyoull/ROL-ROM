@@ -187,6 +187,19 @@ EndOfAMB
         ! 0, "AMB section size = &" :CC: :STR: (EndOfAMB - StartOfAMB)
         ]
 
+      [ MEMM_Type = "Linux"
+; SWI fast path (test build): room for the HAL's SWI stubs (c.Main in the
+; HAL, swi_patch: five words each, written while RISC OS runs, so about
+; 6500 of them). The ROM is mapped copy-on-write, so this is only ever
+; written in memory. At the end of the kernel's code, so that it doesn't
+; push any of the kernel's own ADR/ADRL and branch targets apart; s.Linux
+; finds it through SWIStubs and SWIStubsEnd.
+        ALIGN
+SWIStubs
+        %       128 * 1024
+SWIStubsEnd
+      ]
+
         AREA    zzzzzz, DATA, READONLY
 EndOfKernelRO
 
