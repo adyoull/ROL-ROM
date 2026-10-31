@@ -676,6 +676,142 @@ unsigned __HAL_hwcap2;
 unsigned __HAL_rampages;
 char **__HAL_get_env(void) { return environ; }
 
+/*
+ * SWI fast path (test build).
+ *
+ * Running natively, every SWI is a Linux system call that seccomp refuses
+ * (only __PVirt_LinuxSyscall's are allowed), so each one costs a trip
+ * through the Linux kernel and a SIGSYS signal (SWI_handler, s.PVOps).
+ * The port already has a way to enter RISC OS's SWI handler without that:
+ * __PVirt_SWI, which the pvSWI macro (Hdr:CPU.PVOps) calls before a SWI
+ * instruction, as "STMDB sp!, {r0-r3, lr}; BL __PVirt_SWI; SWI n".
+ *
+ * Here that is applied to the ROM's own SWIs as they're met: the first
+ * time a SWI instruction in the ROM traps, SWI_handler calls swi_patch,
+ * which writes a stub doing the above (and then branching back) into the
+ * kernel's SWIStubs area (s.Linux) and replaces the SWI with a branch to
+ * it (with the SWI's condition). Only instructions that actually trapped
+ * are changed, so data is never touched; only ROM code, so no program's
+ * own code changes. The ROM is mapped privately (copy on write), so the
+ * file on disc is untouched.
+ *
+ * __HAL_swipatch: 0 = off (nothing counted), 1 = count traps only, 2 =
+ * count and patch (the default). ROL_SWIPATCH=0/1/2 in the environment
+ * sets it at start; *ROLSWIPatch (IXSupport) changes it, shows the counts
+ * and can put every patched SWI back (__HAL_swi_unpatch_all).
+ *
+ * Each stub (SWISTUB_WORDS words):
+ *   +0  STMDB sp!, {r0-r3, lr}
+ *   +4  BL    __PVirt_SWI          enters the SVC vector as a SWI would
+ *   +8  SWI   n                    (not executed: the SWI handler reads the
+ *                                   number from the instruction before its
+ *                                   return address, which is +12)
+ *   +12 B     site + 4             back to the instruction after the SWI
+ *   +16 site                       (the patched SWI's address, to undo it)
+ */
+#define SWISTUB_WORDS 5
+#define ROM_PROT (ix_PROT_READ | ix_PROT_EXEC)
+#define RWX_PROT (ix_PROT_READ | ix_PROT_WRITE | ix_PROT_EXEC)
+
+unsigned __HAL_swipatch = 2;
+uint32_t *__HAL_swistub_lo, *__HAL_swistub_hi;  // set by the kernel (s.Linux)
+// [0] SWI traps, [1] of them from the ROM, [2] SWIs patched, [3] ROM SWIs
+// that couldn't be patched (Thumb, stub area full, out of branch range)
+unsigned __HAL_swi_stats[4];
+static uint32_t *swistub_next;
+static uint32_t rom_lo, rom_hi;                 // the OS image, without the HAL
+static int swipatch_busy;                       // a patch is being written
+
+static void read_swipatch(void) {
+  for (char **e = environ; *e; ++e) {
+    static const char name[] = "ROL_SWIPATCH=";
+    int i = 0;
+    while (name[i] && (*e)[i] == name[i]) ++i;
+    if (!name[i]) {
+      char c = (*e)[i];
+      if (c >= '0' && c <= '2') __HAL_swipatch = c - '0';
+      return;
+    }
+  }
+}
+
+// Make the pages holding [p, p + n words) writable (on) or not (off).
+static void set_writable(uint32_t *p, unsigned n, bool on) {
+  uint32_t a = (uint32_t)p & ~0xFFFu;
+  uint32_t end = ((uint32_t)(p + n) + 0xFFFu) & ~0xFFFu;
+  ix_mprotect((void *)a, end - a, on ? RWX_PROT : ROM_PROT);
+}
+
+static inline uint32_t arm_branch(uint32_t cond_op, const uint32_t *from, const uint32_t *to) {
+  return cond_op | ((((int32_t)to - (int32_t)from - 8) >> 2) & 0xFFFFFF);
+}
+
+// Can a B or BL at 'from' reach 'to' (+-32MB)?
+static inline bool branch_reaches(const uint32_t *from, const uint32_t *to) {
+  int32_t d = ((int32_t)to - (int32_t)from - 8) >> 2;
+  return d >= -0x800000 && d < 0x800000;
+}
+
+// Called by SWI_handler (s.PVOps) for each trapped SWI, before it enters
+// RISC OS: after = the address after the SWI instruction, cpsr = the
+// caller's CPSR.
+void swi_patch(uint32_t *after, uint32_t cpsr) {
+  uint32_t *site = after - 1, insn, *stub;
+  if (!__HAL_swipatch) return;
+  ++__HAL_swi_stats[0];
+  if ((uint32_t)site < rom_lo || (uint32_t)site >= rom_hi) return;
+  ++__HAL_swi_stats[1];
+  if (__HAL_swipatch < 2 || swipatch_busy || !__HAL_swistub_lo) return;
+  if (cpsr & PSR_T_BIT) { ++__HAL_swi_stats[3]; return; }
+  insn = *site;
+  if ((insn & 0x0F000000) != 0x0F000000 || (insn >> 28) == 0xF) return;
+  if (!swistub_next) swistub_next = __HAL_swistub_lo;
+  stub = swistub_next;
+  if (stub + SWISTUB_WORDS > __HAL_swistub_hi || !branch_reaches(site, stub)
+      || !branch_reaches(stub + 1, (uint32_t *)(unsigned)&__PVirt_SWI)
+      || !branch_reaches(stub + 3, site + 1)) {
+    ++__HAL_swi_stats[3];
+    return;
+  }
+  swipatch_busy = 1;
+  set_writable(stub, SWISTUB_WORDS, true);
+  stub[0] = 0xE92D400F;                                       // STMDB sp!, {r0-r3, lr}
+  stub[1] = arm_branch(0xEB000000, stub + 1, (uint32_t *)(unsigned)&__PVirt_SWI);  // BL
+  stub[2] = 0xEF000000 | (insn & 0x00FFFFFF);                 // SWI n
+  stub[3] = arm_branch(0xEA000000, stub + 3, site + 1);       // B site + 4
+  stub[4] = (uint32_t)site;
+  set_writable(stub, SWISTUB_WORDS, false);
+  ix_cacheflush(stub, stub + SWISTUB_WORDS, 0);
+  set_writable(site, 1, true);
+  *site = arm_branch((insn & 0xF0000000) | 0x0A000000, site, stub);  // Bcc stub
+  set_writable(site, 1, false);
+  ix_cacheflush(site, site + 1, 0);
+  swistub_next = stub + SWISTUB_WORDS;
+  ++__HAL_swi_stats[2];
+  swipatch_busy = 0;
+}
+
+// Put every patched SWI back as it was (*ROLSWIPatch Off). The stubs stay
+// where they are (code may still be on its way back through one) and
+// aren't used again.
+void __HAL_swi_unpatch_all(void) {
+  uint32_t *stub;
+  swipatch_busy = 1;
+  for (stub = __HAL_swistub_lo; stub && stub < swistub_next; stub += SWISTUB_WORDS) {
+    uint32_t *site = (uint32_t *)stub[4];
+    if (!site) continue;
+    set_writable(site, 1, true);
+    *site = (*site & 0xF0000000) | 0x0F000000 | (stub[2] & 0x00FFFFFF);
+    set_writable(site, 1, false);
+    ix_cacheflush(site, site + 1, 0);
+    set_writable(stub, SWISTUB_WORDS, true);
+    stub[4] = 0;
+    set_writable(stub, SWISTUB_WORDS, false);
+  }
+  __HAL_swi_stats[2] = 0;
+  swipatch_busy = 0;
+}
+
 static void read_ramsize(void) {
   for (char **e = environ; *e; ++e) {
     static const char name[] = "ROL_RAMSIZE_MB=";
@@ -974,6 +1110,10 @@ int main(int argc, char **argv) {
   ix_MESSAGE(2, "Starting kernel...\n");
   init_vcpu.cpsr |= PSR_I_BIT;
   OSHdr *h = (void *)(ADDRESS + HALSIZE);
+  // The SWI fast path patches SWIs in the OS image only
+  rom_lo = (uint32_t)h;
+  rom_hi = (uint32_t)h + h->ImageSize;
+  read_swipatch();
   uint32_t *e = (void *)((char *)h + h->Entries);
   ((RISCOS_Start_t)((char *)e + e[OS_Start]))(startFlags, h, &HAL_Header, 0);
 

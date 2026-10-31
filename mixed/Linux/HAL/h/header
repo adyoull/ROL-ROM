@@ -74,6 +74,8 @@ extern uint32_t SetCPSR_Start, SetCPSR_Restart, SetCPSR_End;
 extern uint32_t HAL_Header;
 
 extern void signal_exit(void);
+extern void __PVirt_SWI(void);
+extern void swi_patch(uint32_t *after, uint32_t cpsr);
 extern void test_pvirt(void);
 extern void signal_return(void);
 extern void call_irq(struct vcpu*);

@@ -38,4 +38,4 @@ swi-chunk-base-number: 0x59EC0
 swi-decoding-table: IXSupport LinuxSyscall ConvertError
 swi-handler-code: swi_handler
 
-command-keyword-table:command_handler IXFS(max-args:0), IXFSBoot(max-args:0), IXDup2(min-args:2, max-args:2), IXRun(min-args:1, max-args:255);
+command-keyword-table:command_handler IXFS(max-args:0), IXFSBoot(max-args:0), IXDup2(min-args:2, max-args:2), IXRun(min-args:1, max-args:255), ROLSWIPatch(min-args:0, max-args:1, help-text: "*ROLSWIPatch shows how many SWIs have trapped to Linux and how many ROM SWIs now go straight to RISC OS (the SWI fast path test). *ROLSWIPatch On|Count|Off: patch ROM SWIs as they trap, only count, or stop and put every patched SWI back.\n", invalid-syntax: "Syntax: *ROLSWIPatch [On|Count|Off]");

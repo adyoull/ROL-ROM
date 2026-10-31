@@ -21,6 +21,8 @@
         IMPORT  do_DynArea_AlterFile
         IMPORT  __HAL_hwcap
         IMPORT  __HAL_rampages
+        IMPORT  __HAL_swistub_lo
+        IMPORT  __HAL_swistub_hi
         IMPORT  do_PMP_PhysOp
         IMPORT  do_PMP_LogOp
         IMPORT  do_PMP_Resize
@@ -193,6 +195,16 @@ ARM_Analyse
         MOV     a1, #0x1000
         STR     a1, [a2, #Page_Size]
 
+        ; SWI fast path (test build): tell the HAL where its stubs can go
+        ; (SWIStubs, below: in the ROM, so a branch reaches them from any
+        ; ROM code)
+        LDR     a1, =SWIStubs
+        LDR     a3, =__HAL_swistub_lo
+        STR     a1, [a3]
+        LDR     a1, =SWIStubsEnd
+        LDR     a3, =__HAL_swistub_hi
+        STR     a1, [a3]
+
         ; RAM size in pages. Memory comes from Linux as it's used, so this
         ; is what RISC OS reports (*Fx 0, Task Manager) and the most one
         ; dynamic area may be. The HAL has it from ROL_RAMSIZE_MB (the
@@ -335,6 +347,15 @@ pmp_heap_free
         Pull    "r4, pc"
 
         LTORG
+
+; SWI fast path (test build): room for the HAL's SWI stubs (c.Main in the
+; HAL, swi_patch: five words each, written while RISC OS runs, so about
+; 6500 of them). The ROM is mapped copy-on-write, so this is only ever
+; written in memory.
+        ALIGN
+SWIStubs
+        %       128 * 1024
+SWIStubsEnd
 
 DynArea_AlterFile
         Push    "r2, r6-r8, lr"

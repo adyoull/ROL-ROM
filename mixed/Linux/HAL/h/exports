@@ -23,6 +23,14 @@ extern "C" {
 
 extern void __PVirt_WFI(void);
 extern char **__HAL_get_env(void);
+
+// SWI fast path (c.Main): mode (0 off, 1 count, 2 count and patch), the
+// counts (SWI traps, of them from the ROM, SWIs patched, ROM SWIs that
+// couldn't be), the kernel's stub area, and undoing every patch.
+extern unsigned __HAL_swipatch;
+extern unsigned __HAL_swi_stats[4];
+extern uint32_t *__HAL_swistub_lo, *__HAL_swistub_hi;
+extern void __HAL_swi_unpatch_all(void);
 extern int __PVirt_fork(int pipefd[2]);
 extern void __PVirt_Poll(void);
 extern int __PVirt_Poll_ctl(int fd, int op, uint32_t events, volatile int *pollword);
