@@ -193,7 +193,10 @@ EndOfAMB
 ; 6500 of them). The ROM is mapped copy-on-write, so this is only ever
 ; written in memory. At the end of the kernel's code, so that it doesn't
 ; push any of the kernel's own ADR/ADRL and branch targets apart; s.Linux
-; finds it through SWIStubs and SWIStubsEnd.
+; finds it through SWIStubs and SWIStubsEnd. LTORG first: the literals the
+; code above still has pending (s.PMF.mouse's, VDWS's) would otherwise go
+; at the end of the area, 128KB away and out of their LDRs' reach.
+        LTORG
         ALIGN
 SWIStubs
         %       128 * 1024
