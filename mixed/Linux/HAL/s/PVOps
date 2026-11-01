@@ -150,21 +150,12 @@ SWI_handler
         ;
         ; Values are safe until sp is loaded
 
-        ; SWI fast path (c.Main, swi_patch): count the trap and, for a SWI
-        ; in the ROM, make it go through __PVirt_SWI from now on, without
-        ; trapping. Still on the signal's stack here; r0 is free (the
-        ; signal number), r1 and r2 are kept.
-        LDR     r3, =__HAL_swipatch
-        LDR     r3, [r3]
-        TEQ     r3, #0
-        BEQ     %FT05
-        STMFD   sp!, {r1, r2, ip, lr}
-        LDR     r0, [r1, #12]                                   ; si_call_addr: after the SWI
-        LDR     r1, [r2, #ix_struct_ucontext_registers + 16 * 4] ; the caller's CPSR
-        BL      swi_patch
-        LDMFD   sp!, {r1, r2, ip, lr}
-05
-        CallI   =0xFFFF0FE0
+        ; SWI fast path: swi_hook (below) does the patching, then the
+        ; CallI =0xFFFF0FE0 that was here. Two words, as the CallI was, so
+        ; that everything after keeps its address (the test bed's QEMU and
+        ; NativeSupport find SetCPSR_*_unstack and LoadUsrRegisters there).
+        BL      swi_hook
+        MOV     r0, r0
         LDRB    r6, [r0, #vcpu_cpsr]
         AND     lr, r6, #M32_bits
         ADD     lr, lr, #__PVirt_VModeOffsets - . - 12
@@ -536,6 +527,25 @@ Device_PSR
 Device_PSR_Description
         DCB     "Linux HAL PSR Manipulation", 0
         ALIGN
+
+        ; SWI fast path (c.Main, swi_patch), called from SWI_handler with BL
+        ; in place of its CallI =0xFFFF0FE0: count the trap and, for a SWI
+        ; in the ROM, make it go through __PVirt_SWI from now on, without
+        ; trapping; then get the VCPU (kuser_get_tls, which returns to
+        ; SWI_handler with r0 = the VCPU). Still on the signal's stack;
+        ; r0 is free (the signal number), r1 and r2 are kept.
+swi_hook
+        LDR     r3, =__HAL_swipatch
+        LDR     r3, [r3]
+        TEQ     r3, #0
+        BEQ     %FT05
+        STMFD   sp!, {r1, r2, ip, lr}
+        LDR     r0, [r1, #12]                                   ; si_call_addr: after the SWI
+        LDR     r1, [r2, #ix_struct_ucontext_registers + 16 * 4] ; the caller's CPSR
+        BL      swi_patch
+        LDMFD   sp!, {r1, r2, ip, lr}
+05
+        LDR     pc, =0xFFFF0FE0
 
         AREA    VCPU, DATA
 
