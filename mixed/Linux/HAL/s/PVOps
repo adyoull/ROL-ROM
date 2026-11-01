@@ -544,6 +544,9 @@ swi_hook
         LDR     r1, [r2, #ix_struct_ucontext_registers + 16 * 4] ; the caller's CPSR
         BL      swi_patch
         LDMFD   sp!, {r1, r2, ip, lr}
+        STR     r0, [r1, #12]           ; where this SWI returns to (and the kernel
+                                        ; reads its number before): the stub's +12
+                                        ; if swi_patch has just patched it
 05
         LDR     pc, =0xFFFF0FE0
 

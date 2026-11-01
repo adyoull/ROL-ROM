@@ -754,24 +754,31 @@ static inline bool branch_reaches(const uint32_t *from, const uint32_t *to) {
 
 // Called by SWI_handler (s.PVOps) for each trapped SWI, before it enters
 // RISC OS: after = the address after the SWI instruction, cpsr = the
-// caller's CPSR.
-void swi_patch(uint32_t *after, uint32_t cpsr) {
+// caller's CPSR. Returns where this SWI is to return to: 'after', or, if
+// it has just been patched, the stub's +12. The kernel reads the SWI's
+// number from the word before its return address, and the site now holds
+// the branch to the stub; the stub's +8 holds the SWI, and its +12 branches
+// back to 'after'.
+uint32_t *swi_patch(uint32_t *after, uint32_t cpsr) {
   uint32_t *site = after - 1, insn, *stub;
-  if (!__HAL_swipatch) return;
+  if (!__HAL_swipatch) return after;
   ++__HAL_swi_stats[0];
-  if ((uint32_t)site < rom_lo || (uint32_t)site >= rom_hi) return;
+  if ((uint32_t)site < rom_lo || (uint32_t)site >= rom_hi) return after;
   ++__HAL_swi_stats[1];
-  if (__HAL_swipatch < 2 || swipatch_busy || !__HAL_swistub_lo) return;
-  if (cpsr & PSR_T_BIT) { ++__HAL_swi_stats[3]; return; }
+  if (__HAL_swipatch < 2 || swipatch_busy || !__HAL_swistub_lo) return after;
+  if (cpsr & PSR_T_BIT) { ++__HAL_swi_stats[3]; return after; }
   insn = *site;
-  if ((insn & 0x0F000000) != 0x0F000000 || (insn >> 28) == 0xF) return;
+  if ((insn & 0x0F000000) != 0x0F000000 || (insn >> 28) == 0xF) return after;
+  // OS_WriteS (X or not) has its string in-line after the SWI, which the
+  // kernel reads from the return address: never through a stub
+  if ((insn & 0x00DFFFFF) == 0x01) { ++__HAL_swi_stats[3]; return after; }
   if (!swistub_next) swistub_next = __HAL_swistub_lo;
   stub = swistub_next;
   if (stub + SWISTUB_WORDS > __HAL_swistub_hi || !branch_reaches(site, stub)
       || !branch_reaches(stub + 1, (uint32_t *)(unsigned)&__PVirt_SWI)
       || !branch_reaches(stub + 3, site + 1)) {
     ++__HAL_swi_stats[3];
-    return;
+    return after;
   }
   swipatch_busy = 1;
   set_writable(stub, SWISTUB_WORDS, true);
@@ -789,6 +796,7 @@ void swi_patch(uint32_t *after, uint32_t cpsr) {
   swistub_next = stub + SWISTUB_WORDS;
   ++__HAL_swi_stats[2];
   swipatch_busy = 0;
+  return stub + 3;
 }
 
 // Put every patched SWI back as it was (*ROLSWIPatch Off). The stubs stay
