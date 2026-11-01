@@ -205,6 +205,9 @@ static ix_siginfo_t pending_info;
 static volatile uint32_t irq_enabled[(IRQS + 31) / 32];
 static int epfd;
 
+// The signal stack (defined with its sigaltstack settings below)
+static uint8_t signal_stack[ix_MINSIGSTKSZ + 5120];
+
 static const uint64_t async_signals = ~(
   (1ULL << (ix_SIGABRT - 1)) |
   (1ULL << (ix_SIGBUS  - 1)) |
@@ -474,6 +477,12 @@ static void irq_signal_handler(int signal, ix_siginfo_t *info, struct ix_ucontex
   vcpu->irq_pending = PSR_I_BIT;
 
   if (vcpu->cpsr & PSR_I_BIT) goto exit; // IRQs disabled, so return.
+
+  // HAL code on the signal stack (a SWI trap's swi_hook and swi_patch,
+  // before it enters RISC OS, which make system calls and so take a while):
+  // not RISC OS code, so take the IRQ later (it's pending), as for the
+  // start of SWI_handler below. RISC OS code never runs on this stack.
+  if (r[13] >= (uint32_t)signal_stack && r[13] < (uint32_t)signal_stack + sizeof signal_stack) goto exit;
 
 
   // In kuser helper called from SetCPSR_c etc, so just return.
