@@ -776,11 +776,18 @@ uint32_t *swi_patch(uint32_t *after, uint32_t cpsr) {
   ++__HAL_swi_stats[1];
   if (__HAL_swipatch < 2 || swipatch_busy || !__HAL_swistub_lo) return after;
   if (cpsr & PSR_T_BIT) { ++__HAL_swi_stats[3]; return after; }
+  // Only SWIs made in a privileged mode (SVC, IRQ...), whose sp is always a
+  // stack: the stub pushes five words on the caller's stack, and ROM code
+  // can make SWIs in USR mode without one (OS_EnterOS as an application
+  // starts: sp &FFFFFFF8), which a
+  // real SWI never touches.
+  if ((((struct vcpu *)__kuser_get_tls())->cpsr & 0x1F) == 0x10) { ++__HAL_swi_stats[3]; return after; }
   insn = *site;
   if ((insn & 0x0F000000) != 0x0F000000 || (insn >> 28) == 0xF) return after;
   // OS_WriteS (X or not) has its string in-line after the SWI, which the
   // kernel reads from the return address: never through a stub
-  if ((insn & 0x00DFFFFF) == 0x01) { ++__HAL_swi_stats[3]; return after; }
+  // and OS_EnterOS, which USR mode code calls, often with no stack at all
+  if ((insn & 0x00DFFFFF) == 0x01 || (insn & 0x00DFFFFF) == 0x16) { ++__HAL_swi_stats[3]; return after; }
   if (!swistub_next) swistub_next = __HAL_swistub_lo;
   stub = swistub_next;
   if (stub + SWISTUB_WORDS > __HAL_swistub_hi || !branch_reaches(site, stub)
