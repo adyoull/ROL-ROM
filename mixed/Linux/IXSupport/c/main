@@ -302,22 +302,23 @@ error:
    swi_patch): set its mode, then show its counts. */
 static _kernel_oserror *do_ROLSWIPatch(const char *arg, int argc) {
   static const char *const mode_name[3] = { "off", "counting only", "on" };
+  unsigned *mode = __HAL_swi_mode(), *stats = __HAL_swi_counts();
   if (argc == 1) {
     char w[8];
     int i = 0;
     while (arg[i] > ' ' && i < 7) { w[i] = arg[i] | 0x20; ++i; }
     w[i] = 0;
-    if (!strcmp(w, "on")) __HAL_swipatch = 2;
-    else if (!strcmp(w, "count")) __HAL_swipatch = 1;
-    else if (!strcmp(w, "off")) { __HAL_swipatch = 0; __HAL_swi_unpatch_all(); }
+    if (!strcmp(w, "on")) *mode = 2;
+    else if (!strcmp(w, "count")) *mode = 1;
+    else if (!strcmp(w, "off")) { *mode = 0; __HAL_swi_unpatch_all(); }
     else {
       static _kernel_oserror bad = {0xDC, "Syntax: *ROLSWIPatch [On|Count|Off]"};
       return &bad;
     }
   }
-  printf("SWI fast path: %s\n", mode_name[__HAL_swipatch <= 2 ? __HAL_swipatch : 2]);
-  printf("SWIs trapped to Linux:  %u (%u of them from the ROM)\n", __HAL_swi_stats[0], __HAL_swi_stats[1]);
-  printf("ROM SWIs patched:       %u (%u could not be)\n", __HAL_swi_stats[2], __HAL_swi_stats[3]);
+  printf("SWI fast path: %s\n", mode_name[*mode <= 2 ? *mode : 2]);
+  printf("SWIs trapped to Linux:  %u (%u of them from the ROM)\n", stats[0], stats[1]);
+  printf("ROM SWIs patched:       %u (%u could not be)\n", stats[2], stats[3]);
   return 0;
 }
 

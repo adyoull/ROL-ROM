@@ -64,9 +64,11 @@ extern const char __module_header(void);
 extern void stdin_handler(void);
 extern void set_pollword(void);
 
-// The HAL's SWI fast path (mixed.Linux.HAL c.Main), through HALSyms
-extern unsigned __HAL_swipatch;
-extern unsigned __HAL_swi_stats[4];
+// The HAL's SWI fast path (mixed.Linux.HAL c.Main), through HALSyms. Its
+// variables only through these functions: a module's C addresses an
+// extern variable as if it were in the module's own static data.
+extern unsigned *__HAL_swi_mode(void);
+extern unsigned *__HAL_swi_counts(void);
 extern void __HAL_swi_unpatch_all(void);
 
 #ifdef __cplusplus

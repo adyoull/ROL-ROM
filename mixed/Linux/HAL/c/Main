@@ -812,6 +812,12 @@ void __HAL_swi_unpatch_all(void) {
   swipatch_busy = 0;
 }
 
+// For modules (IXSupport's *ROLSWIPatch): C modules address an extern
+// variable relative to their own static data, so they can't use
+// __HAL_swipatch and __HAL_swi_stats directly; these give their addresses.
+unsigned *__HAL_swi_mode(void) { return &__HAL_swipatch; }
+unsigned *__HAL_swi_counts(void) { return __HAL_swi_stats; }
+
 static void read_ramsize(void) {
   for (char **e = environ; *e; ++e) {
     static const char name[] = "ROL_RAMSIZE_MB=";

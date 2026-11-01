@@ -31,6 +31,8 @@ extern unsigned __HAL_swipatch;
 extern unsigned __HAL_swi_stats[4];
 extern uint32_t *__HAL_swistub_lo, *__HAL_swistub_hi;
 extern void __HAL_swi_unpatch_all(void);
+extern unsigned *__HAL_swi_mode(void);     // &__HAL_swipatch, for modules
+extern unsigned *__HAL_swi_counts(void);   // __HAL_swi_stats, for modules
 extern int __PVirt_fork(int pipefd[2]);
 extern void __PVirt_Poll(void);
 extern int __PVirt_Poll_ctl(int fd, int op, uint32_t events, volatile int *pollword);

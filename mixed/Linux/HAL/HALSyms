@@ -8,6 +8,8 @@
 0x33000000 A __HAL_swistub_lo
 0x33000000 A __HAL_swistub_hi
 0x33000000 A __HAL_swi_unpatch_all
+0x33000000 A __HAL_swi_mode
+0x33000000 A __HAL_swi_counts
 0x33000000 A __PVirt_LinuxSyscall
 0x33000000 A __PVirt_FastSWI
 0x33000000 A __PVirt_fork
