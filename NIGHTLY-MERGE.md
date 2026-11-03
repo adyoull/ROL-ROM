@@ -91,3 +91,5 @@ init, rol-fb, LinuxCodec, NetWatch, the packages.
 | Change | Where | Notes |
 |---|---|---|
 | ROM SWIs patched to `__PVirt_SWI` the first time they trap | HAL `c.Main` (`swi_patch`, `__HAL_swi_unpatch_all`, comments there), `s.PVOps` (`SWI_handler` calls it), `h.exports`, `HALSyms`; Kernel `s.Linux` (`SWIStubs`, 128KB in the ROM); IXSupport `*ROLSWIPatch` | `ROL_SWIPATCH=0/1/2` (off, count, patch). Only ROM code that trapped is changed, in memory only. A ROM routine that is copied elsewhere *after* one of its SWIs was patched would carry a branch that no longer reaches its stub: none is known, but that is the case to look for if something breaks with patching on and works with `*ROLSWIPatch Off`. |
+
+Copyright (c) 2026 Andrew Youll.
