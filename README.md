@@ -217,7 +217,7 @@ riscos-linux-testbed's `qemu/build.sh` and installed by ROL's
 The RISC OS sources are RISC OS Open's, under the licences in each file
 (mostly Apache 2.0). The Linux port is Timothy Baldwin's (Apache 2.0).
 RISC OS on Linux's changes are Andrew Youll's, under the same licence as
-the file they're in: Copyright (c) 2026 Andrew Youll.
+the file they're in.
 
 Written with Claude (Anthropic's AI) as a coding assistant. Andrew Youll
 directs the work, makes the decisions, and tests on a Raspberry Pi 4.
